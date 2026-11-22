@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest"
 
 import defaultExtensionOptions from "@shared/defaultExtensionOptions"
 import { ExtensionStorage } from "types"
-import CourseActivity from "../CourseActivity"
-import Course from "../Course"
+import ActivityPage from "../ActivityPage"
+import CoursePage from "../CoursePage"
 import { createMemoryPageStorage } from "../../tracking/pageStorage"
 
 const courseLink = "https://moodle.example.edu/course/view.php?id=42"
@@ -34,18 +34,18 @@ function createStorage(): ExtensionStorage {
   }
 }
 
-describe("Course", () => {
+describe("CoursePage", () => {
   it("uses the course implementation directly", () => {
-    const course = new Course(courseLink, createDocument('<main id="region-main"></main>'), {
+    const course = new CoursePage(courseLink, createDocument('<main id="region-main"></main>'), {
       ...defaultExtensionOptions,
     })
 
-    expect(course).toBeInstanceOf(Course)
-    expect(course.constructor.name).toBe("Course")
+    expect(course).toBeInstanceOf(CoursePage)
+    expect(course.constructor.name).toBe("CoursePage")
   })
 
   it("keeps course-only state off the activity crawler", () => {
-    const activity = new CourseActivity(
+    const activity = new ActivityPage(
       "https://moodle.example.edu/mod/assign/view.php?id=8",
       createDocument('<main id="region-main"></main>'),
       { ...defaultExtensionOptions }
@@ -59,7 +59,7 @@ describe("Course", () => {
     const storage = createStorage()
     const pageStorage = createMemoryPageStorage(storage)
 
-    const course = new Course(courseLink, createDocument("<p>Login required</p>"), {
+    const course = new CoursePage(courseLink, createDocument("<p>Login required</p>"), {
       ...defaultExtensionOptions,
     })
     await course.scan(pageStorage)
@@ -73,7 +73,7 @@ describe("Course", () => {
   it("persists a completed scan", async () => {
     const storage = createStorage()
 
-    const course = new Course(courseLink, createDocument('<main id="region-main"></main>'), {
+    const course = new CoursePage(courseLink, createDocument('<main id="region-main"></main>'), {
       ...defaultExtensionOptions,
     })
     await course.scan(createMemoryPageStorage(storage))
@@ -106,7 +106,7 @@ describe("Course", () => {
         </section>
       </main>
     `)
-    const course = new Course(courseLink, document, { ...defaultExtensionOptions })
+    const course = new CoursePage(courseLink, document, { ...defaultExtensionOptions })
 
     await course.scan(createMemoryPageStorage(storage))
 

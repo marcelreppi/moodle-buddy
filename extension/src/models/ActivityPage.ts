@@ -2,7 +2,7 @@ import { ExtensionOptions } from "types"
 import * as parser from "@shared/parser"
 import MoodlePage from "./MoodlePage"
 
-class CourseActivity extends MoodlePage {
+class ActivityPage extends MoodlePage {
   constructor(link: string, HTMLDocument: Document, options: ExtensionOptions) {
     super(link, HTMLDocument, options)
   }
@@ -16,4 +16,4 @@ class CourseActivity extends MoodlePage {
   }
 }
 
-export default CourseActivity
+export default ActivityPage

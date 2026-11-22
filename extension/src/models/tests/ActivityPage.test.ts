@@ -2,22 +2,22 @@ import { parseHTML } from "linkedom"
 import { describe, expect, it } from "vitest"
 
 import defaultExtensionOptions from "@shared/defaultExtensionOptions"
-import CourseActivity from "../CourseActivity"
+import ActivityPage from "../ActivityPage"
 import { createMemoryPageStorage } from "../../tracking/pageStorage"
 
 const activityLink = "https://moodle.example.edu/mod/assign/view.php?id=8"
 const brief = "https://moodle.example.edu/pluginfile.php/1/mod_assign/intro/brief.pdf"
 const rubric = "https://moodle.example.edu/pluginfile.php/1/mod_assign/intro/rubric.pdf"
 
-function createActivity(fileLinks: string[]): CourseActivity {
+function createActivity(fileLinks: string[]): ActivityPage {
   const links = fileLinks.map((href) => `<a href="${href}">${href}</a>`).join("")
   const { document } = parseHTML(`<html><body><div id="region-main">${links}</div></body></html>`)
-  return new CourseActivity(activityLink, document as unknown as Document, {
+  return new ActivityPage(activityLink, document as unknown as Document, {
     ...defaultExtensionOptions,
   })
 }
 
-describe("CourseActivity", () => {
+describe("ActivityPage", () => {
   it("tracks new files across visits under its own link", async () => {
     const storage = createMemoryPageStorage({ options: defaultExtensionOptions })
 

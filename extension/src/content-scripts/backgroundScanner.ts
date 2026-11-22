@@ -4,7 +4,7 @@ import {
   ExtensionStorage,
   Message,
 } from "@types"
-import Course from "../models/Course"
+import CoursePage from "../models/CoursePage"
 import { COMMANDS } from "@shared/constants"
 
 chrome.runtime.onMessage.addListener(async (message: Message) => {
@@ -14,7 +14,7 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
     const { href, html } = message as BackgroundCourseScanMessage
     const document = new DOMParser().parseFromString(html, "text/html")
     const { options } = (await chrome.storage.local.get("options")) as ExtensionStorage
-    const course = new Course(href, document, options)
+    const course = new CoursePage(href, document, options)
     await course.scan()
 
     chrome.runtime.sendMessage({

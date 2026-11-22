@@ -13,7 +13,7 @@ import {
 } from "types"
 import { checkForMoodle, parseCourseLink } from "@shared/parser"
 import { updateIconFromCourses, sendLog, isDebug, getCourseDownloadId } from "@shared/helpers"
-import Course from "../models/Course"
+import CoursePage from "../models/CoursePage"
 import { getURLRegex } from "@shared/regexHelpers"
 import logger from "@shared/logger"
 import { COMMANDS } from "@shared/constants"
@@ -22,7 +22,7 @@ let error = false
 let scanInProgress = true
 let scanTotal = 0
 let scanCompleted = 0
-let courses: Course[] = []
+let courses: CoursePage[] = []
 let lastSettingsHash = ""
 let downloadState: Record<string, DownloadProgressMessage> = {}
 
@@ -49,7 +49,7 @@ function sendScanProgress() {
   } satisfies ScanInProgressMessage)
 }
 
-function courseToDashboardCourseData(course: Course): DashboardCourseData {
+function courseToDashboardCourseData(course: CoursePage): DashboardCourseData {
   return {
     name: course.name,
     link: course.link,
@@ -147,7 +147,7 @@ async function scanOverview(retry = 0) {
           const resBody = await res.text()
           const HTMLDocument = domParser.parseFromString(resBody, "text/html")
 
-          const course = new Course(link, HTMLDocument, options)
+          const course = new CoursePage(link, HTMLDocument, options)
           await course.scan()
           courses.push(course)
           scanCompleted++
@@ -182,7 +182,7 @@ if (isMoodlePage) {
   scanOverview()
 }
 
-function getCourseByLink(link: string): Course {
+function getCourseByLink(link: string): CoursePage {
   const course = courses.find((c) => c.link === link)
   if (!course) {
     throw new Error(`Course with link ${link} is undefined`)

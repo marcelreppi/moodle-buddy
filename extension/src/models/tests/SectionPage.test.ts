@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest"
 
 import defaultExtensionOptions from "@shared/defaultExtensionOptions"
 import { ExtensionStorage } from "types"
-import Course from "../Course"
-import CourseSection from "../CourseSection"
+import CoursePage from "../CoursePage"
+import SectionPage from "../SectionPage"
 import { createMemoryPageStorage } from "../../tracking/pageStorage"
 
 function createDocument(main = '<main id="region-main"></main>'): Document {
@@ -20,9 +20,9 @@ function createDocument(main = '<main id="region-main"></main>'): Document {
   `).document as unknown as Document
 }
 
-describe("CourseSection", () => {
+describe("SectionPage", () => {
   it("reads its course context from the navbar", () => {
-    const section = new CourseSection(
+    const section = new SectionPage(
       "https://moodle.example.edu/course/view.php?id=42&section=3",
       createDocument(),
       { ...defaultExtensionOptions }
@@ -30,7 +30,7 @@ describe("CourseSection", () => {
 
     expect(section.name).toBe("Mathematical Foundations")
     expect(section.shortcut).toBe("MF-101")
-    expect(section).toBeInstanceOf(Course)
+    expect(section).toBeInstanceOf(CoursePage)
   })
 
   it("stores section updates separately from the full course", async () => {
@@ -53,7 +53,7 @@ describe("CourseSection", () => {
       courseData: { [courseLink]: storedCourseData },
       lastBackgroundScanMillis: 0,
     }
-    const section = new CourseSection(sectionLink, createDocument(), {
+    const section = new SectionPage(sectionLink, createDocument(), {
       ...defaultExtensionOptions,
     })
     await section.scan(createMemoryPageStorage(storage))
@@ -102,7 +102,7 @@ describe("CourseSection", () => {
         </section>
       </main>
     `)
-    const section = new CourseSection(sectionLink, document, { ...defaultExtensionOptions })
+    const section = new SectionPage(sectionLink, document, { ...defaultExtensionOptions })
 
     await section.scan(createMemoryPageStorage(storage))
 

@@ -1,8 +1,8 @@
 import { ExtensionOptions } from "types"
 import * as parser from "@shared/parser"
-import Course from "./Course"
+import CoursePage from "./CoursePage"
 
-class CourseSection extends Course {
+class SectionPage extends CoursePage {
   protected parseCourseName(HTMLDocument: Document, options: ExtensionOptions): string {
     const navbarName = parser.parseCourseNameFromNavBar(HTMLDocument, options)
     if (navbarName !== "Unknown Course") return navbarName
@@ -38,4 +38,4 @@ class CourseSection extends Course {
   }
 }
 
-export default CourseSection
+export default SectionPage

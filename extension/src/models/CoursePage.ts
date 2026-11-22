@@ -4,7 +4,7 @@ import { getMoodleBaseURL } from "@shared/regexHelpers"
 import logger from "@shared/logger"
 import MoodlePage from "./MoodlePage"
 
-class Course extends MoodlePage {
+class CoursePage extends MoodlePage {
   isTilesFormat: boolean
 
   constructor(link: string, HTMLDocument: Document, options: ExtensionOptions) {
@@ -167,4 +167,4 @@ class Course extends MoodlePage {
   }
 }
 
-export default Course
+export default CoursePage

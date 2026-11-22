@@ -1,13 +1,13 @@
 import { ExtensionStorage } from "types"
 import { checkForMoodle, parseCourseLink } from "@shared/parser"
 
-import CourseActivity from "../models/CourseActivity"
+import ActivityPage from "../models/ActivityPage"
 import { initMoodlePage } from "./shared"
 
 async function initActivityPage() {
   const { options } = (await chrome.storage.local.get("options")) as ExtensionStorage
   const activityLink = parseCourseLink(location.href)
-  const activity = new CourseActivity(activityLink, document, options)
+  const activity = new ActivityPage(activityLink, document, options)
 
   initMoodlePage(activity, "activity")
 }
