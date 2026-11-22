@@ -93,6 +93,7 @@ module.exports = {
       perf_hooks: false,
       "@shared": path.resolve(__dirname, "src", "shared"),
       "@types": path.resolve(__dirname, "src", "types"),
+      "@": path.resolve(__dirname, "src"),
     },
     extensions: [".js", ".ts", ".vue", ".json"],
   },

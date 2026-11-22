@@ -28,7 +28,7 @@ class CourseSection extends Course {
   }
 
   protected getSectionIndex(section: string): number {
-    const sectionNode = document.querySelector<HTMLElement>("li[id^='section-']")
+    const sectionNode = this.HTMLDocument.querySelector<HTMLElement>("li[id^='section-']")
     if (!sectionNode) return -1
 
     const sectionId = sectionNode.id.split("-").pop()
