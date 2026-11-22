@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest"
 import defaultExtensionOptions from "@shared/defaultExtensionOptions"
 import { ExtensionStorage } from "types"
 import MoodlePage from "../MoodlePage"
+import { createMemoryPageStorage } from "../../tracking/pageStorage"
 
 class CustomSectionPage extends MoodlePage {
   protected getSectionName(): string {
@@ -47,7 +48,7 @@ describe("MoodlePage", () => {
       { ...defaultExtensionOptions }
     )
 
-    await page.scan(createStorage())
+    await page.scan(createMemoryPageStorage(createStorage()))
 
     expect(page.resources[0].section).toBe("Overridden section")
     expect(page.activities[0].section).toBe("Overridden section")

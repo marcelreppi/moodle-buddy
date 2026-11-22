@@ -1,10 +1,11 @@
 import { parseHTML } from "linkedom"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { describe, expect, it } from "vitest"
 
 import defaultExtensionOptions from "@shared/defaultExtensionOptions"
 import { ExtensionStorage } from "types"
 import Course from "../Course"
 import CourseSection from "../CourseSection"
+import { createMemoryPageStorage } from "../../tracking/pageStorage"
 
 function createDocument(main = '<main id="region-main"></main>'): Document {
   return parseHTML(`
@@ -18,10 +19,6 @@ function createDocument(main = '<main id="region-main"></main>'): Document {
     </html>
   `).document as unknown as Document
 }
-
-afterEach(() => {
-  vi.unstubAllGlobals()
-})
 
 describe("CourseSection", () => {
   it("reads its course context from the navbar", () => {
@@ -56,17 +53,11 @@ describe("CourseSection", () => {
       courseData: { [courseLink]: storedCourseData },
       lastBackgroundScanMillis: 0,
     }
-    const get = vi.fn().mockResolvedValue(storage)
-    const set = vi.fn()
-    vi.stubGlobal("chrome", { storage: { local: { get, set } } })
-
     const section = new CourseSection(sectionLink, createDocument(), {
       ...defaultExtensionOptions,
     })
-    await section.scan()
+    await section.scan(createMemoryPageStorage(storage))
 
-    expect(get).toHaveBeenCalledTimes(1)
-    expect(set).toHaveBeenCalledTimes(1)
     expect(storage.courseData[courseLink]).toEqual(storedCourseData)
     expect(storage.courseData[sectionLink]).toEqual({
       seenResources: [],
@@ -113,7 +104,7 @@ describe("CourseSection", () => {
     `)
     const section = new CourseSection(sectionLink, document, { ...defaultExtensionOptions })
 
-    await section.scan(storage)
+    await section.scan(createMemoryPageStorage(storage))
 
     expect(section.resources[0]).toMatchObject({ href: resourceLink, isNew: false })
     expect(section.activities[0]).toMatchObject({ href: activityLink, isNew: true })

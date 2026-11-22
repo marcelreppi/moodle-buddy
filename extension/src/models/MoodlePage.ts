@@ -1,14 +1,8 @@
-import {
-  ExtensionOptions,
-  ExtensionStorage,
-  Resource,
-  Activity,
-  FileResource,
-  FolderResource,
-} from "types"
+import { ExtensionOptions, Resource, Activity, FileResource, FolderResource } from "types"
 import * as parser from "@shared/parser"
 import { getMoodleBaseURL, getURLRegex } from "@shared/regexHelpers"
 import logger from "@shared/logger"
+import { PageStorage, chromePageStorage } from "../tracking/pageStorage"
 
 async function getLastModifiedHeader(href: string, options: ExtensionOptions) {
   if (!options.detectFileUpdates) return
@@ -244,12 +238,10 @@ class MoodlePage {
     this.activities.push(activity)
   }
 
-  protected async detectResourcesAndActivities(localStorage: ExtensionStorage): Promise<void> {
+  protected async detectResourcesAndActivities(options: ExtensionOptions): Promise<void> {
     this.resources = []
     this.activities = []
     this.sectionIndices = {}
-
-    const { options } = localStorage
 
     this.options = options
 
@@ -322,11 +314,8 @@ class MoodlePage {
     logger.debug("Resource and activity detection finished", { course: this })
   }
 
-  async scan(testLocalStorage?: ExtensionStorage): Promise<void> {
-    const localStorage =
-      testLocalStorage ?? ((await chrome.storage.local.get()) as ExtensionStorage)
-
-    await this.detectResourcesAndActivities(localStorage)
+  async scan(storage: PageStorage = chromePageStorage): Promise<void> {
+    await this.detectResourcesAndActivities(await storage.getOptions())
   }
 }
 

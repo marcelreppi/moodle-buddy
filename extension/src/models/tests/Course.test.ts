@@ -1,10 +1,11 @@
 import { parseHTML } from "linkedom"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { describe, expect, it } from "vitest"
 
 import defaultExtensionOptions from "@shared/defaultExtensionOptions"
 import { ExtensionStorage } from "types"
 import CourseActivity from "../CourseActivity"
 import Course from "../Course"
+import { createMemoryPageStorage } from "../../tracking/pageStorage"
 
 const courseLink = "https://moodle.example.edu/course/view.php?id=42"
 
@@ -33,10 +34,6 @@ function createStorage(): ExtensionStorage {
   }
 }
 
-afterEach(() => {
-  vi.unstubAllGlobals()
-})
-
 describe("Course", () => {
   it("uses the course implementation directly", () => {
     const course = new Course(courseLink, createDocument('<main id="region-main"></main>'), {
@@ -60,35 +57,27 @@ describe("Course", () => {
 
   it("does not overwrite stored data when the page has no main region", async () => {
     const storage = createStorage()
-    const get = vi.fn().mockResolvedValue(storage)
-    const set = vi.fn()
-    vi.stubGlobal("chrome", { storage: { local: { get, set } } })
+    const pageStorage = createMemoryPageStorage(storage)
 
     const course = new Course(courseLink, createDocument("<p>Login required</p>"), {
       ...defaultExtensionOptions,
     })
-    await course.scan()
+    await course.scan(pageStorage)
 
-    expect(get).toHaveBeenCalledTimes(1)
-    expect(set).not.toHaveBeenCalled()
+    expect(course.isFirstScan).toBe(false)
     expect(storage.courseData[courseLink].seenResources).toEqual([
       "https://moodle.example.edu/existing.pdf",
     ])
   })
 
-  it("uses one storage snapshot and persists a completed production scan", async () => {
+  it("persists a completed scan", async () => {
     const storage = createStorage()
-    const get = vi.fn().mockResolvedValue(storage)
-    const set = vi.fn().mockResolvedValue(undefined)
-    vi.stubGlobal("chrome", { storage: { local: { get, set } } })
 
     const course = new Course(courseLink, createDocument('<main id="region-main"></main>'), {
       ...defaultExtensionOptions,
     })
-    await course.scan()
+    await course.scan(createMemoryPageStorage(storage))
 
-    expect(get).toHaveBeenCalledTimes(1)
-    expect(set).toHaveBeenCalledTimes(1)
     expect(storage.courseData[courseLink]).toEqual({
       seenResources: [],
       newResources: [],
@@ -98,7 +87,7 @@ describe("Course", () => {
     })
   })
 
-  it("preserves resource and activity new-state detection in test scans", async () => {
+  it("marks unseen resources and activities as new", async () => {
     const resourceLink = "https://moodle.example.edu/mod/resource/view.php?id=7"
     const activityLink = "https://moodle.example.edu/mod/assign/view.php?id=8"
     const storage = createStorage()
@@ -119,7 +108,7 @@ describe("Course", () => {
     `)
     const course = new Course(courseLink, document, { ...defaultExtensionOptions })
 
-    await course.scan(storage)
+    await course.scan(createMemoryPageStorage(storage))
 
     expect(course.resources).toMatchObject([
       {
