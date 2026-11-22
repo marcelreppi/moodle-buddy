@@ -1,8 +1,21 @@
-import { ExtensionOptions, Resource, Activity, FileResource, FolderResource } from "types"
+import {
+  Activity,
+  CourseData,
+  ExtensionOptions,
+  FileResource,
+  FolderResource,
+  Resource,
+} from "types"
 import * as parser from "@shared/parser"
 import { getMoodleBaseURL, getURLRegex } from "@shared/regexHelpers"
 import logger from "@shared/logger"
 import { PageStorage, chromePageStorage } from "../tracking/pageStorage"
+import {
+  applyTracking,
+  countUpdates,
+  markActivitiesAsSeen,
+  markResourcesAsSeen,
+} from "../tracking/tracking"
 
 async function getLastModifiedHeader(href: string, options: ExtensionOptions) {
   if (!options.detectFileUpdates) return
@@ -315,7 +328,56 @@ class MoodlePage {
   }
 
   async scan(storage: PageStorage = chromePageStorage): Promise<void> {
+    const storedPageData = await storage.getPageData(this.link)
+
+    if (storedPageData) {
+      this.isFirstScan = false
+      logger.debug(storedPageData, "Page was found in local storage")
+    } else {
+      logger.debug(`New page detected ${this.link}`)
+    }
+
+    if (!this.mainHTML) {
+      return
+    }
+
     await this.detectResourcesAndActivities(await storage.getOptions())
+
+    const { resources, activities, data } = applyTracking(this, storedPageData, this.options)
+    this.resources = resources
+    this.activities = activities
+
+    logger.debug(`Storing page data in local storage for ${this.link}`, { data })
+    await storage.setPageData(this.link, data)
+  }
+
+  async updateStoredResources(
+    downloadedResources?: Resource[],
+    storage: PageStorage = chromePageStorage
+  ): Promise<CourseData> {
+    const storedPageData = await storage.getPageData(this.link)
+    if (!storedPageData) throw new Error(`No stored data for ${this.link}`)
+
+    logger.debug(downloadedResources, "Adding resources to list of seen resources")
+    const updatedPageData = markResourcesAsSeen(storedPageData, this.resources, downloadedResources)
+
+    logger.debug(updatedPageData, "Storing updated page data in local storage")
+    await storage.setPageData(this.link, updatedPageData)
+    return updatedPageData
+  }
+
+  async updateStoredActivities(storage: PageStorage = chromePageStorage): Promise<CourseData> {
+    const storedPageData = await storage.getPageData(this.link)
+    if (!storedPageData) throw new Error(`No stored data for ${this.link}`)
+
+    logger.debug(storedPageData.newActivities, "Adding activities to list of seen activities")
+    const updatedPageData = markActivitiesAsSeen(storedPageData)
+    await storage.setPageData(this.link, updatedPageData)
+    return updatedPageData
+  }
+
+  getNumberOfUpdates(): number {
+    return countUpdates(this)
   }
 }
 

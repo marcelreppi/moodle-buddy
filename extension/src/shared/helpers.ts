@@ -10,10 +10,10 @@ import {
   DashboardCourseData,
 } from "types"
 
-import Course from "models/Course"
 import { COMMANDS } from "./constants"
 import { browserName } from "detect-browser"
 import MoodlePage from "@/models/MoodlePage"
+import { countUpdates } from "../tracking/tracking"
 
 export const isDev = process.env.NODE_ENV !== "production"
 export const isDebug = process.env.NODE_ENV === "debug"
@@ -61,18 +61,11 @@ export async function getActiveTab(): Promise<chrome.tabs.Tab | undefined> {
 
 export const isFirefox = browserName(navigator?.userAgent) === "firefox"
 
-export function getUpdatesFromCourses(courses: Course[]): number {
-  const courseList = courses.flat()
-  const nUpdates = courseList.reduce((sum, c) => {
-    const nUpdatesInCourse = [...c.resources, ...c.activities].filter(
-      (r) => r.isNew || r.isUpdated
-    ).length
-    return sum + nUpdatesInCourse
-  }, 0)
-  return nUpdates
+export function getUpdatesFromCourses(courses: MoodlePage[]): number {
+  return courses.reduce((sum, course) => sum + countUpdates(course), 0)
 }
 
-export async function updateIconFromCourses(courses: Course[]) {
+export async function updateIconFromCourses(courses: MoodlePage[]) {
   const nUpdates = getUpdatesFromCourses(courses)
 
   await chrome.storage.local.set({ nUpdates } satisfies Partial<ExtensionStorage>)
@@ -86,9 +79,6 @@ export async function updateIconFromCourses(courses: Course[]) {
   } satisfies SetBadgeMessage)
 }
 
-export function getCourseDownloadId(
-  command: string,
-  course: Course | DashboardCourseData | MoodlePage
-) {
+export function getCourseDownloadId(command: string, course: MoodlePage | DashboardCourseData) {
   return `${command}_${course.link}`
 }

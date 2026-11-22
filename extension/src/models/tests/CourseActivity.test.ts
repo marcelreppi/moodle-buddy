@@ -1,0 +1,51 @@
+import { parseHTML } from "linkedom"
+import { describe, expect, it } from "vitest"
+
+import defaultExtensionOptions from "@shared/defaultExtensionOptions"
+import CourseActivity from "../CourseActivity"
+import { createMemoryPageStorage } from "../../tracking/pageStorage"
+
+const activityLink = "https://moodle.example.edu/mod/assign/view.php?id=8"
+const brief = "https://moodle.example.edu/pluginfile.php/1/mod_assign/intro/brief.pdf"
+const rubric = "https://moodle.example.edu/pluginfile.php/1/mod_assign/intro/rubric.pdf"
+
+function createActivity(fileLinks: string[]): CourseActivity {
+  const links = fileLinks.map((href) => `<a href="${href}">${href}</a>`).join("")
+  const { document } = parseHTML(`<html><body><div id="region-main">${links}</div></body></html>`)
+  return new CourseActivity(activityLink, document as unknown as Document, {
+    ...defaultExtensionOptions,
+  })
+}
+
+describe("CourseActivity", () => {
+  it("tracks new files across visits under its own link", async () => {
+    const storage = createMemoryPageStorage({ options: defaultExtensionOptions })
+
+    const firstVisit = createActivity([brief])
+    await firstVisit.scan(storage)
+    expect(firstVisit.resources.map((r) => r.isNew)).toEqual([false])
+
+    const secondVisit = createActivity([brief, rubric])
+    await secondVisit.scan(storage)
+    expect(secondVisit.isFirstScan).toBe(false)
+    expect(secondVisit.resources.map((r) => [r.href, r.isNew])).toEqual([
+      [brief, false],
+      [rubric, true],
+    ])
+    expect(secondVisit.getNumberOfUpdates()).toBe(1)
+    expect(Object.keys(storage.courseData)).toEqual([activityLink])
+  })
+
+  it("marks downloaded files as seen", async () => {
+    const storage = createMemoryPageStorage({ options: defaultExtensionOptions })
+    await createActivity([brief]).scan(storage)
+
+    const activity = createActivity([brief, rubric])
+    await activity.scan(storage)
+    await activity.updateStoredResources([activity.resources[1]], storage)
+    await activity.scan(storage)
+
+    expect(activity.getNumberOfUpdates()).toBe(0)
+    expect(storage.courseData[activityLink].seenResources).toEqual([brief, rubric])
+  })
+})

@@ -1,15 +1,8 @@
-import { ExtensionOptions, Resource, CourseData } from "types"
+import { ExtensionOptions, Resource } from "types"
 import * as parser from "@shared/parser"
 import { getMoodleBaseURL } from "@shared/regexHelpers"
 import logger from "@shared/logger"
 import MoodlePage from "./MoodlePage"
-import { PageStorage, chromePageStorage } from "../tracking/pageStorage"
-import {
-  applyTracking,
-  countUpdates,
-  markActivitiesAsSeen,
-  markResourcesAsSeen,
-} from "../tracking/tracking"
 
 class Course extends MoodlePage {
   isTilesFormat: boolean
@@ -20,25 +13,12 @@ class Course extends MoodlePage {
     this.isTilesFormat = parser.isCourseTilesFormat(HTMLDocument)
   }
 
-  async scan(storage: PageStorage = chromePageStorage): Promise<void> {
-    const storedCourseData = await storage.getPageData(this.link)
-
-    if (storedCourseData) {
-      this.isFirstScan = false
-      logger.debug(storedCourseData, "Course was found in local storage")
-    } else {
-      logger.debug(`New course detected ${this.name}`)
-    }
-
-    if (!this.mainHTML) {
-      return
-    }
-
+  protected async detectResourcesAndActivities(options: ExtensionOptions): Promise<void> {
     if (this.isTilesFormat) {
       await this.processTiles()
     }
 
-    await this.detectResourcesAndActivities(await storage.getOptions())
+    await super.detectResourcesAndActivities(options)
 
     if (this.isTilesFormat) {
       // Deduplicate resources before saving, as injected tile fragments might be matched
@@ -51,44 +31,6 @@ class Course extends MoodlePage {
       }
       this.resources = Array.from(uniqueResourcesMap.values())
     }
-
-    const { resources, activities, data } = applyTracking(this, storedCourseData, this.options)
-    this.resources = resources
-    this.activities = activities
-
-    logger.debug(`Storing course data in local storage for course ${this.name}`, {
-      updatedCourseData: data,
-    })
-    await storage.setPageData(this.link, data)
-  }
-
-  async updateStoredResources(
-    downloadedResources?: Resource[],
-    storage: PageStorage = chromePageStorage
-  ): Promise<CourseData> {
-    const storedCourseData = await storage.getPageData(this.link)
-    if (!storedCourseData) throw new Error(`No stored data for ${this.link}`)
-
-    logger.debug(downloadedResources, "Adding resources to list of seen resources")
-    const updatedCourseData = markResourcesAsSeen(
-      storedCourseData,
-      this.resources,
-      downloadedResources
-    )
-
-    logger.debug(updatedCourseData, "Storing updated course data in local storage")
-    await storage.setPageData(this.link, updatedCourseData)
-    return updatedCourseData
-  }
-
-  async updateStoredActivities(storage: PageStorage = chromePageStorage): Promise<CourseData> {
-    const storedCourseData = await storage.getPageData(this.link)
-    if (!storedCourseData) throw new Error(`No stored data for ${this.link}`)
-
-    logger.debug(storedCourseData.newActivities, "Adding activities to list of seen activities")
-    const updatedCourseData = markActivitiesAsSeen(storedCourseData)
-    await storage.setPageData(this.link, updatedCourseData)
-    return updatedCourseData
   }
 
   private async processTiles(): Promise<void> {
@@ -222,10 +164,6 @@ class Course extends MoodlePage {
 
   private sleep(ms: number): Promise<void> {
     return new Promise((resolve) => setTimeout(resolve, ms))
-  }
-
-  getNumberOfUpdates(): number {
-    return countUpdates(this)
   }
 }
 
