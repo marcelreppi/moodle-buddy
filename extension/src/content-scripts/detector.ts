@@ -52,7 +52,9 @@ export function getSupportedPage(href = location.href): SupportedPage | undefine
   if (isVideoServicePage) return "videoservice"
 
   if (isDev) {
-    const filename = href.split("/").pop()?.toLowerCase()
+    // Match local fixture file names only. Ignore the query string so real pages
+    // like /grade/report/user/index.php?course=42 are not picked up.
+    const filename = new URL(href).pathname.split("/").pop()?.toLowerCase()
     if (filename?.includes("course")) return "course"
     if (filename?.includes("dashboard")) return "dashboard"
     if (filename?.includes("activity")) return "activity"
