@@ -1,5 +1,5 @@
 import { ExtensionStorage } from "types"
-import { checkForMoodle, parseCourseLink } from "@shared/parser"
+import { checkForMoodle, parseCourseLink, parsePageLink } from "@shared/parser"
 
 import CoursePage from "../models/CoursePage"
 import SectionPage from "../models/SectionPage"
@@ -15,7 +15,7 @@ async function initCoursePage() {
     url.searchParams.has("section") ||
     url.searchParams.has("sectionid")
   const course = isCourseSection
-    ? new SectionPage(location.href, document, options)
+    ? new SectionPage(parsePageLink(location.href), document, options)
     : new CoursePage(parseCourseLink(location.href), document, options)
 
   initMoodlePage(course, "course")

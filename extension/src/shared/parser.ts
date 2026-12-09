@@ -155,6 +155,30 @@ export function parsePageTitle(document: Document, options: ExtensionOptions): s
   return parseCourseNameFromCoursePage(document, options)
 }
 
+const pageLinkParams = ["id", "section", "sectionid"]
+
+/**
+ * Storage key for section and activity pages: the URL reduced to the parameters that identify
+ * the page, so that anchors and incidental parameters do not create separate entries.
+ */
+export function parsePageLink(href: string): string {
+  let url: URL
+  try {
+    url = new URL(href)
+  } catch {
+    return href
+  }
+
+  const params = new URLSearchParams()
+  for (const param of pageLinkParams) {
+    const value = url.searchParams.get(param)
+    if (value !== null) params.set(param, value)
+  }
+
+  const query = params.toString()
+  return `${url.origin}${url.pathname}${query ? `?${query}` : ""}`
+}
+
 export function parseCourseLink(htmlString: string): string {
   const courseURLRegex = getURLRegex("course")
   const match = htmlString.match(courseURLRegex)
