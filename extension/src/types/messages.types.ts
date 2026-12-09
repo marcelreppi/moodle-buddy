@@ -37,7 +37,7 @@ export interface LogMessage extends Message {
   logData: LogPayloadData
 }
 
-export type ScriptName = "coursePage" | "videoservicePage" | "dashboardPage"
+export type ScriptName = "coursePage" | "activityPage" | "videoservicePage" | "dashboardPage"
 
 export interface ExecuteScriptMessage extends Message {
   command: typeof COMMANDS.EXECUTE_SCRIPT
@@ -76,16 +76,14 @@ export interface ScanResultMessage extends Message {
   command: typeof COMMANDS.SCAN_RESULT
 }
 
-interface CourseScanData {
+interface PageScanData {
   resources: Resource[]
   activities: Activity[]
 }
 
-export interface CourseScanResultMessage extends ScanResultMessage {
-  course: CourseScanData
-}
+export interface PageScanResultMessage extends ScanResultMessage, PageScanData {}
 
-export interface DashboardCourseData extends CourseScanData {
+export interface DashboardCourseData extends PageScanData {
   name: string
   link: string
   isNew: boolean
@@ -128,6 +126,7 @@ export interface DownloadMessage extends Message {
   courseLink: string
   courseName: string
   courseShortcut: string
+  activityName?: string
   resources: Resource[]
   options: CrawlOptions
 }

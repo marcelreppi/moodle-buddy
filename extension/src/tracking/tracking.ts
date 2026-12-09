@@ -1,0 +1,109 @@
+import { Activity, CourseData, ExtensionOptions, Resource } from "types"
+
+export interface PageItems<R extends Resource = Resource> {
+  resources: R[]
+  activities: Activity[]
+}
+
+export interface TrackingResult<R extends Resource = Resource> extends PageItems<R> {
+  data: CourseData
+}
+
+/**
+ * Marks resources and activities as new or updated by comparing them with the data stored
+ * after the previous scan, and returns the data to store for this scan.
+ *
+ * On the first scan of a page (no stored data) nothing is marked, because the scan only
+ * captures the initial state of the page.
+ */
+export function applyTracking<R extends Resource>(
+  items: PageItems<R>,
+  stored: CourseData | undefined,
+  options: Pick<ExtensionOptions, "detectFileUpdates">
+): TrackingResult<R> {
+  const resources = items.resources.map((resource) => {
+    if (!stored) {
+      return { ...resource, isNew: false, isUpdated: false }
+    }
+
+    const isNew = !stored.seenResources.includes(resource.href)
+    const isUpdated =
+      options.detectFileUpdates &&
+      !isNew &&
+      (stored.lastModifiedHeaders ?? {})[resource.href] !== resource.lastModified
+
+    return { ...resource, isNew, isUpdated }
+  })
+
+  const activities = items.activities.map((activity) => ({
+    ...activity,
+    isNew: stored ? !stored.seenActivities.includes(activity.href) : false,
+  }))
+
+  const lastModifiedHeaders =
+    stored?.lastModifiedHeaders ??
+    Object.fromEntries(resources.map((resource) => [resource.href, resource.lastModified]))
+
+  const data: CourseData = {
+    seenResources: resources.filter((r) => !r.isNew).map((r) => r.href),
+    newResources: resources.filter((r) => r.isNew).map((r) => r.href),
+    seenActivities: activities.filter((a) => !a.isNew).map((a) => a.href),
+    newActivities: activities.filter((a) => a.isNew).map((a) => a.href),
+    lastModifiedHeaders,
+  }
+
+  return { resources, activities, data }
+}
+
+/**
+ * Adds resources to the seen list. Without `downloadedResources` all new resources are marked
+ * as seen and all updated resources get their stored last-modified date refreshed. With
+ * `downloadedResources` only those resources are marked as seen and refreshed.
+ */
+export function markResourcesAsSeen(
+  stored: CourseData,
+  currentResources: Resource[],
+  downloadedResources?: Resource[]
+): CourseData {
+  const newResources = currentResources.filter((r) => r.isNew)
+  const toBeMerged = downloadedResources ?? newResources
+
+  const seenResources = Array.from(
+    new Set(stored.seenResources.concat(toBeMerged.map((r) => r.href)))
+  )
+  const stillNewResources = newResources
+    .filter((r) => !seenResources.includes(r.href))
+    .map((r) => r.href)
+
+  let lastModifiedHeaders = stored.lastModifiedHeaders
+  if (lastModifiedHeaders) {
+    const toBeRefreshed = downloadedResources
+      ? toBeMerged
+      : [...toBeMerged, ...currentResources.filter((r) => r.isUpdated)]
+
+    lastModifiedHeaders = { ...lastModifiedHeaders }
+    for (const resource of toBeRefreshed) {
+      lastModifiedHeaders[resource.href] = resource.lastModified
+    }
+  }
+
+  return {
+    ...stored,
+    seenResources,
+    newResources: stillNewResources,
+    lastModifiedHeaders,
+  }
+}
+
+/** Marks all new activities as seen. */
+export function markActivitiesAsSeen(stored: CourseData): CourseData {
+  return {
+    ...stored,
+    seenActivities: Array.from(new Set(stored.seenActivities.concat(stored.newActivities))),
+    newActivities: [],
+  }
+}
+
+export function countUpdates(items: PageItems): number {
+  return [...items.resources, ...items.activities].filter((r) => r.isNew || r.isUpdated).length
+}

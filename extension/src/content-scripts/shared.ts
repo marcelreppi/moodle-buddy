@@ -1,0 +1,94 @@
+import MoodlePage from "@/models/MoodlePage"
+import {
+  CourseCrawlMessage,
+  DownloadMessage,
+  Message,
+  PageScanResultMessage,
+  SupportedPage,
+} from "@/types"
+import { COMMANDS } from "@shared/constants"
+import { getCourseDownloadId, sendLog, updateIconFromCourses } from "@shared/helpers"
+import logger from "@shared/logger"
+
+function sendScanResults(page: MoodlePage) {
+  chrome.runtime.sendMessage({
+    command: COMMANDS.SCAN_RESULT,
+    resources: page.resources,
+    activities: page.activities,
+  } satisfies PageScanResultMessage)
+}
+
+/**
+ * Scans a course, section or activity page and answers the popup's commands for it: sending
+ * scan results, marking files as seen and downloading selected files.
+ */
+function initMoodlePage(page: MoodlePage, pageType: NonNullable<SupportedPage>) {
+  let initialScanCompleted = false
+
+  // Initial scan
+  page
+    .scan()
+    .then(() => {
+      updateIconFromCourses([page])
+
+      initialScanCompleted = true
+      sendScanResults(page)
+    })
+    .catch((err) => {
+      logger.error(err)
+      sendLog({ errorMessage: err.message, url: location.href, page: pageType })
+      chrome.runtime.sendMessage({
+        command: COMMANDS.ERROR_VIEW,
+      } satisfies Message)
+    })
+
+  chrome.runtime.onMessage.addListener(async (message: Message) => {
+    const { command } = message
+
+    if (command === COMMANDS.INIT_SCAN) {
+      if (initialScanCompleted) {
+        sendScanResults(page)
+      }
+      return
+    }
+
+    if (command === COMMANDS.MARK_AS_SEEN) {
+      await page.updateStoredResources()
+      await page.updateStoredActivities()
+      await page.scan()
+      updateIconFromCourses([page])
+      return
+    }
+
+    if (command === COMMANDS.UPDATE_ACTIVITIES) {
+      await page.updateStoredActivities()
+      await page.scan()
+      updateIconFromCourses([page])
+      return
+    }
+
+    if (command === COMMANDS.COURSE_CRAWL) {
+      const { options, selectedResources } = message as CourseCrawlMessage
+
+      chrome.runtime.sendMessage({
+        command: COMMANDS.DOWNLOAD,
+        id: getCourseDownloadId(command, page),
+        courseName: page.name,
+        courseShortcut: page.shortcut,
+        courseLink: page.link,
+        resources: selectedResources,
+        options,
+      } satisfies DownloadMessage)
+
+      await page.updateStoredResources(selectedResources)
+      await page.scan()
+      updateIconFromCourses([page])
+    }
+
+    if (command === COMMANDS.ENSURE_CORRECT_BADGE) {
+      updateIconFromCourses([page])
+    }
+  })
+}
+
+export { initMoodlePage, sendScanResults }

@@ -31,6 +31,7 @@ const addExtensionEntry = (pathToFile, customOutputPath) => {
 
 addExtensionEntry("content-scripts/index.ts")
 addExtensionEntry("content-scripts/coursePage.ts")
+addExtensionEntry("content-scripts/activityPage.ts")
 addExtensionEntry("content-scripts/dashboardPage.ts")
 addExtensionEntry("content-scripts/videoservicePage.ts")
 
@@ -92,6 +93,7 @@ module.exports = {
       perf_hooks: false,
       "@shared": path.resolve(__dirname, "src", "shared"),
       "@types": path.resolve(__dirname, "src", "types"),
+      "@": path.resolve(__dirname, "src"),
     },
     extensions: [".js", ".ts", ".vue", ".json"],
   },

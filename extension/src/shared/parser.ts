@@ -32,23 +32,6 @@ export function parseCourseShortcut(document: Document, options: ExtensionOption
     }
   }
 
-  const possibleNavbarContainers = document.querySelectorAll("#page, #page-header, #page-navbar")
-  if (possibleNavbarContainers) {
-    for (const container of Array.from(possibleNavbarContainers)) {
-      const navbar = container.querySelector("nav, ol, ul")
-      if (navbar) {
-        const allNavElements = Array.from(navbar.querySelectorAll("li"))
-        const lastNav = allNavElements.pop()
-        if (lastNav) {
-          const textContent = lastNav?.textContent?.trim()
-          if (textContent) {
-            return textContent
-          }
-        }
-      }
-    }
-  }
-
   return "Unknown Shortcut"
 }
 
@@ -117,6 +100,83 @@ export function parseCourseNameFromCoursePage(
   }
 
   return "Unknown Course"
+}
+
+export function parseCourseNameFromNavBar(document: Document, options: ExtensionOptions): string {
+  if (options.customSelectorCourseName) {
+    const customSelectorResult = document.querySelector(options.customSelectorCourseName)
+    if (customSelectorResult) {
+      const textContent = customSelectorResult?.textContent?.trim()
+      if (textContent) {
+        return textContent
+      }
+    }
+  }
+
+  const navbar = document.querySelector("#page-navbar")
+  const breadcrumbs = navbar?.querySelectorAll("li a")
+  if (navbar && breadcrumbs && breadcrumbs.length > 0) {
+    const title = breadcrumbs[0]?.getAttribute("title")?.trim()
+    if (title) {
+      return title
+    }
+  }
+
+  return "Unknown Course"
+}
+
+export function parseCourseShortcutFromNavBar(
+  document: Document,
+  options: ExtensionOptions
+): string {
+  if (options.customSelectorCourseShortcut) {
+    const customSelectorResult = document.querySelector(options.customSelectorCourseShortcut)
+    if (customSelectorResult) {
+      const textContent = customSelectorResult?.textContent?.trim()
+      if (textContent) {
+        return textContent
+      }
+    }
+  }
+
+  const navbar = document.querySelector("#page-navbar")
+  const breadcrumbs = navbar?.querySelectorAll("li")
+  if (navbar && breadcrumbs && breadcrumbs.length > 0) {
+    const textContent = breadcrumbs[0]?.textContent?.trim()
+    if (textContent) {
+      return textContent
+    }
+  }
+
+  return "Unknown Course Shortcut"
+}
+
+export function parsePageTitle(document: Document, options: ExtensionOptions): string {
+  return parseCourseNameFromCoursePage(document, options)
+}
+
+const pageLinkParams = ["id", "section", "sectionid"]
+
+/**
+ * Storage key for section and activity pages: the URL reduced to the parameters that identify
+ * the page, so that anchors and incidental parameters do not create separate entries.
+ */
+export function parsePageLink(href: string): string {
+  let url: URL
+  try {
+    url = new URL(href)
+  } catch {
+    return href
+  }
+
+  const params = new URLSearchParams()
+  for (const param of pageLinkParams) {
+    const value = url.searchParams.get(param)
+    if (value !== null) params.set(param, value)
+  }
+
+  const query = params.toString()
+  return `${url.origin}${url.pathname}${query ? `?${query}` : ""}`
 }
 
 export function parseCourseLink(htmlString: string): string {
@@ -320,9 +380,11 @@ export function parseActivityNameFromNode(node: HTMLElement): string {
 }
 
 export function parseActivityTypeFromNode(node: HTMLElement): string {
-  const modtypeClassResult = node.className.match(/modtype.*(?= )/gi)
+  const modtypeClassResult = Array.from(node.classList).find((className) =>
+    className.startsWith("modtype_")
+  )
   if (modtypeClassResult) {
-    const activityType = modtypeClassResult[0].split("_")[1]
+    const activityType = modtypeClassResult.split("_")[1]
     if (activityType) {
       return activityType
     }

@@ -6,6 +6,8 @@ text
 .idea
 .npmrc
 mariadb
+/.agents
+.DS_Store
 
 test/**
 !test/index.js
@@ -14,4 +16,3 @@ test/**
 *.zip
 *.env*
 !.env.example
-.DS_Store

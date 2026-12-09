@@ -6,7 +6,7 @@ import {
   SetBadgeMessage,
   SupportedPage,
 } from "types"
-import { isDebug } from "@shared/helpers"
+import { isDev } from "@shared/helpers"
 import { checkForMoodle } from "@shared/parser"
 import { getMoodleBaseURL, getURLRegex } from "@shared/regexHelpers"
 import logger from "@shared/logger"
@@ -14,6 +14,7 @@ import { COMMANDS } from "@shared/constants"
 
 const pageToScriptMapping: Record<NonNullable<SupportedPage>, ScriptName> = {
   course: "coursePage",
+  activity: "activityPage",
   dashboard: "dashboardPage",
   videoservice: "videoservicePage",
 }
@@ -32,32 +33,29 @@ async function setDefaultMoodleURL() {
   } satisfies Partial<ExtensionStorage>)
 }
 
-export function getSupportedPage(): SupportedPage | undefined {
+export function getSupportedPage(href = location.href): SupportedPage | undefined {
   const dashboardPageRegex = getURLRegex("dashboard")
-  const isDashboardPage = Boolean(location.href.match(dashboardPageRegex))
+  const isDashboardPage = Boolean(href.match(dashboardPageRegex))
   if (isDashboardPage) return "dashboard"
 
   const coursePageRegex = getURLRegex("course")
   const courseResourcesPageRegex = getURLRegex("courseResources")
-  const isCoursePage = Boolean(
-    location.href.match(coursePageRegex) || location.href.match(courseResourcesPageRegex)
-  )
+  const isCoursePage = Boolean(href.match(coursePageRegex) || href.match(courseResourcesPageRegex))
   if (isCoursePage) return "course"
 
-  // Treat any other Moodle activity page (e.g., /mod/assign/view.php) as a course page
-  // so we can reuse the course scanner to pick up files/links embedded in activities
   const activityPageRegex = getURLRegex("activity")
-  const isActivityPage = Boolean(location.href.match(activityPageRegex))
-  if (isActivityPage) return "course"
+  const isActivityPage = Boolean(href.match(activityPageRegex))
+  if (isActivityPage) return "activity"
 
   const videoServicePageRegex = getURLRegex("videoservice")
-  const isVideoServicePage = Boolean(location.href.match(videoServicePageRegex))
+  const isVideoServicePage = Boolean(href.match(videoServicePageRegex))
   if (isVideoServicePage) return "videoservice"
 
-  if (isDebug) {
-    const filename = location.href.split("/").pop()
+  if (isDev) {
+    const filename = href.split("/").pop()?.toLowerCase()
     if (filename?.includes("course")) return "course"
     if (filename?.includes("dashboard")) return "dashboard"
+    if (filename?.includes("activity")) return "activity"
     if (filename?.includes("videoservice")) return "videoservice"
   }
 
