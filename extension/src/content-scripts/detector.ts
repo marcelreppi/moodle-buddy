@@ -52,7 +52,8 @@ export function getSupportedPage(href = location.href): SupportedPage | undefine
   if (isVideoServicePage) return "videoservice"
 
   if (isDev) {
-    const filename = href.split("/").pop()?.toLowerCase()
+    // Match the file name only, ignoring the query string
+    const filename = new URL(href).pathname.split("/").pop()?.toLowerCase()
     if (filename?.includes("course")) return "course"
     if (filename?.includes("dashboard")) return "dashboard"
     if (filename?.includes("activity")) return "activity"
