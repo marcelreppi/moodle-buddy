@@ -1,0 +1,81 @@
+name: Bug report
+description: Something does not work as expected
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a problem.
+
+        Moodle looks different at every university, so the details below decide whether the problem can be reproduced. Please do not post passwords, session links or personal data.
+  - type: input
+    id: moodle
+    attributes:
+      label: Moodle URL or university
+      description: The address of your Moodle (without personal parts) or the name of your university.
+      placeholder: https://moodle.example-university.edu
+    validations:
+      required: true
+  - type: dropdown
+    id: browser
+    attributes:
+      label: Browser
+      options:
+        - Chrome
+        - Firefox
+        - Edge
+        - Brave
+        - Opera
+        - Other (please name it in the description)
+    validations:
+      required: true
+  - type: input
+    id: browser-version
+    attributes:
+      label: Browser version
+      description: You find it under "About" in the browser menu.
+      placeholder: "131.0"
+    validations:
+      required: true
+  - type: input
+    id: extension-version
+    attributes:
+      label: Moodle Buddy version
+      description: You find it on the extensions page of your browser (chrome://extensions or about:addons).
+      placeholder: "1.59.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: page-type
+    attributes:
+      label: Page type
+      description: On which kind of Moodle page does the problem happen?
+      options:
+        - Course page
+        - Dashboard / course overview
+        - Activity page (assignment, folder, forum, ...)
+        - Video page
+        - Options or another Moodle Buddy page
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you do and what did Moodle Buddy do? Screenshots help a lot.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: additional
+    attributes:
+      label: Anything else?
+      description: For example the course format (topics, weeks, tiles, ...), the Moodle theme, or error messages from the browser console.
+    validations:
+      required: false
