@@ -1,0 +1,374 @@
+/*
+ * HTML replicas of the Moodle Buddy popup, used instead of bitmap screenshots.
+ *
+ * They mirror the markup and colours of the extension's popup (extension/src/popup). The real
+ * popup is 400px wide at a 16px font size, so everything here is sized in em: set `--mock-size`
+ * to scale a replica without distorting it.
+ */
+.mb-popup {
+  --mb-red: #c50e20;
+  --mb-text: #1e2734;
+  --mb-gray-200: #e5e7eb;
+  --mb-gray-300: #d1d5db;
+  --mb-gray-600: #4b5563;
+  --mb-gray-700: #374151;
+  --mb-blue: #2563eb;
+  --mb-green: #00781e;
+
+  box-sizing: border-box;
+  width: 25em;
+  max-width: 100%;
+  padding: 1em 0.75em 0.5em;
+  background: #fff;
+  color: var(--mb-text);
+  font-family: var(--font-ui);
+  font-size: var(--mock-size, 13px);
+  font-weight: 350;
+  line-height: 1.5;
+  text-align: left;
+  user-select: none;
+}
+
+.mb-popup *,
+.mb-popup *::before,
+.mb-popup *::after {
+  box-sizing: border-box;
+}
+
+.mb-popup b {
+  font-weight: 600;
+}
+
+.mb-popup u {
+  text-decoration: underline;
+}
+
+.mb-title {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45em;
+  margin-bottom: 0.45em;
+  font-size: 1.125em;
+}
+
+.mb-title svg {
+  width: 1.1em;
+  height: 1.1em;
+}
+
+.mb-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-bottom: 1.25em;
+  text-align: center;
+}
+
+.mb-count {
+  padding-top: 0.75em;
+}
+
+.mb-new {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 0.5em 0 0.25em;
+}
+
+.mb-links {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 0.75em;
+  margin-top: 0.25em;
+  color: var(--mb-gray-600);
+  text-decoration: underline;
+}
+
+.mb-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+}
+
+.mb-box {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: 0.82em;
+  height: 0.82em;
+  border: 0.09em solid #767676;
+  border-radius: 0.16em;
+  background: #fff;
+}
+
+.mb-box[data-checked] {
+  border-color: #2f6fed;
+  background: #2f6fed;
+}
+
+.mb-box[data-checked]::after {
+  content: "";
+  position: absolute;
+  top: 6%;
+  left: 30%;
+  width: 34%;
+  height: 62%;
+  border: solid #fff;
+  border-width: 0 0.13em 0.13em 0;
+  transform: rotate(45deg);
+}
+
+.mb-tabs {
+  display: flex;
+  width: 83.333%;
+  margin: 0.75em 0;
+}
+
+.mb-tabs > span {
+  flex: 1;
+  padding-bottom: 0.43em;
+  border-bottom: 0.2em solid var(--mb-gray-300);
+  color: var(--mb-gray-600);
+  font-size: 0.875em;
+  text-align: center;
+}
+
+.mb-tabs > span[data-active] {
+  border-color: var(--mb-red);
+  color: #000;
+}
+
+.mb-sublink {
+  margin-top: 0.5em;
+  color: var(--mb-gray-600);
+  font-size: 0.875em;
+  text-decoration: underline;
+}
+
+.mb-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 3.43em;
+  margin-top: 1.43em;
+  padding: 0 1.15em;
+  border-radius: 0.57em;
+  background: var(--mb-red);
+  box-shadow:
+    0 1px 3px rgb(0 0 0 / 0.12),
+    0 1px 2px rgb(0 0 0 / 0.2);
+  color: #fff;
+  font-size: 0.875em;
+  font-weight: 600;
+}
+
+.mb-btn[data-size="sm"] {
+  height: 2.29em;
+  margin-top: 0.57em;
+  padding: 0 0.86em;
+}
+
+.mb-btn[data-size="xs"] {
+  width: 50%;
+  height: 2em;
+  margin-top: 1em;
+  font-size: 0.75em;
+}
+
+.mb-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 0.75em;
+  font-size: 0.75em;
+}
+
+.mb-footer > span {
+  color: var(--mb-blue);
+  text-decoration: underline;
+}
+
+.mb-footer > svg {
+  width: 1.33em;
+  height: 1.33em;
+}
+
+.mb-icon {
+  width: 1em;
+  height: 1em;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Download progress */
+.mb-progress {
+  width: 83.333%;
+  margin-top: 1.25em;
+}
+
+.mb-progress-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.875em;
+}
+
+.mb-progress-head > span:last-child {
+  font-size: 0.857em;
+  font-weight: 600;
+}
+
+.mb-progress-track {
+  height: 1em;
+  margin-top: 0.25em;
+  overflow: hidden;
+  border-radius: 1em;
+  background: color-mix(in srgb, var(--mb-green) 20%, #fff);
+}
+
+.mb-progress-track > span {
+  display: block;
+  width: var(--mb-progress, 58%);
+  height: 100%;
+  border-radius: 1em;
+  background: var(--mb-green);
+}
+
+/* Detailed selection */
+.mb-detailed {
+  width: 83.333%;
+  padding-top: 0.25em;
+  font-size: 0.875em;
+  text-align: left;
+}
+
+.mb-search {
+  padding: 0 0.57em 0.43em;
+  border-bottom: 1px solid var(--mb-gray-300);
+  color: #9ca3af;
+}
+
+.mb-list {
+  margin-top: 0.3em;
+  padding-right: 0.3em;
+}
+
+.mb-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 1.6em 1.3em;
+  align-items: start;
+  padding: 0.07em 0;
+}
+
+.mb-row > span:first-child {
+  padding: 0 0.36em 0 0.71em;
+}
+
+.mb-row > :not(:first-child) {
+  justify-self: end;
+  margin-top: 0.3em;
+}
+
+.mb-row[data-category] {
+  grid-template-columns: minmax(0, 1fr) 1.3em;
+  padding: 0.36em 0;
+  font-weight: 600;
+}
+
+.mb-row[data-category] > span:first-child {
+  padding: 0;
+}
+
+.mb-row[data-hover] {
+  background: #dcdcdc53;
+}
+
+/* Dashboard */
+.mb-courses {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 0 0.5em;
+  text-align: left;
+}
+
+.mb-course {
+  margin: 0.5em 0;
+  padding: 0.75em 1em;
+  border: 1px solid var(--mb-gray-200);
+  border-radius: 0.375em;
+}
+
+.mb-course-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5em;
+}
+
+.mb-course-head > span {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2em 0.55em;
+}
+
+.mb-course-head > span:last-child {
+  flex: none;
+  gap: 0.9em;
+  padding-top: 0.25em;
+}
+
+.mb-dot {
+  width: 0.375em;
+  height: 0.375em;
+  margin: 0 0 0.6em -0.35em;
+  border-radius: 50%;
+  background: var(--mb-red);
+}
+
+.mb-course-meta {
+  margin-top: 0.33em;
+  color: var(--mb-gray-600);
+  font-size: 0.75em;
+}
+
+.mb-course-meta b {
+  display: block;
+  color: var(--mb-gray-700);
+  font-weight: 700;
+}
+
+.mb-course-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  margin-top: 0.17em;
+  color: var(--mb-gray-700);
+}
+
+.mb-course-toggle::before {
+  content: "";
+  width: 0.5em;
+  height: 0.5em;
+  margin: -0.2em 0 0 0.15em;
+  border: solid #000;
+  border-width: 0 0.17em 0.17em 0;
+  transform: rotate(45deg);
+}
+
+.mb-course-detail {
+  margin-top: 0.33em;
+  padding-left: 1.33em;
+}
+
+/* Without the title, the first block sits at the top of the popup. */
+.mb-body:first-child > :first-child {
+  margin-top: 0;
+  padding-top: 0;
+}

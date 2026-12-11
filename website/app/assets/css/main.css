@@ -1,0 +1,186 @@
+@import "tailwindcss";
+@import "@fontsource-variable/red-hat-display/wght.css";
+@import "@fontsource-variable/red-hat-text/wght.css";
+@import "./mock.css";
+
+@theme {
+  --font-display: "Red Hat Display Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Red Hat Text Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-ui:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  /* The red of the Moodle Buddy logo. */
+  --color-brand: #c50e20;
+  --color-brand-strong: #a50b1a;
+
+  --breakpoint-xs: 26rem;
+}
+
+/* Colours that follow the colour scheme. Use these instead of `dark:` variants. */
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-display: var(--accent-display);
+}
+
+:root {
+  color-scheme: light dark;
+
+  --canvas: #fbfaf8;
+  --surface: #ffffff;
+  --sunken: #f3f0eb;
+  --ink: #1b1718;
+  --muted: #625c5b;
+  --line: #e5e0d9;
+  /* Brand-coloured text and icons that stay readable on the canvas. */
+  --accent: #c50e20;
+  /* The same for large display type, which can be a deeper red on dark backgrounds. */
+  --accent-display: #c50e20;
+  --shadow-color: 24 10% 20%;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --canvas: #131112;
+    --surface: #1c191a;
+    --sunken: #0d0b0c;
+    --ink: #f5f2ee;
+    --muted: #aaa3a0;
+    --line: #2f2a2b;
+    --accent: #ff6b76;
+    --accent-display: #f5384a;
+    --shadow-color: 0 0% 0%;
+  }
+}
+
+@layer base {
+  html {
+    background: var(--canvas);
+    scroll-behavior: smooth;
+    scroll-padding-top: 5.5rem;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+
+  body {
+    @apply bg-canvas text-ink font-sans antialiased;
+    font-size: 1.0625rem;
+    line-height: 1.6;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1,
+  h2,
+  h3 {
+    @apply font-display;
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  ::selection {
+    background: var(--color-brand);
+    color: #fff;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+    border-radius: 2px;
+  }
+}
+
+@layer components {
+  .page-container {
+    @apply mx-auto w-full max-w-6xl px-5 sm:px-8;
+  }
+
+  .section-heading {
+    @apply text-[2rem] leading-[1.08] font-extrabold tracking-[-0.03em] sm:text-[2.75rem];
+  }
+
+  /* Small label above a heading, led by the red square of the logo. */
+  .eyebrow {
+    @apply text-accent font-display flex items-center gap-2.5 text-sm font-bold tracking-[0.08em] uppercase;
+  }
+
+  .eyebrow::before {
+    content: "";
+    @apply bg-brand size-2.5 shrink-0;
+  }
+
+  .text-link {
+    @apply text-accent font-semibold underline decoration-1 underline-offset-4 hover:decoration-2;
+  }
+
+  .btn {
+    @apply font-display inline-flex items-center justify-center gap-2.5 rounded-lg px-5 py-3 text-base leading-tight font-bold transition-[background-color,border-color,color,transform,box-shadow] duration-150 active:translate-y-px;
+  }
+
+  .btn-secondary,
+  .store-btn {
+    @apply border-line bg-surface text-ink hover:border-ink/40 border;
+  }
+
+  /* The store button of the visitor's browser leads, the other one stays secondary. */
+  .btn-primary,
+  html:not([data-browser="firefox"]) .store-btn[data-store="chrome"],
+  html[data-browser="firefox"] .store-btn[data-store="firefox"] {
+    @apply bg-brand hover:bg-brand-strong border-transparent text-white;
+    box-shadow:
+      0 1px 0 0 rgb(255 255 255 / 0.18) inset,
+      0 8px 20px -8px rgb(197 14 32 / 0.55);
+  }
+
+  html:not([data-browser="firefox"]) [data-store="chrome"],
+  html[data-browser="firefox"] [data-store="firefox"] {
+    order: -1;
+  }
+}
+
+/* Content that depends on the visitor's browser. `data-browser` is set before first paint. */
+html[data-browser="firefox"] .only-chrome,
+html:not([data-browser="firefox"]) .only-firefox {
+  display: none !important;
+}
+
+/* Store buttons on the brand-coloured band: white leads, outlined follows. */
+.on-brand .store-btn {
+  border-color: rgb(255 255 255 / 0.45);
+  background: transparent;
+  box-shadow: none;
+  color: #fff;
+}
+
+.on-brand .store-btn:hover {
+  border-color: #fff;
+  background: rgb(255 255 255 / 0.1);
+}
+
+html:not([data-browser="firefox"]) .on-brand .store-btn[data-store="chrome"],
+html[data-browser="firefox"] .on-brand .store-btn[data-store="firefox"] {
+  border-color: #fff;
+  background: #fff;
+  box-shadow: 0 10px 24px -10px rgb(0 0 0 / 0.5);
+  color: #1b1718;
+}
