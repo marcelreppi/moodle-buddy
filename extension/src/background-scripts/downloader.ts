@@ -104,6 +104,7 @@ export class Downloader {
   private removeCount: number
   private errorCount: number
   private interruptCount: number
+  private interruptReasons: Record<string, number>
   private inProgress: Set<number>
   private finished: number[]
 
@@ -135,6 +136,7 @@ export class Downloader {
     this.removeCount = 0
     this.errorCount = 0
     this.interruptCount = 0
+    this.interruptReasons = {}
     this.inProgress = new Set()
     this.finished = []
 
@@ -191,7 +193,10 @@ export class Downloader {
     await this.onUpdate()
   }
 
-  async onInterrupted(id: number) {
+  async onInterrupted(id: number, error?: string) {
+    // Only the reason codes of the browsers (e.g. NETWORK_FAILED) are counted, never free text
+    const reason = error !== undefined && /^[A-Z_]{1,40}$/.test(error) ? error : "UNKNOWN"
+    this.interruptReasons[reason] = (this.interruptReasons[reason] ?? 0) + 1
     this.interruptCount++
     this.fileCount--
     this.inProgress.delete(id)
@@ -301,6 +306,7 @@ export class Downloader {
         interruptCount: this.interruptCount,
         addCount: this.addCount,
         removeCount: this.removeCount,
+        interruptReasons: { ...this.interruptReasons },
       })
       try {
         const { totalDownloadedFiles } = (await chrome.storage.local.get(
@@ -765,7 +771,7 @@ async function onDownload(message: DownloadMessage) {
 }
 
 chrome.downloads.onChanged.addListener(async (downloadDelta) => {
-  const { state, id } = downloadDelta
+  const { state, id, error } = downloadDelta
 
   if (state === undefined) return
 
@@ -784,7 +790,7 @@ chrome.downloads.onChanged.addListener(async (downloadDelta) => {
   }
 
   if (state.current === "interrupted") {
-    await downloader.onInterrupted(id)
+    await downloader.onInterrupted(id, error?.current)
   }
 
   if (state.current === "complete") {

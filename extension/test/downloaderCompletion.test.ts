@@ -39,8 +39,16 @@ async function startDownloadByMessage(resources: Resource[]) {
   } satisfies DownloadMessage)
 }
 
-function downloadChange(id: number, state: "complete" | "interrupted" | "in_progress") {
-  return onDownloadChanged({ id, state: { current: state, previous: "in_progress" } })
+function downloadChange(
+  id: number,
+  state: "complete" | "interrupted" | "in_progress",
+  error?: string
+) {
+  return onDownloadChanged({
+    id,
+    state: { current: state, previous: "in_progress" },
+    ...(error === undefined ? {} : { error: { current: error } }),
+  })
 }
 
 async function expectDone(expected: { completed: number; errors: number }) {
@@ -187,7 +195,40 @@ describe("Downloader completion", () => {
       interruptCount: 1,
       addCount: 4,
       removeCount: 1,
+      interruptReasons: { UNKNOWN: 1 },
     })
+  })
+
+  it("reports why downloads were interrupted", async () => {
+    const resources = ["a.pdf", "b.pdf", "c.pdf", "d.pdf"].map((name) => pluginFile({ name }))
+    await startDownloadByMessage(resources)
+    await waitForDownloads(4)
+
+    await downloadChange(1, "interrupted", "NETWORK_FAILED")
+    await downloadChange(2, "interrupted", "NETWORK_FAILED")
+    await downloadChange(3, "interrupted", "FILE_NO_SPACE")
+    // Only the reason codes of the browsers are reported, never free text
+    await downloadChange(4, "interrupted", "Could not save /home/someone/file.pdf")
+
+    await expectDone({ completed: 0, errors: 4 })
+    expect(sendDownloadData).toHaveBeenCalledWith(
+      expect.objectContaining({
+        interruptCount: 4,
+        interruptReasons: { NETWORK_FAILED: 2, FILE_NO_SPACE: 1, UNKNOWN: 1 },
+      })
+    )
+  })
+
+  it("reports no reasons when nothing was interrupted", async () => {
+    await startDownloadByMessage([pluginFile()])
+    await waitForDownloads(1)
+
+    await downloadChange(1, "complete")
+
+    await expectDone({ completed: 1, errors: 0 })
+    expect(sendDownloadData).toHaveBeenCalledWith(
+      expect.objectContaining({ interruptCount: 0, interruptReasons: {} })
+    )
   })
 
   it("keeps tracking its downloads when another download in the browser changes", async () => {

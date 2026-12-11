@@ -21,6 +21,8 @@ export interface DownloadPayloadData {
   interruptCount: number
   addCount: number
   removeCount: number
+  // Number of interrupted files per interruption reason of the browser
+  interruptReasons?: Record<string, number>
 }
 export type DownloadPayload = BasePayload & DownloadPayloadData
 
