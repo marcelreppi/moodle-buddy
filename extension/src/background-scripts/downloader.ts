@@ -21,12 +21,51 @@ import {
   getQuerySelector,
 } from "@shared/parser"
 import { getURLRegex, getMoodleBaseURL } from "@shared/regexHelpers"
-import { getFileTypeFromURL, sanitizeFileName, padNumber } from "./helpers"
+import {
+  getFileTypeFromURL,
+  parseFileNameFromContentDisposition,
+  sanitizeFileName,
+  padNumber,
+} from "./helpers"
 import { sendLog, sendDownloadData } from "./tracker"
 import logger from "@shared/logger"
 import { COMMANDS } from "@shared/constants"
 
 let downloaders: Record<number, Downloader> = {}
+
+const pluginFileURLRegex = /\/pluginfile\.php(\/|\?|$)/i
+
+interface ResolvedFile {
+  url: string
+  fileName: string
+}
+
+// A file request did not lead to a file
+class UnresolvedFileError extends Error {
+  constructor(reason: string) {
+    super(`Could not resolve file: ${reason}`)
+  }
+}
+
+function getOrigin(url: string): string {
+  try {
+    return new URL(url).origin
+  } catch (err) {
+    return ""
+  }
+}
+
+// The HTML parser returns attribute values as they are written in the page
+function toAbsoluteURL(value: string | null | undefined, baseURL: string): string | undefined {
+  if (!value || value.trim() === "" || value.trim().startsWith("#")) return undefined
+
+  try {
+    const url = new URL(value.trim(), baseURL)
+    return ["http:", "https:"].includes(url.protocol) ? url.href : undefined
+  } catch (err) {
+    return undefined
+  }
+}
 
 export class Downloader {
   id: string
@@ -422,51 +461,17 @@ export class Downloader {
   private async downloadFile(resource: FileResource) {
     if (this.isCancelled) return
 
-    // Fetch the href to get the actual download URL
-    const res = await fetch(resource.href)
+    const file = await this.resolveFile(resource)
     if (this.isCancelled) return
 
-    let downloadURL = res.url
-
-    // Sometimes (e.g. for images) Moodle returns HTML with the file embedded
-    if (res.url.match(getURLRegex("file")) || res.url.match(getURLRegex("url"))) {
-      const body = await res.text()
-      const { document } = parseHTML(body)
-      const mainRegionHTML = document.querySelector("#region-main")
-      if (mainRegionHTML) {
-        // There are multiple possibilities how files could be displayed
-
-        // Pluginfiles
-        const pluginFileURLRegex = getURLRegex("pluginfile")
-        const pluginFileURLMatch = mainRegionHTML.innerHTML.match(pluginFileURLRegex)
-
-        // Audio element
-        const audioQuerySelector = getQuerySelector("audio", this.options)
-        const audioSrcElement = mainRegionHTML.querySelector(audioQuerySelector)
-
-        // Video element
-        const videoQuerySelector = getQuerySelector("video", this.options)
-        const videoSrcElement = mainRegionHTML.querySelector(videoQuerySelector)
-
-        // External link
-        const moodleURL = getMoodleBaseURL(res.url)
-        const externalATag: HTMLAnchorElement | null = mainRegionHTML.querySelector(
-          `a:not([href^="${moodleURL}"])`
-        )
-
-        if (pluginFileURLMatch) {
-          downloadURL = pluginFileURLMatch.shift() || ""
-        } else if (audioSrcElement) {
-          downloadURL = (audioSrcElement as HTMLSourceElement).src
-        } else if (videoSrcElement) {
-          downloadURL = (videoSrcElement as HTMLSourceElement).src
-        } else if (externalATag) {
-          downloadURL = externalATag.href
-        }
-      }
+    if (file === undefined) {
+      // A link to a web page and not a file
+      await this.removeFiles(1)
+      return
     }
 
-    let fileName = parseFileNameFromPluginFileURL(downloadURL)
+    let downloadURL = file.url
+    let fileName = file.fileName
     const fileParts = fileName.split(".")
     let fileType = fileParts.pop()
     while (fileType === "") {
@@ -484,6 +489,121 @@ export class Downloader {
     downloadURL = downloadURL.replace(/\"\ onclick.*/gi, "") // Fix trailing %22%20onclick issue
 
     await this.download(downloadURL, fileName, resource)
+  }
+
+  // Requests the Moodle page of a file or link activity and finds out what to download.
+  // Returns undefined when the activity is a link to a web page.
+  // Throws when no file can be found, so that a web page is never saved in place of a file.
+  private async resolveFile(resource: FileResource): Promise<ResolvedFile | undefined> {
+    const res = await fetch(resource.href)
+    const url = res.url || resource.href
+
+    const isMoodleFilePage = url.match(getURLRegex("file")) || url.match(getURLRegex("url"))
+    if (!isMoodleFilePage) {
+      // Usually Moodle redirects directly to the file
+      return this.getFileFromResponse(res, url, resource)
+    }
+
+    if (!res.ok) {
+      throw new UnresolvedFileError(`HTTP ${res.status}`)
+    }
+
+    // Sometimes (e.g. for images) Moodle returns HTML with the file embedded
+    const link = this.findFileOnPage(await res.text(), url, resource)
+    if (link === undefined) {
+      if (resource.type === "url") return undefined
+      throw new UnresolvedFileError("Moodle page without file")
+    }
+
+    if (!link.isLinkTarget) {
+      return { url: link.url, fileName: parseFileNameFromPluginFileURL(link.url) }
+    }
+
+    // The target of a link activity can be a file or a web page
+    const linkRes = await fetch(link.url)
+    return this.getFileFromResponse(linkRes, linkRes.url || link.url, resource)
+  }
+
+  private getFileFromResponse(
+    res: Response,
+    url: string,
+    resource: FileResource
+  ): ResolvedFile | undefined {
+    // Only the headers are needed, the browser requests the file again for the download
+    res.body?.cancel().catch(() => {})
+
+    if (!res.ok) {
+      throw new UnresolvedFileError(`HTTP ${res.status}`)
+    }
+
+    if (url.match(pluginFileURLRegex)) {
+      // A file stored in Moodle, whatever its type
+      return { url, fileName: parseFileNameFromPluginFileURL(url) }
+    }
+
+    const contentType = res.headers.get("content-type") ?? ""
+    if (/^\s*(text\/html|application\/xhtml\+xml)/i.test(contentType)) {
+      // A web page was returned instead of a file
+      const isMoodlePage = getOrigin(url) === getOrigin(resource.href)
+      if (isMoodlePage && /\/(login|auth)\//i.test(new URL(url).pathname)) {
+        throw new UnresolvedFileError("login page")
+      }
+      if (resource.type === "url") {
+        return undefined
+      }
+      throw new UnresolvedFileError(isMoodlePage ? "other Moodle page" : "external page")
+    }
+
+    // A file outside of Moodle, where the URL often does not contain the file name
+    const fileName =
+      parseFileNameFromContentDisposition(res.headers.get("content-disposition")) ||
+      parseFileNameFromPluginFileURL(url)
+    return { url, fileName }
+  }
+
+  // There are multiple possibilities how a file can be displayed on the page of an activity
+  private findFileOnPage(
+    html: string,
+    pageURL: string,
+    resource: FileResource
+  ): { url: string; isLinkTarget: boolean } | undefined {
+    const { document } = parseHTML(html)
+    const mainRegionHTML = document.querySelector("#region-main")
+    if (!mainRegionHTML) return undefined
+
+    // Pluginfiles (link, image, embedded document, ...)
+    const pluginFileNodes = mainRegionHTML.querySelectorAll(
+      ["href", "src", "data"].map((attr) => `[${attr}*="/pluginfile.php"]`).join(",")
+    )
+    for (const node of Array.from(pluginFileNodes) as Element[]) {
+      for (const attr of ["href", "src", "data"]) {
+        const value = node.getAttribute(attr) ?? ""
+        const url = value.includes("/pluginfile.php") ? toAbsoluteURL(value, pageURL) : undefined
+        if (url) return { url, isLinkTarget: false }
+      }
+    }
+
+    // Pluginfile URLs anywhere else in the markup
+    const pluginFileURLMatch = mainRegionHTML.innerHTML.match(getURLRegex("pluginfile"))
+    if (pluginFileURLMatch) {
+      return { url: pluginFileURLMatch[0], isLinkTarget: false }
+    }
+
+    // Audio and video elements
+    for (const type of ["audio", "video"] as const) {
+      const sourceElement = mainRegionHTML.querySelector(getQuerySelector(type, this.options))
+      const url = toAbsoluteURL(sourceElement?.getAttribute("src"), pageURL)
+      if (url) return { url, isLinkTarget: false }
+    }
+
+    // The link that Moodle shows for a link activity. Any other link on the page is not followed.
+    if (resource.type === "url") {
+      const linkElement = mainRegionHTML.querySelector(".urlworkaround a[href]")
+      const url = toAbsoluteURL(linkElement?.getAttribute("href"), pageURL)
+      if (url) return { url, isLinkTarget: true }
+    }
+
+    return undefined
   }
 
   private async downloadFolder(resource: FolderResource) {

@@ -66,3 +66,43 @@ export function padNumber(n: number, padding = 0): string {
 
   return nString
 }
+
+// Raw UTF-8 bytes in a header value arrive as one character per byte
+function decodeHeaderBytes(value: string): string {
+  if (!/[\x80-\xff]/.test(value) || /[^\x00-\xff]/.test(value)) return value
+
+  try {
+    const bytes = Uint8Array.from(value, (c) => c.charCodeAt(0))
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes)
+  } catch (err) {
+    return value
+  }
+}
+
+// Returns the file name of a Content-Disposition header or an empty string
+export function parseFileNameFromContentDisposition(header: string | null | undefined): string {
+  if (!header) return ""
+
+  let fileName = ""
+
+  // filename*=UTF-8''percent-encoded
+  const extendedMatch = header.match(/filename\*\s*=\s*([\w!#$%&+^`|~-]*)'[^']*'([^;]+)/i)
+  if (extendedMatch && /^utf-?8$/i.test(extendedMatch[1])) {
+    try {
+      fileName = decodeURIComponent(extendedMatch[2].trim())
+    } catch (err) {
+      fileName = ""
+    }
+  }
+
+  if (fileName === "") {
+    const match = header.match(/filename\s*=\s*(?:"((?:\\.|[^"\\])*)"|([^;]+))/i)
+    if (match) {
+      const value = match[1] !== undefined ? match[1].replace(/\\(.)/g, "$1") : match[2].trim()
+      fileName = decodeHeaderBytes(value)
+    }
+  }
+
+  // Only the name, never a path
+  return fileName.split(/[\\/]/).pop()?.trim() ?? ""
+}
