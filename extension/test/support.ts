@@ -1,0 +1,164 @@
+import { expect, vi } from "vitest"
+
+import { Downloader } from "../src/background-scripts/downloader"
+import defaultExtensionOptions from "../src/shared/defaultExtensionOptions"
+import { COMMANDS } from "../src/shared/constants"
+import type {
+  DownloadProgressMessage,
+  ExtensionOptions,
+  FileResource,
+  FolderResource,
+  Resource,
+} from "../src/types"
+
+export const MOODLE = "https://moodle.example.edu"
+export const COURSE_LINK = `${MOODLE}/course/view.php?id=1`
+
+const baseResource = {
+  section: "Oscillations",
+  isNew: false,
+  isUpdated: false,
+  resourceIndex: 1,
+  sectionIndex: 4,
+}
+
+export function pluginFile(overrides: Partial<FileResource> = {}): FileResource {
+  return {
+    ...baseResource,
+    href: `${MOODLE}/pluginfile.php/11/mod_resource/content/1/lecture.pdf`,
+    name: "lecture.pdf",
+    type: "pluginfile",
+    ...overrides,
+  }
+}
+
+export function fileResource(overrides: Partial<FileResource> = {}): FileResource {
+  return {
+    ...baseResource,
+    href: `${MOODLE}/mod/resource/view.php?id=21`,
+    name: "Lecture notes",
+    type: "file",
+    ...overrides,
+  }
+}
+
+export function urlResource(overrides: Partial<FileResource> = {}): FileResource {
+  return {
+    ...baseResource,
+    href: `${MOODLE}/mod/url/view.php?id=31`,
+    name: "Reading",
+    type: "url",
+    ...overrides,
+  }
+}
+
+export function folderResource(overrides: Partial<FolderResource> = {}): FolderResource {
+  return {
+    ...baseResource,
+    href: `${MOODLE}/mod/folder/view.php?id=41`,
+    name: "Exercises",
+    type: "folder",
+    isInline: false,
+    ...overrides,
+  }
+}
+
+export interface FakeResponse {
+  url?: string
+  status?: number
+  contentType?: string | null
+  contentDisposition?: string
+  body?: string
+}
+
+type Route = FakeResponse | Error | (() => FakeResponse | Promise<FakeResponse>)
+
+export function htmlPage(mainRegion: string, head = ""): string {
+  return `<!DOCTYPE html><html><head><title>Page</title>${head}</head><body>
+    <div id="page"><div id="region-main">${mainRegion}</div></div>
+  </body></html>`
+}
+
+/**
+ * Sets the answers of the global fetch. Every request must be listed; the value describes the final
+ * response after redirects (url defaults to the requested one).
+ */
+export function mockFetch(routes: Record<string, Route>) {
+  const fetchMock = vi.mocked(fetch)
+  fetchMock.mockImplementation((async (input: string) => {
+    const route = routes[input]
+    if (route === undefined) {
+      throw new TypeError(`Unexpected request in test: ${input}`)
+    }
+    if (route instanceof Error) {
+      throw route
+    }
+
+    const response = typeof route === "function" ? await route() : route
+    const status = response.status ?? 200
+    const headers = new Headers()
+    if (response.contentType !== null) {
+      headers.set("content-type", response.contentType ?? "text/html; charset=utf-8")
+    }
+    if (response.contentDisposition) {
+      headers.set("content-disposition", response.contentDisposition)
+    }
+
+    return {
+      url: response.url ?? input,
+      ok: status >= 200 && status < 300,
+      status,
+      headers,
+      body: { cancel: vi.fn().mockResolvedValue(undefined) },
+      text: async () => response.body ?? "",
+    }
+  }) as unknown as typeof fetch)
+  return fetchMock
+}
+
+export function startDownload(
+  resources: Resource[],
+  options: Partial<ExtensionOptions> = {},
+  course: { name?: string; shortcut?: string } = {}
+): Downloader {
+  return new Downloader(
+    "download-id",
+    COURSE_LINK,
+    course.name ?? "Physics",
+    course.shortcut ?? "PHY",
+    resources,
+    { ...defaultExtensionOptions, ...options }
+  )
+}
+
+export const chromeDownloadMock = vi.mocked(chrome.downloads.download)
+
+/** The file names handed to the browser, in call order. */
+export function downloadedFileNames(): (string | undefined)[] {
+  return chromeDownloadMock.mock.calls.map(([options]) => options.filename)
+}
+
+export function downloadedURLs(): string[] {
+  return chromeDownloadMock.mock.calls.map(([options]) => options.url)
+}
+
+export function lastProgress(): DownloadProgressMessage | undefined {
+  const messages = vi
+    .mocked(chrome.runtime.sendMessage)
+    .mock.calls.map(([message]) => message as unknown as DownloadProgressMessage)
+    .filter((message) => message.command === COMMANDS.DOWNLOAD_PROGRESS)
+  return messages[messages.length - 1]
+}
+
+export async function waitForDownloads(n: number) {
+  await vi.waitFor(() => {
+    expect(chromeDownloadMock).toHaveBeenCalledTimes(n)
+  })
+}
+
+/** Resolves once every queued microtask and timer-free continuation has run. */
+export async function settle() {
+  for (let i = 0; i < 20; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  }
+}
