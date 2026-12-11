@@ -1,0 +1,248 @@
+import { describe, expect, it, vi } from "vitest"
+
+import { sendDownloadData, sendLog } from "../src/background-scripts/tracker"
+import { COMMANDS } from "../src/shared/constants"
+import defaultExtensionOptions from "../src/shared/defaultExtensionOptions"
+import type { Activity, DownloadMessage, Resource } from "../src/types"
+import {
+  COURSE_LINK,
+  MOODLE,
+  chromeDownloadMock,
+  downloadedFileNames,
+  fileResource,
+  folderResource,
+  htmlPage,
+  lastProgress,
+  mockFetch,
+  pluginFile,
+  settle,
+  startDownload,
+  waitForDownloads,
+} from "./support"
+
+// Registered once when the downloader module is loaded, before recorded calls are cleared
+const onDownloadChanged = vi.mocked(chrome.downloads.onChanged.addListener).mock.calls[0][0]
+const onMessage = vi.mocked(chrome.runtime.onMessage.addListener).mock.calls[0][0] as unknown as (
+  message: unknown
+) => Promise<void>
+
+let messageId = 0
+async function startDownloadByMessage(resources: Resource[]) {
+  await onMessage({
+    command: COMMANDS.DOWNLOAD,
+    id: `message-${messageId++}`,
+    courseLink: COURSE_LINK,
+    courseName: "Physics",
+    courseShortcut: "PHY",
+    resources,
+    options: defaultExtensionOptions,
+  } satisfies DownloadMessage)
+}
+
+function downloadChange(id: number, state: "complete" | "interrupted" | "in_progress") {
+  return onDownloadChanged({ id, state: { current: state, previous: "in_progress" } })
+}
+
+async function expectDone(expected: { completed: number; errors: number }) {
+  await vi.waitFor(() => {
+    expect(lastProgress()).toMatchObject({ isDone: true, total: expected.completed, ...expected })
+  })
+}
+
+describe("Downloader completion", () => {
+  it("finishes with an error when the request for a file fails", async () => {
+    mockFetch({ [fileResource().href]: new TypeError("Failed to fetch") })
+
+    startDownload([fileResource()])
+
+    await expectDone({ completed: 0, errors: 1 })
+    expect(chromeDownloadMock).not.toHaveBeenCalled()
+    expect(sendLog).toHaveBeenCalledWith(
+      expect.objectContaining({ errorMessage: "Failed to fetch", url: fileResource().href })
+    )
+    expect(sendDownloadData).toHaveBeenCalledWith(
+      expect.objectContaining({ fileCount: 0, errorCount: 1, addCount: 1 })
+    )
+  })
+
+  it("finishes with an error when the request for a folder page fails", async () => {
+    mockFetch({
+      [folderResource().href]: new TypeError("NetworkError when attempting to fetch resource."),
+    })
+
+    startDownload([folderResource()])
+
+    await expectDone({ completed: 0, errors: 1 })
+  })
+
+  it("finishes with an error when a folder page has a download button without an id", async () => {
+    mockFetch({
+      [folderResource().href]: {
+        body: htmlPage(
+          `<form method="post" action="${MOODLE}/mod/folder/download_folder.php"></form>`
+        ),
+      },
+    })
+
+    startDownload([folderResource()])
+
+    await expectDone({ completed: 0, errors: 1 })
+  })
+
+  it("finishes with an error when the browser rejects the download", async () => {
+    chromeDownloadMock.mockRejectedValue(new Error("Invalid URL"))
+
+    startDownload([pluginFile({ href: "" })])
+
+    await expectDone({ completed: 0, errors: 1 })
+    expect(sendLog).toHaveBeenCalledWith(expect.objectContaining({ errorMessage: "Invalid URL" }))
+  })
+
+  it("finishes with an error when a file name cannot be built", async () => {
+    startDownload([pluginFile({ name: undefined as unknown as string })])
+
+    await expectDone({ completed: 0, errors: 1 })
+  })
+
+  it("skips a resource that is not downloadable", async () => {
+    const activity: Activity = {
+      ...pluginFile(),
+      type: "activity",
+      activityType: "forum",
+      href: `${MOODLE}/mod/forum/view.php?id=5`,
+    }
+
+    startDownload([activity])
+
+    await expectDone({ completed: 0, errors: 0 })
+  })
+
+  it("counts one error per folder file that cannot be started and downloads the rest", async () => {
+    mockFetch({
+      [folderResource().href]: {
+        body: htmlPage(`
+          <a href="${MOODLE}/pluginfile.php/41/mod_folder/content/2/broken%E0%A4%A.pdf">broken</a>
+          <a href="${MOODLE}/pluginfile.php/41/mod_folder/content/2/sheet.pdf">sheet.pdf</a>
+        `),
+      },
+    })
+
+    await startDownloadByMessage([folderResource()])
+    await waitForDownloads(1)
+    expect(downloadedFileNames()).toEqual(["Physics/Exercises/sheet.pdf"])
+    expect(lastProgress()).toMatchObject({ isDone: false, total: 1, errors: 1 })
+
+    await downloadChange(1, "complete")
+
+    await expectDone({ completed: 1, errors: 1 })
+  })
+
+  it("does not report a folder as done before its files were started", async () => {
+    mockFetch({
+      [folderResource().href]: {
+        body: htmlPage(
+          `<a href="${MOODLE}/pluginfile.php/41/mod_folder/content/2/sheet.pdf">sheet.pdf</a>`
+        ),
+      },
+    })
+
+    startDownload([folderResource()])
+    await waitForDownloads(1)
+    await settle()
+
+    const progressMessages = vi
+      .mocked(chrome.runtime.sendMessage)
+      .mock.calls.map(([message]) => message as unknown as { isDone: boolean })
+    expect(progressMessages.some((message) => message.isDone)).toBe(false)
+    expect(sendDownloadData).not.toHaveBeenCalled()
+  })
+
+  it("finishes an empty folder without errors", async () => {
+    mockFetch({ [folderResource().href]: { body: htmlPage("<p>No files</p>") } })
+
+    startDownload([folderResource()], { downloadFolderAsZip: false })
+
+    await expectDone({ completed: 0, errors: 0 })
+  })
+
+  it("ends every resource as saved, failed or skipped", async () => {
+    const failing = fileResource({ href: `${MOODLE}/mod/resource/view.php?id=22` })
+    const interrupted = pluginFile({ name: "interrupted.pdf" })
+    const activity = { ...pluginFile(), type: "activity" } as unknown as Resource
+    mockFetch({ [failing.href]: new TypeError("Failed to fetch") })
+
+    await startDownloadByMessage([pluginFile(), failing, activity, interrupted])
+    await waitForDownloads(2)
+    expect(lastProgress()).toMatchObject({ isDone: false, completed: 0, total: 2, errors: 1 })
+
+    await downloadChange(1, "complete")
+    await downloadChange(2, "interrupted")
+
+    await expectDone({ completed: 1, errors: 2 })
+    expect(sendDownloadData).toHaveBeenCalledOnce()
+    expect(sendDownloadData).toHaveBeenCalledWith({
+      fileCount: 1,
+      byteCount: 0,
+      errorCount: 1,
+      interruptCount: 1,
+      addCount: 4,
+      removeCount: 1,
+    })
+  })
+
+  it("keeps tracking its downloads when another download in the browser changes", async () => {
+    await startDownloadByMessage([pluginFile()])
+    await waitForDownloads(1)
+
+    await downloadChange(999, "complete")
+    await downloadChange(1, "complete")
+
+    await expectDone({ completed: 1, errors: 0 })
+  })
+
+  it("finishes when the size of a finished download cannot be read", async () => {
+    vi.mocked(chrome.downloads.search).mockRejectedValue(new Error("Download not found"))
+    await startDownloadByMessage([pluginFile()])
+    await waitForDownloads(1)
+
+    await downloadChange(1, "complete")
+
+    await expectDone({ completed: 1, errors: 0 })
+  })
+
+  it("reports the end of a download when the statistics cannot be stored", async () => {
+    vi.mocked(chrome.storage.local.set).mockRejectedValue(new Error("QUOTA_BYTES quota exceeded"))
+    await startDownloadByMessage([pluginFile()])
+    await waitForDownloads(1)
+
+    await downloadChange(1, "complete")
+
+    await expectDone({ completed: 1, errors: 0 })
+  })
+
+  it("does not count files twice when a download is cancelled", async () => {
+    let answerFolderRequest: (response: { body: string }) => void = () => {}
+    mockFetch({
+      [folderResource().href]: () =>
+        new Promise((resolve) => {
+          answerFolderRequest = resolve
+        }),
+    })
+    const downloader = startDownload([folderResource(), pluginFile()], {
+      downloadFolderAsZip: false,
+    })
+    await waitForDownloads(1)
+
+    await downloader.cancel()
+    answerFolderRequest({
+      body: htmlPage(
+        `<a href="${MOODLE}/pluginfile.php/41/mod_folder/content/2/sheet.pdf">sheet.pdf</a>`
+      ),
+    })
+    await settle()
+
+    // Only the download that was already running is still expected
+    expect(lastProgress()).toMatchObject({ total: 1, completed: 0, errors: 0 })
+    expect(chromeDownloadMock).toHaveBeenCalledTimes(1)
+  })
+})
