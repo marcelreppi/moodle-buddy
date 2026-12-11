@@ -110,6 +110,18 @@ describe("dashboard scan", () => {
     expect(scannedCourseNames(await dashboard.openPopup())).toEqual(["Course 1", "Course 2"])
   })
 
+  it("shows the courses that could be scanned when another course fails", async () => {
+    const dashboard = await openDashboard({
+      storedOptions: defaultExtensionOptions,
+      failingCourses: [1],
+    })
+
+    const messages = await dashboard.openPopup()
+
+    expect(messages.map((message) => message.command)).not.toContain(COMMANDS.ERROR_VIEW)
+    expect(scannedCourseNames(messages)).toEqual(["Course 2"])
+  })
+
   it("shows the error view when no course could be scanned", async () => {
     const dashboard = await openDashboard({
       storedOptions: defaultExtensionOptions,
