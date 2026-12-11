@@ -96,6 +96,21 @@ npm install
 - When using Firefox I suggest opening the _Browser Console_ with the shortcut `CTRL + Shift + J`
 - Make sure to click the Cog Icon and enable _Show Content Messages_. This makes the log statements from the code show up in the console.
 
+## Verify
+
+Run `npm run verify` before you open a pull request. It runs the type check, the formatting check, the unit tests, the production builds for both browsers and the checks on these builds. CI runs the same command.
+
 ## Build
 
-1. `npm run build`
+Requirements: Node.js 24 with npm 11. Other current versions usually work too, CI and the release builds use these.
+
+1. `npm ci`
+2. `npm run build:ff` for Firefox or `npm run build:chrome` for Chrome
+
+The build is written to `extension/build`.
+
+Production builds read `extension/.env`, see `.env.example`. It only sets `API_URL`, the backend endpoint of the extension. Without the file the build works and contains no endpoint.
+
+## Release
+
+See [docs/releasing.md](docs/releasing.md).

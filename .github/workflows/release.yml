@@ -1,0 +1,311 @@
+name: Release
+run-name: Release ${{ inputs.version }}${{ inputs.dry_run && ' (dry run)' || '' }}
+
+# Releases the extension. See docs/releasing.md.
+#
+# This workflow only ever starts by hand ("Run workflow"). Nothing here runs on push.
+# A dry run, which is the default, verifies, builds and checks the store credentials, but
+# does not create a tag or a release and uploads nothing to the stores.
+#
+# Order of a real release: preflight -> verify and build -> tag and GitHub release ->
+# store uploads. Everything that can be checked is checked before the tag is created.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to release, exactly as in extension/package.json (e.g. 1.60.0)
+        required: true
+        type: string
+      dry_run:
+        description: Dry run (verify, build and check credentials, but publish nothing)
+        type: boolean
+        default: true
+      publish_chrome:
+        description: Upload to the Chrome Web Store and submit for review
+        type: boolean
+        default: false
+      chrome_rollout_percentage:
+        description: Chrome rollout percentage, 1-100 (only for listings with more than 10,000 weekly users, otherwise leave empty)
+        type: string
+        default: ""
+      publish_firefox:
+        description: Submit to addons.mozilla.org, including the source code
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  NODE_VERSION: "24"
+  # Exact version on purpose: `web-ext sign` receives the addons.mozilla.org credentials.
+  WEB_EXT_VERSION: "10.8.0"
+  CWS_EXTENSION_ID: nomahjpllnbcpbggnpiehiecfbjmcaeo
+
+jobs:
+  preflight:
+    name: Preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: release
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          package-manager-cache: false
+
+      - name: Check inputs and secrets
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+          PUBLISH_CHROME: ${{ inputs.publish_chrome }}
+          PUBLISH_FIREFOX: ${{ inputs.publish_firefox }}
+          ROLLOUT: ${{ inputs.chrome_rollout_percentage }}
+          HAS_API_URL: ${{ secrets.EXTENSION_API_URL != '' }}
+          HAS_CHROME_SECRETS: ${{ secrets.CWS_PUBLISHER_ID != '' && (secrets.CWS_SERVICE_ACCOUNT_KEY != '' || (secrets.CWS_CLIENT_ID != '' && secrets.CWS_CLIENT_SECRET != '' && secrets.CWS_REFRESH_TOKEN != '')) }}
+          HAS_FIREFOX_SECRETS: ${{ secrets.AMO_JWT_ISSUER != '' && secrets.AMO_JWT_SECRET != '' }}
+        run: |
+          failed=0
+          fail() {
+            echo "::error title=Release preflight::$1"
+            failed=1
+          }
+
+          if [ "$DRY_RUN" != "true" ] && [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            fail "Releases are made from main, but this run uses $GITHUB_REF. Only dry runs are allowed on other branches."
+          fi
+          if [ "$HAS_API_URL" != "true" ]; then
+            if [ "$DRY_RUN" = "true" ]; then
+              echo "::warning title=Release preflight::The secret EXTENSION_API_URL is not set. A real release needs it."
+            else
+              fail "The secret EXTENSION_API_URL is not set. Without it the release would be built without its backend endpoint."
+            fi
+          fi
+          if [ "$PUBLISH_CHROME" = "true" ] && [ "$HAS_CHROME_SECRETS" != "true" ]; then
+            fail "publish_chrome is selected, but the Chrome Web Store secrets are missing. See docs/releasing.md."
+          fi
+          if [ "$PUBLISH_FIREFOX" = "true" ] && [ "$HAS_FIREFOX_SECRETS" != "true" ]; then
+            fail "publish_firefox is selected, but the secrets AMO_JWT_ISSUER and AMO_JWT_SECRET are missing. See docs/releasing.md."
+          fi
+          if [ -n "$ROLLOUT" ]; then
+            if ! [[ "$ROLLOUT" =~ ^([1-9][0-9]?|100)$ ]]; then
+              fail "chrome_rollout_percentage has to be a whole number from 1 to 100 or empty."
+            fi
+            if [ "$PUBLISH_CHROME" != "true" ]; then
+              fail "chrome_rollout_percentage is set, but publish_chrome is not selected."
+            fi
+          fi
+          exit "$failed"
+
+      - name: Check version, release notes and tag
+        id: version
+        working-directory: extension
+        env:
+          VERSION: ${{ inputs.version }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          if [ "$DRY_RUN" = "true" ]; then
+            node scripts/release/preflight.js "$VERSION" --dry-run
+          else
+            node scripts/release/preflight.js "$VERSION"
+          fi
+
+      # Both checks only authenticate and read. They run before anything is published,
+      # so that wrong or expired credentials do not leave a release half done.
+      - name: Check Chrome Web Store credentials
+        if: ${{ inputs.publish_chrome }}
+        env:
+          CWS_PUBLISHER_ID: ${{ secrets.CWS_PUBLISHER_ID }}
+          CWS_SERVICE_ACCOUNT_KEY: ${{ secrets.CWS_SERVICE_ACCOUNT_KEY }}
+          CWS_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
+          CWS_CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
+          CWS_REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
+        run: node extension/scripts/release/chrome-web-store.js check
+
+      - name: Check addons.mozilla.org credentials
+        if: ${{ inputs.publish_firefox }}
+        env:
+          WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}
+          WEB_EXT_API_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+        run: node extension/scripts/release/amo-check.js
+
+  build:
+    name: Verify and build
+    needs: preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: release
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: extension
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # No dependency cache: a release is built from a clean install.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          package-manager-cache: false
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Write the production .env
+        env:
+          API_URL: ${{ secrets.EXTENSION_API_URL }}
+        run: |
+          if [ -n "$API_URL" ]; then
+            printf 'API_URL=%s\n' "$API_URL" > .env
+          else
+            echo "::warning::EXTENSION_API_URL is not set, building without .env (dry run only)."
+          fi
+
+      - name: Verify
+        run: npm run verify
+
+      - name: Check that the builds contain the production configuration
+        run: |
+          if [ -f .env ]; then
+            node scripts/check-build.js chrome dist/chrome --require-env API_URL
+            node scripts/check-build.js firefox dist/firefox --require-env API_URL
+          fi
+
+      # addons.mozilla.org validates uploads with the current linter, which is newer than
+      # the one in package-lock.json. Errors here would be rejected on upload.
+      - name: Lint the Firefox build with the current web-ext
+        working-directory: ${{ runner.temp }}
+        run: npx --yes "web-ext@${WEB_EXT_VERSION}" lint --source-dir "$GITHUB_WORKSPACE/extension/dist/firefox"
+
+      - name: Package
+        run: node scripts/release/package.js
+
+      - name: Upload packages
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ needs.preflight.outputs.tag }}
+          path: extension/dist/release
+          if-no-files-found: error
+          retention-days: 30
+
+  github-release:
+    name: Tag and GitHub release
+    needs: [preflight, build]
+    if: ${{ !inputs.dry_run }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-${{ needs.preflight.outputs.tag }}
+          path: release
+
+      # Creates the tag on the commit this workflow runs on.
+      - name: Create tag and release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.preflight.outputs.tag }}
+        run: |
+          gh release create "$TAG" \
+            --target "$GITHUB_SHA" \
+            --title "Version $TAG" \
+            --notes-file release/release-notes.md \
+            "release/moodle-buddy-chrome-$TAG.zip" \
+            "release/moodle-buddy-firefox-$TAG.zip"
+
+  chrome-web-store:
+    name: Chrome Web Store
+    needs: [preflight, github-release]
+    if: ${{ inputs.publish_chrome && !inputs.dry_run }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: release
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          package-manager-cache: false
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-${{ needs.preflight.outputs.tag }}
+          path: release
+
+      - name: Upload and submit for review
+        env:
+          CWS_PUBLISHER_ID: ${{ secrets.CWS_PUBLISHER_ID }}
+          CWS_SERVICE_ACCOUNT_KEY: ${{ secrets.CWS_SERVICE_ACCOUNT_KEY }}
+          CWS_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
+          CWS_CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
+          CWS_REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
+          TAG: ${{ needs.preflight.outputs.tag }}
+          ROLLOUT: ${{ inputs.chrome_rollout_percentage }}
+        run: |
+          if [ -n "$ROLLOUT" ]; then
+            node extension/scripts/release/chrome-web-store.js publish --zip "release/moodle-buddy-chrome-$TAG.zip" --rollout "$ROLLOUT"
+          else
+            node extension/scripts/release/chrome-web-store.js publish --zip "release/moodle-buddy-chrome-$TAG.zip"
+          fi
+
+  firefox-add-ons:
+    name: addons.mozilla.org
+    needs: [preflight, github-release]
+    if: ${{ inputs.publish_firefox && !inputs.dry_run }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: release
+    permissions: {}
+    steps:
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          package-manager-cache: false
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-${{ needs.preflight.outputs.tag }}
+          path: release
+
+      # Submits exactly the package that is attached to the GitHub release, together with
+      # the source code archive. It does not wait for the review (--approval-timeout 0).
+      - name: Submit the version with its source code
+        env:
+          WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}
+          WEB_EXT_API_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+          TAG: ${{ needs.preflight.outputs.tag }}
+        run: |
+          unzip -q "release/moodle-buddy-firefox-$TAG.zip" -d firefox-build
+          npx --yes "web-ext@${WEB_EXT_VERSION}" sign \
+            --channel listed \
+            --source-dir firefox-build \
+            --upload-source-code "release/moodle-buddy-source-$TAG.zip" \
+            --amo-metadata release/amo-metadata.json \
+            --approval-timeout 0 \
+            --artifacts-dir web-ext-artifacts \
+            --no-input
+          echo "### addons.mozilla.org" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Submitted $TAG with its source code. It is listed once the review is done." >> "$GITHUB_STEP_SUMMARY"
