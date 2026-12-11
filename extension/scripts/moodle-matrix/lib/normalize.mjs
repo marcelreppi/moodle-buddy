@@ -18,14 +18,15 @@ function escapeRegExp(value) {
 
 /**
  * Empties inline scripts. They make up a large part of every Moodle page and are full of
- * per-request values, but hold nothing the parser reads, with one exception: the block that
- * defines M.cfg carries the session key and context id (used for the Tiles format), so that
- * block is kept.
+ * per-request values, but hold nothing the parser reads, with one exception: the M.cfg
+ * object carries the session key and context id (used for the Tiles format). Of the block
+ * that defines it, only that assignment is kept.
  */
 function trimInlineScripts(html) {
   return html.replace(/(<script\b(?![^>]*\bsrc=)[^>]*>)([\s\S]*?)(<\/script>)/gi, (match, open, content, close) => {
-    if (content.trim() === "" || /\bM\.cfg\s*=/.test(content)) return match
-    return `${open}${TRIMMED_SCRIPT}${close}`
+    if (content.trim() === "") return match
+    const config = content.match(/\bM\.cfg\s*=\s*\{.*?\};/)
+    return `${open}${TRIMMED_SCRIPT}${config ? `\nvar M = {}; ${config[0]}\n` : ""}${close}`
   })
 }
 
@@ -39,7 +40,7 @@ function replaceUniqueIds(html, capturedAt) {
   const from = capturedAt - 15 * 60
   const to = capturedAt + 60 * 60
   const seen = new Map()
-  return html.replace(/[0-9a-f]{13,}/g, (run) => {
+  const replaced = html.replace(/[0-9a-f]{13,}/g, (run) => {
     let result = ""
     let index = 0
     while (index < run.length) {
@@ -56,6 +57,11 @@ function replaceUniqueIds(html, capturedAt) {
     }
     return result
   })
+  // uniqid('', true) appends random digits ("more entropy"), with or without the dot.
+  return replaced.replace(
+    /(u\d{12}\.?)(\d{8,10})(?![0-9a-f])/g,
+    (match, id, entropy) => id + "0".repeat(entropy.length)
+  )
 }
 
 /**

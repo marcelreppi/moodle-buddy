@@ -203,17 +203,27 @@ async function writeJson(file, value) {
 
 /** Compares two fixture directories, ignoring source.json. Returns a diff summary or "". */
 async function diffFixtures(committed, fresh) {
-  try {
-    await execFileAsync(
-      "git",
-      ["diff", "--no-index", "--stat=200", "--", committed, fresh, ":(exclude)*source.json"],
-      { maxBuffer: 64 * 1024 * 1024 }
-    )
-    return ""
-  } catch (error) {
-    if (error.code === 1) return error.stdout
-    throw error
+  const diff = async (...format) => {
+    try {
+      await execFileAsync(
+        "git",
+        ["diff", "--no-index", ...format, "--", committed, fresh, ":(exclude)*source.json"],
+        { maxBuffer: 256 * 1024 * 1024 }
+      )
+      return ""
+    } catch (error) {
+      if (error.code === 1) return error.stdout
+      throw error
+    }
   }
+  const stat = await diff("--stat=200")
+  if (!stat) return ""
+  const changedLines = (await diff("--unified=0"))
+    .split("\n")
+    .filter((line) => /^[-+](?![-+]{2} )/.test(line))
+    .slice(0, 40)
+    .map((line) => (line.length > 300 ? `${line.slice(0, 300)}...` : line))
+  return `${stat}\nFirst changed lines:\n${changedLines.join("\n")}\n`
 }
 
 /** The newest MOODLE_XYZ_STABLE branch that exists upstream. */

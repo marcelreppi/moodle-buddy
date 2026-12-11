@@ -318,6 +318,8 @@ $generator = new testing_data_generator();
 // Dates are rendered in one fixed time zone for everybody.
 set_config('timezone', 'UTC');
 set_config('forcetimezone', 'UTC');
+// Without messaging Moodle does not print the message drawer, which is half of a small page.
+set_config('messaging', 0);
 
 $features = [
     'subsection' => core_component::get_plugin_directory('mod', 'subsection') !== null,
