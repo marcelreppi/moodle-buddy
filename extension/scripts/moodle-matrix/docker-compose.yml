@@ -1,0 +1,33 @@
+# One throwaway Moodle site for the version matrix. Started and removed by matrix.mjs,
+# which sets the MATRIX_* variables. Nothing here is persistent: the database and
+# moodledata live in tmpfs, the Moodle source is a read-only bind mount.
+services:
+  db:
+    image: ${MATRIX_DB_IMAGE:?}
+    environment:
+      POSTGRES_USER: moodle
+      POSTGRES_PASSWORD: moodle
+      POSTGRES_DB: moodle
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U moodle -d moodle"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+
+  web:
+    image: moodlehq/moodle-php-apache:${MATRIX_PHP:?}
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${MATRIX_PORT:?}:80"
+    environment:
+      PHP_INI-max_input_vars: "5000"
+      PHP_INI-memory_limit: "512M"
+    volumes:
+      - ${MATRIX_SRC:?}:/var/www/html:ro
+      - ./seed:/opt/moodle-matrix:ro
+    tmpfs:
+      - /var/www/moodledata:uid=33,gid=33,mode=0777

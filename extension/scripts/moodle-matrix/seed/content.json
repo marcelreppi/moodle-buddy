@@ -1,0 +1,296 @@
+{
+  "description": "Seed definition for the Moodle version matrix. seed.php creates exactly this content in every Moodle version, and the fixture suite in test/moodle-matrix derives its expectations from it. All names and files are synthetic.",
+  "users": {
+    "student": {
+      "username": "student1",
+      "password": "Matrix-Student-1!",
+      "firstname": "Sam",
+      "lastname": "Student",
+      "email": "student1@example.com"
+    },
+    "teacher": {
+      "username": "teacher1",
+      "password": "Matrix-Teacher-1!",
+      "firstname": "Tess",
+      "lastname": "Teacher",
+      "email": "teacher1@example.com"
+    }
+  },
+  "category": "Moodle Buddy Matrix",
+  "courses": [
+    {
+      "key": "topics",
+      "fullname": "Matrix Topics: Grundlagen & Übungen",
+      "shortname": "MBM-TOPICS",
+      "format": "topics",
+      "layout": "single"
+    },
+    {
+      "key": "weeks",
+      "fullname": "Matrix Weeks Course",
+      "shortname": "MBM-WEEKS",
+      "format": "weeks",
+      "layout": "single"
+    },
+    {
+      "key": "paged",
+      "fullname": "Matrix Paged Course",
+      "shortname": "MBM-PAGED",
+      "format": "topics",
+      "layout": "paged"
+    }
+  ],
+  "sections": [
+    {
+      "key": "general",
+      "name": null,
+      "modules": [
+        {
+          "key": "intro-label",
+          "type": "label",
+          "text": "<p>Welcome to the matrix course.</p><p><a href=\"@@PLUGINFILE@@/label-handout.pdf\">Label handout</a></p><p><img src=\"@@PLUGINFILE@@/label-image.png\" alt=\"Label image\" width=\"1\" height=\"1\"></p>",
+          "files": [
+            { "key": "label-handout", "name": "label-handout.pdf", "linked": "link" },
+            { "key": "label-image", "name": "label-image.png", "linked": "image" }
+          ]
+        },
+        {
+          "key": "syllabus",
+          "type": "resource",
+          "name": "Course syllabus",
+          "file": "syllabus.pdf"
+        }
+      ]
+    },
+    {
+      "key": "files",
+      "name": "Files & Documents",
+      "summary": "<p>Everything to read. <a href=\"@@PLUGINFILE@@/section-handout.pdf\">Section handout</a></p>",
+      "summaryFiles": [
+        { "key": "section-handout", "name": "section-handout.pdf", "linked": "link" }
+      ],
+      "modules": [
+        { "key": "file-pdf", "type": "resource", "name": "Lecture slides", "file": "slides.pdf" },
+        {
+          "key": "file-docx",
+          "type": "resource",
+          "name": "Reading list",
+          "file": "reading-list.docx"
+        },
+        {
+          "key": "file-zip",
+          "type": "resource",
+          "name": "Source code archive",
+          "file": "source-code.zip"
+        },
+        {
+          "key": "file-image",
+          "type": "resource",
+          "name": "Campus map",
+          "file": "campus-map.png"
+        },
+        {
+          "key": "file-special",
+          "type": "resource",
+          "name": "Übung 1: Lösungen & \"Notizen\" (final)",
+          "file": "Übungsblatt 1 (Lösung) #2 [final]+50%.pdf"
+        },
+        {
+          "key": "file-embed",
+          "type": "resource",
+          "name": "Embedded handbook",
+          "file": "handbook.pdf",
+          "display": "embed"
+        },
+        {
+          "key": "file-popup",
+          "type": "resource",
+          "name": "Popup worksheet",
+          "file": "worksheet.pdf",
+          "display": "popup"
+        },
+        {
+          "key": "file-download",
+          "type": "resource",
+          "name": "Forced download dataset",
+          "file": "dataset.csv",
+          "display": "download"
+        },
+        {
+          "key": "media-label",
+          "type": "label",
+          "text": "<p>Recordings: <a href=\"@@PLUGINFILE@@/lecture-clip.mp4\">lecture-clip.mp4</a> and <a href=\"@@PLUGINFILE@@/lecture-audio.mp3\">lecture-audio.mp3</a></p>",
+          "files": [
+            { "key": "label-video", "name": "lecture-clip.mp4", "linked": "video" },
+            { "key": "label-audio", "name": "lecture-audio.mp3", "linked": "audio" }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "folders",
+      "name": null,
+      "modules": [
+        {
+          "key": "folder-page",
+          "type": "folder",
+          "name": "Lab materials",
+          "display": "page",
+          "files": [
+            { "key": "lab-1", "name": "lab-1.pdf", "path": "/" },
+            { "key": "lab-2", "name": "lab-2.pdf", "path": "/" },
+            { "key": "lab-solution", "name": "solution-1.pdf", "path": "/Solutions/" },
+            { "key": "lab-notes", "name": "Lösung Übung 2.txt", "path": "/Solutions/" }
+          ]
+        },
+        {
+          "key": "folder-inline",
+          "type": "folder",
+          "name": "Inline handouts",
+          "display": "inline",
+          "files": [
+            { "key": "inline-a", "name": "handout-a.pdf", "path": "/" },
+            { "key": "inline-b", "name": "handout-b.pdf", "path": "/Extra/" }
+          ]
+        },
+        {
+          "key": "url-web",
+          "type": "url",
+          "name": "Course website",
+          "externalurl": "https://example.org/course-website"
+        },
+        {
+          "key": "url-file",
+          "type": "url",
+          "name": "External paper",
+          "externalurl": "https://example.org/files/paper.pdf"
+        }
+      ]
+    },
+    {
+      "key": "activities",
+      "name": "Activities",
+      "modules": [
+        {
+          "key": "page",
+          "type": "page",
+          "name": "Course information page",
+          "text": "<p>Details about the course. <a href=\"@@PLUGINFILE@@/page-attachment.pdf\">Page attachment</a></p><p><a href=\"@@PLUGINFILE@@/page-video.mp4\">page-video.mp4</a></p>",
+          "files": [
+            { "key": "page-attachment", "name": "page-attachment.pdf", "linked": "link" },
+            { "key": "page-video", "name": "page-video.mp4", "linked": "video" }
+          ]
+        },
+        {
+          "key": "assign",
+          "type": "assign",
+          "name": "Essay assignment",
+          "introAttachments": [
+            { "key": "assign-brief", "name": "assignment-brief.pdf" },
+            { "key": "assign-rubric", "name": "grading-rubric.docx" }
+          ],
+          "submission": [{ "key": "assign-submission", "name": "essay-draft.pdf" }]
+        },
+        { "key": "forum", "type": "forum", "name": "Discussion forum" },
+        { "key": "quiz", "type": "quiz", "name": "Weekly quiz" },
+        { "key": "book", "type": "book", "name": "Course handbook" },
+        { "key": "choice", "type": "choice", "name": "Group poll" },
+        { "key": "glossary", "type": "glossary", "name": "Course glossary" },
+        { "key": "lesson", "type": "lesson", "name": "Guided lesson" },
+        { "key": "feedback", "type": "feedback", "name": "Course feedback" },
+        { "key": "wiki", "type": "wiki", "name": "Project wiki" },
+        { "key": "workshop", "type": "workshop", "name": "Peer review workshop" },
+        { "key": "data", "type": "data", "name": "Reference database" }
+      ]
+    },
+    {
+      "key": "access",
+      "name": "Access and visibility",
+      "modules": [
+        {
+          "key": "restricted-page",
+          "type": "page",
+          "name": "Locked page",
+          "text": "<p>Only available from 2035.</p>",
+          "access": "restricted-shown"
+        },
+        {
+          "key": "restricted-file",
+          "type": "resource",
+          "name": "Secret file",
+          "file": "secret.pdf",
+          "access": "restricted-hidden"
+        },
+        {
+          "key": "available-file",
+          "type": "resource",
+          "name": "Unlocked file",
+          "file": "unlocked.pdf",
+          "access": "restriction-met"
+        },
+        {
+          "key": "hidden-file",
+          "type": "resource",
+          "name": "Hidden file",
+          "file": "hidden.pdf",
+          "access": "hidden"
+        },
+        {
+          "key": "text-label",
+          "type": "label",
+          "text": "<p>Plain text and media area without any links.</p>"
+        }
+      ]
+    },
+    {
+      "key": "hidden-section",
+      "name": "Hidden section",
+      "visible": false,
+      "modules": [
+        {
+          "key": "hidden-section-file",
+          "type": "resource",
+          "name": "File in hidden section",
+          "file": "in-hidden-section.pdf"
+        }
+      ]
+    },
+    {
+      "key": "empty",
+      "name": "Empty section",
+      "modules": []
+    },
+    {
+      "key": "nested",
+      "name": "Nested content",
+      "modules": [
+        {
+          "key": "nested-parent-file",
+          "type": "resource",
+          "name": "Parent level file",
+          "file": "parent-level.pdf"
+        },
+        {
+          "key": "subsection",
+          "type": "subsection",
+          "name": "Nested materials",
+          "requires": "subsection",
+          "modules": [
+            {
+              "key": "nested-file",
+              "type": "resource",
+              "name": "Nested file",
+              "file": "nested.pdf"
+            },
+            {
+              "key": "nested-page",
+              "type": "page",
+              "name": "Nested page",
+              "text": "<p>A page inside a subsection.</p>"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
