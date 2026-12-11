@@ -13,9 +13,21 @@ export function isCourseTilesFormat(document: Document): boolean {
   return Boolean(document.querySelector("#format-tiles-multi-section-page"))
 }
 
+/**
+ * Custom selectors are typed in by the user. An invalid selector is treated like one that
+ * matches nothing so that it cannot break the scan.
+ */
+function queryCustomSelector(root: ParentNode, selector: string): Element | null {
+  try {
+    return root.querySelector(selector)
+  } catch {
+    return null
+  }
+}
+
 export function parseCourseShortcut(document: Document, options: ExtensionOptions): string {
   if (options.customSelectorCourseShortcut) {
-    const customSelectorResult = document.querySelector(options.customSelectorCourseShortcut)
+    const customSelectorResult = queryCustomSelector(document, options.customSelectorCourseShortcut)
     if (customSelectorResult) {
       const textContent = customSelectorResult?.textContent?.trim()
       if (textContent) {
@@ -40,7 +52,7 @@ export function parseCourseNameFromCoursePage(
   options: ExtensionOptions
 ): string {
   if (options.customSelectorCourseName) {
-    const customSelectorResult = document.querySelector(options.customSelectorCourseName)
+    const customSelectorResult = queryCustomSelector(document, options.customSelectorCourseName)
     if (customSelectorResult) {
       const textContent = customSelectorResult?.textContent?.trim()
       if (textContent) {
@@ -104,7 +116,7 @@ export function parseCourseNameFromCoursePage(
 
 export function parseCourseNameFromNavBar(document: Document, options: ExtensionOptions): string {
   if (options.customSelectorCourseName) {
-    const customSelectorResult = document.querySelector(options.customSelectorCourseName)
+    const customSelectorResult = queryCustomSelector(document, options.customSelectorCourseName)
     if (customSelectorResult) {
       const textContent = customSelectorResult?.textContent?.trim()
       if (textContent) {
@@ -130,7 +142,7 @@ export function parseCourseShortcutFromNavBar(
   options: ExtensionOptions
 ): string {
   if (options.customSelectorCourseShortcut) {
-    const customSelectorResult = document.querySelector(options.customSelectorCourseShortcut)
+    const customSelectorResult = queryCustomSelector(document, options.customSelectorCourseShortcut)
     if (customSelectorResult) {
       const textContent = customSelectorResult?.textContent?.trim()
       if (textContent) {
@@ -423,14 +435,19 @@ export function parseSectionName(
   document: Document,
   options: ExtensionOptions
 ): string {
-  const sectionSelector = options.customSelectorSectionElement || "[id^='section-']"
-  const section = node.closest(sectionSelector)
+  const defaultSectionSelector = "[id^='section-']"
+  let section: Element | null
+  try {
+    section = node.closest(options.customSelectorSectionElement || defaultSectionSelector)
+  } catch {
+    section = node.closest(defaultSectionSelector)
+  }
   if (!section) {
     return ""
   }
 
   if (options.customSelectorSectionName) {
-    const customSelectorResult = section.querySelector(options.customSelectorSectionName)
+    const customSelectorResult = queryCustomSelector(section, options.customSelectorSectionName)
     if (customSelectorResult) {
       const textContent = customSelectorResult?.textContent?.trim()
       if (textContent) {

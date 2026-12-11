@@ -1,6 +1,16 @@
+import { parseHTML } from "linkedom"
 import { describe, expect, it } from "vitest"
 
-import { isFileTypeIcon, parsePageLink } from "@shared/parser"
+import defaultExtensionOptions from "@shared/defaultExtensionOptions"
+import {
+  isFileTypeIcon,
+  parseCourseNameFromCoursePage,
+  parseCourseNameFromNavBar,
+  parseCourseShortcut,
+  parseCourseShortcutFromNavBar,
+  parsePageLink,
+  parseSectionName,
+} from "@shared/parser"
 
 describe("parsePageLink", () => {
   it("drops anchors and parameters that do not identify the page", () => {
@@ -52,4 +62,69 @@ describe("isFileTypeIcon", () => {
     expect(isFileTypeIcon(null)).toBe(false)
     expect(isFileTypeIcon(undefined)).toBe(false)
   })
+})
+
+describe("custom selectors", () => {
+  // What users have typed into the selector options instead of a CSS selector
+  const invalidSelectors = [
+    "Physics 1 (2026)",
+    "https://moodle.example.edu/course/view.php?id=42",
+    "C:\\Users\\me\\Documents\\notes.pdf",
+  ]
+
+  function createDocument(): Document {
+    return parseHTML(`
+      <html><body>
+        <nav id="page-navbar"><ol>
+          <li><a href="https://moodle.example.edu/course/view.php?id=42" title="Physics 1">PHY1</a></li>
+        </ol></nav>
+        <div class="page-header-headings"><h1>Physics 1</h1></div>
+        <a aria-current="page">PHY1</a>
+        <p class="custom-name">Custom name</p>
+        <main id="region-main">
+          <li id="section-1" aria-label="Week 1">
+            <h4 class="custom-section">Custom section</h4>
+            <a id="file" href="https://moodle.example.edu/mod/resource/view.php?id=1">Notes</a>
+          </li>
+        </main>
+      </body></html>
+    `).document as unknown as Document
+  }
+
+  it("uses a valid custom selector", () => {
+    const document = createDocument()
+    const options = {
+      ...defaultExtensionOptions,
+      customSelectorCourseName: ".custom-name",
+      customSelectorCourseShortcut: ".custom-name",
+      customSelectorSectionElement: "li",
+      customSelectorSectionName: ".custom-section",
+    }
+    const file = document.getElementById("file") as HTMLElement
+
+    expect(parseCourseNameFromCoursePage(document, options)).toBe("Custom name")
+    expect(parseCourseShortcut(document, options)).toBe("Custom name")
+    expect(parseSectionName(file, document, options)).toBe("Custom section")
+  })
+
+  it.each(invalidSelectors)(
+    "falls back to the defaults for the invalid selector %s",
+    (selector) => {
+      const document = createDocument()
+      const options = {
+        ...defaultExtensionOptions,
+        customSelectorCourseName: selector,
+        customSelectorCourseShortcut: selector,
+        customSelectorSectionElement: selector,
+        customSelectorSectionName: selector,
+      }
+      const file = document.getElementById("file") as HTMLElement
+
+      expect(parseCourseNameFromCoursePage(document, options)).toBe("Physics 1")
+      expect(parseCourseShortcut(document, options)).toBe("PHY1")
+      expect(parseCourseNameFromNavBar(document, options)).toBe("Physics 1")
+      expect(parseCourseShortcutFromNavBar(document, options)).toBe("PHY1")
+      expect(parseSectionName(file, document, options)).toBe("Week 1")
+    }
+  )
 })
