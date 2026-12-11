@@ -6,6 +6,7 @@
       <div>
         <p class="eyebrow">FAQ</p>
         <h2 class="section-heading mt-4">Good to know</h2>
+        <!-- prettier-ignore -->
         <p class="text-muted mt-5 max-w-sm text-lg">
           Something else on your mind? Write to
           <a
@@ -13,10 +14,7 @@
             data-umami-event="email"
             data-umami-event-position="faq"
             :href="`mailto:${CONTACT_EMAIL}`"
-          >
-            {{ CONTACT_EMAIL }}
-          </a>
-          .
+          >{{ CONTACT_EMAIL }}</a>.
         </p>
       </div>
 

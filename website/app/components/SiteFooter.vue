@@ -42,15 +42,13 @@
         class="text-muted flex flex-col gap-3 text-sm sm:flex-row sm:items-start sm:justify-between sm:gap-8"
         :class="{ 'border-line border-t pt-8': !minimal }"
       >
+        <!-- prettier-ignore -->
         <p class="max-w-2xl">
           Unofficial extension made by
           <a
             class="hover:text-ink underline underline-offset-4"
             href="https://twitter.com/marcelreppi"
-          >
-            marcelreppi
-          </a>
-          . Moodle Buddy is not affiliated with or endorsed by Moodle. Moodle is a registered
+          >marcelreppi</a>. Moodle Buddy is not affiliated with or endorsed by Moodle. Moodle is a registered
           trademark of Moodle Pty Ltd.
         </p>
         <p v-if="minimal" class="flex shrink-0 gap-5">

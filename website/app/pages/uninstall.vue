@@ -50,6 +50,7 @@
       </button>
     </div>
 
+    <!-- prettier-ignore -->
     <p class="border-line text-muted mt-10 border-t pt-8 text-base">
       Removed it by accident? You can add Moodle Buddy again from the
       <a
@@ -58,19 +59,13 @@
         target="_blank"
         rel="noopener noreferrer"
         :href="CHROME_STORE_URL"
-      >
-        Chrome Web Store
-      </a>
-      <a
+      >Chrome Web Store</a><a
         class="text-link only-firefox"
         data-umami-event="uninstall-reinstall"
         target="_blank"
         rel="noopener noreferrer"
         :href="FIREFOX_STORE_URL"
-      >
-        Firefox Add-on Store
-      </a>
-      .
+      >Firefox Add-on Store</a>.
     </p>
   </div>
 </template>

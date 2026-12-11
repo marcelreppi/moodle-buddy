@@ -6,7 +6,7 @@
     </h1>
     <p class="text-muted mt-6">
       <strong class="text-ink">Effective Date:</strong>
-      <time datetime="2024-05-19">19.05.24</time>
+      <time class="ml-1" datetime="2024-05-19">19.05.24</time>
     </p>
 
     <div class="legal mt-10">
@@ -64,12 +64,10 @@
       </p>
 
       <h2>Contact Us</h2>
+      <!-- prettier-ignore -->
       <p>
         If you have any questions or concerns please contact us at
-        <a data-umami-event="email" class="text-link" :href="`mailto:${CONTACT_EMAIL}`">
-          {{ CONTACT_EMAIL }}
-        </a>
-        .
+        <a data-umami-event="email" class="text-link" :href="`mailto:${CONTACT_EMAIL}`">{{ CONTACT_EMAIL }}</a>.
       </p>
     </div>
   </article>

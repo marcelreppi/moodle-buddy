@@ -15,6 +15,7 @@
       <div>
         <p class="eyebrow">Issues</p>
         <h2 class="mt-4 text-2xl font-extrabold tracking-[-0.02em]">Found a bug?</h2>
+        <!-- prettier-ignore -->
         <p class="text-muted mt-2.5">
           Bug reports and feature requests are welcome as an
           <a
@@ -23,10 +24,7 @@
             rel="noopener noreferrer"
             data-umami-event="github-issues"
             :href="`${GITHUB_URL}/issues`"
-          >
-            issue on GitHub
-          </a>
-          .
+          >issue on GitHub</a>.
         </p>
       </div>
 
