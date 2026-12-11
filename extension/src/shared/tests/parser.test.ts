@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest"
 import defaultExtensionOptions from "@shared/defaultExtensionOptions"
 import {
   isFileTypeIcon,
+  parseActivityNameFromNode,
   parseCourseNameFromCoursePage,
   parseCourseNameFromNavBar,
   parseCourseShortcut,
@@ -127,4 +128,48 @@ describe("custom selectors", () => {
       expect(parseSectionName(file, document, options)).toBe("Week 1")
     }
   )
+})
+
+describe("parseActivityNameFromNode", () => {
+  function activity(instanceName: string): HTMLElement {
+    const { document } = parseHTML(`
+      <html><body>
+        <li id="module-1" class="activity modtype_url">
+          <a href="https://moodle.example.edu/mod/url/view.php?id=1">${instanceName}</a>
+        </li>
+      </body></html>
+    `)
+    return document.querySelector("li") as unknown as HTMLElement
+  }
+
+  it("reads the name without the hidden activity type", () => {
+    const node = activity(
+      '<span class="instancename">Reading list<span class="accesshide"> URL</span></span>'
+    )
+
+    expect(parseActivityNameFromNode(node)).toBe("Reading list")
+  })
+
+  it("reads a name that starts with an empty text node", () => {
+    const node = activity(
+      '<span class="instancename"> <!-- --> <!-- -->Reading list<span class="accesshide"> URL</span></span>'
+    )
+
+    expect(parseActivityNameFromNode(node)).toBe("Reading list")
+  })
+
+  it("reads a name that is wrapped in an element", () => {
+    const node = activity(
+      '<span class="instancename">\n<span lang="en">Reading list</span><span class="accesshide"> URL</span></span>'
+    )
+
+    expect(parseActivityNameFromNode(node)).toBe("Reading list")
+  })
+
+  it("reports an activity without a name as unknown", () => {
+    expect(parseActivityNameFromNode(activity('<span class="instancename"></span>'))).toBe(
+      "Unknown Activity"
+    )
+    expect(parseActivityNameFromNode(activity("Reading list"))).toBe("Unknown Activity")
+  })
 })

@@ -400,6 +400,21 @@ export function parseActivityNameFromNode(node: HTMLElement): string {
         return textContent
       }
     }
+
+    // The name does not have to be in the first node, e.g. when it starts with a line break.
+    // Everything except the hidden activity type belongs to the name.
+    const name = Array.from(contentNode.childNodes)
+      .filter((child) => {
+        if (child.nodeType === 3) return true
+        return child.nodeType === 1 && !(child as Element).classList.contains("accesshide")
+      })
+      .map((child) => child.textContent ?? "")
+      .join("")
+      .replace(/\s+/g, " ")
+      .trim()
+    if (name) {
+      return name
+    }
   }
 
   return "Unknown Activity"
