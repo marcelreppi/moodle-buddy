@@ -265,13 +265,8 @@ test.describe("URL activities", () => {
   })
 
   test("does not offer a link to a website as a download", async ({ extension }) => {
-    // BUG: only links to files are meant to be downloadable. The check looks for a link icon
-    // named "icon", which is what Moodle 3 used. Since Moodle 4 the icon of a link to a website
-    // is ".../url/<revision>/monologo?filtericon=1", so every link counts as a file. Downloading
-    // "Marine research institute" saves the HTML of the website as
-    // "Marine research institute.undefined".
-    test.fail()
-
+    // Only a link with a file type icon is a file. "Marine research institute" has the icon of
+    // a link activity (".../url/<revision>/monologo?filtericon=1") and is not offered.
     const page = await extension.openMoodlePage(COURSE)
     const popup = await extension.openPopup(page)
     await popup.waitForScan()

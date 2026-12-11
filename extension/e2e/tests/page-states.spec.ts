@@ -33,12 +33,8 @@ test.describe("pages the extension has nothing to offer on", () => {
   test("keeps the detected Moodle address on Moodle pages it does not know", async ({
     extension,
   }) => {
-    // BUG: the Moodle address is derived from the URL of every Moodle page. On a page whose URL
-    // matches none of the known patterns (profile, grades, calendar, ...) the derived base URL is
-    // empty and the stored address is overwritten with "/my". "Go to my Moodle" then opens
-    // chrome-extension://<id>/my instead of the dashboard, until a known page is visited again.
-    test.fail()
-
+    // The URL of a profile, grades or calendar page matches none of the known patterns, so no
+    // Moodle address can be derived from it. The stored address must stay as it is.
     const course = await extension.openMoodlePage("/course/view.php?id=101")
     await expect
       .poll(async () => (await extension.storage()).options.defaultMoodleURL)
@@ -136,13 +132,9 @@ test.describe("Moodle errors", () => {
     extension,
     moodle,
   }) => {
-    // BUG: the dashboard scan skips a course that cannot be fetched and finishes with the other
-    // courses, but it also remembers that an error happened. A popup that is opened after the
-    // scan has finished gets "Oops... something went wrong!" instead of the scanned courses,
-    // every time, until the dashboard is reloaded. (A popup that was open during the scan shows
-    // the courses, see the test above.)
-    test.fail()
-
+    // The dashboard scan skips a course that cannot be fetched and finishes with the other
+    // courses. A popup that is opened after the scan shows them, like one that was open during
+    // the scan (see the test above).
     moodle.override("/course/view.php?id=102", { networkError: true })
     const page = await extension.openMoodlePage("/my/")
     await expect.poll(() => extension.messages("SCAN_RESULT"), { timeout: 20_000 }).toHaveLength(1)

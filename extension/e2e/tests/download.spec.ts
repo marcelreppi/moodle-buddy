@@ -188,13 +188,9 @@ test.describe("download problems", () => {
     extension,
     moodle,
   }) => {
-    // BUG: before a file is downloaded the service worker fetches its Moodle link to find the
-    // real file URL. When that request fails (connection lost, Moodle down for a moment) the
-    // error is not caught: the file is never counted as failed, the progress bar stays at 7/8
-    // forever and "Done!" never appears. The stuck download also stays registered in the service
-    // worker, so pressing "Download" for the same course again does nothing.
-    test.fail()
-
+    // Before a file is downloaded the service worker fetches its Moodle link to find the real
+    // file URL. When that request fails (connection lost, Moodle down for a moment) the file
+    // counts as failed and the download still ends.
     moodle.override("/mod/resource/view.php?id=1010", { networkError: true })
     const page = await extension.openMoodlePage(COURSE)
     const popup = await extension.openPopup(page)
