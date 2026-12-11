@@ -1,0 +1,85 @@
+{
+  "origin": "https://moodle.example.edu",
+  "pages": [
+    {
+      "path": "/my/",
+      "file": "dashboard.html",
+      "type": "dashboard"
+    },
+    {
+      "path": "/course/view.php?id=101",
+      "file": "course-101.html",
+      "type": "course"
+    },
+    {
+      "path": "/course/section.php?id=5101",
+      "file": "section-5101.html",
+      "type": "course"
+    },
+    {
+      "path": "/course/view.php?id=102",
+      "file": "course-102.html",
+      "type": "course"
+    },
+    {
+      "path": "/course/view.php?id=103",
+      "file": "course-103.html",
+      "type": "course"
+    },
+    {
+      "path": "/course/view.php?id=104",
+      "file": "course-104.html",
+      "type": "course"
+    },
+    {
+      "path": "/course/view.php?id=105",
+      "file": "course-105.html",
+      "type": "course"
+    },
+    {
+      "path": "/mod/assign/view.php?id=1006",
+      "file": "assign-1006.html",
+      "type": "activity"
+    },
+    {
+      "path": "/mod/folder/view.php?id=1005",
+      "file": "folder-1005.html",
+      "type": "unsupported"
+    },
+    {
+      "path": "/mod/resource/view.php?id=1004",
+      "file": "resource-1004.html",
+      "type": "unsupported"
+    },
+    {
+      "path": "/mod/url/view.php?id=1051",
+      "file": "url-1051.html",
+      "type": "activity",
+      "allowEmpty": true
+    },
+    {
+      "path": "/user/profile.php?id=7",
+      "file": "profile.html",
+      "type": "unsupported"
+    },
+    {
+      "path": "/login/index.php",
+      "file": "login.html",
+      "type": "unsupported"
+    }
+  ],
+  "resources": {
+    "1002": "syllabus.pdf",
+    "1003": "lecture-01.pdf",
+    "1010": "lecture-02.pdf",
+    "1015": "lecture-03.pdf",
+    "1021": "formula-sheet.pdf",
+    "1022": "dataset-description.xlsx",
+    "1024": "exercise-sheet-3.pdf",
+    "1041": "lab-safety-rules.pdf"
+  },
+  "urls": {
+    "1007": "http://external.test/files/tide-table.pdf",
+    "1052": "http://external.test/files/reading-list.pdf"
+  }
+}

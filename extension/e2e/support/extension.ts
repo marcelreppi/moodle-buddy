@@ -1,0 +1,158 @@
+import fs from "node:fs"
+import path from "node:path"
+
+import { expect, type BrowserContext, type Page } from "@playwright/test"
+
+import type { ExtensionOptions, ExtensionStorage, Message } from "../../src/types"
+import { PopupPage } from "./popup"
+import { MOODLE_ORIGIN } from "./site"
+
+/** Lists all files below a directory as sorted paths relative to it. */
+export function listFiles(dir: string): string[] {
+  if (!fs.existsSync(dir)) return []
+
+  return (fs.readdirSync(dir, { recursive: true, withFileTypes: true }) as fs.Dirent[])
+    .filter((entry) => entry.isFile())
+    .map((entry) => path.relative(dir, path.join(entry.parentPath, entry.name)))
+    .map((file) => file.split(path.sep).join("/"))
+    .sort()
+}
+
+/**
+ * The loaded extension as the tests see it: its storage, its messages, the files it downloaded
+ * and its popup.
+ */
+export class Extension {
+  /** Errors thrown inside popups opened through `openPopup` */
+  readonly popupErrors: string[] = []
+
+  constructor(
+    readonly context: BrowserContext,
+    readonly id: string,
+    /** Extension page that stays open so that tests can call `chrome.*` APIs */
+    private controlPage: Page,
+    readonly downloadsDir: string,
+    /** URL of the tab the extension opened when it was installed */
+    readonly installPageUrl: string | undefined
+  ) {}
+
+  url(pathInExtension: string): string {
+    return `chrome-extension://${this.id}/${pathInExtension.replace(/^\//, "")}`
+  }
+
+  // --- Storage
+
+  async storage(): Promise<ExtensionStorage> {
+    return this.controlPage.evaluate(() => chrome.storage.local.get()) as Promise<ExtensionStorage>
+  }
+
+  async setStorage(values: Partial<ExtensionStorage>): Promise<void> {
+    await this.controlPage.evaluate((v) => chrome.storage.local.set(v), values)
+  }
+
+  async setOptions(options: Partial<ExtensionOptions>): Promise<void> {
+    const { options: current } = await this.storage()
+    await this.setStorage({ options: { ...current, ...options } })
+  }
+
+  // --- Messages
+
+  /**
+   * Every message that content scripts and the service worker broadcast through
+   * `chrome.runtime.sendMessage` since the browser started.
+   */
+  async messages(command?: Message["command"]): Promise<any[]> {
+    const messages = await this.controlPage.evaluate(() => (window as any).__mbMessages as any[])
+    return command ? messages.filter((m) => m.command === command) : messages
+  }
+
+  // --- Tabs
+
+  /** Opens a page of the fake Moodle, e.g. `/course/view.php?id=101`. */
+  async openMoodlePage(pathAndQuery: string): Promise<Page> {
+    const page = await this.context.newPage()
+    await page.goto(new URL(pathAndQuery, MOODLE_ORIGIN).href)
+    await this.waitForContentScript(page)
+    return page
+  }
+
+  /** Loads the page again, like a later visit. */
+  async reload(page: Page): Promise<void> {
+    await page.reload()
+    await this.waitForContentScript(page)
+  }
+
+  /**
+   * Waits until the content script of a page listens for messages. Chrome injects it some time
+   * after the page has loaded; a popup that is opened before that never gets an answer.
+   */
+  async waitForContentScript(page: Page): Promise<void> {
+    const tabId = await this.getTabId(page)
+    await expect
+      .poll(
+        () =>
+          this.controlPage.evaluate(
+            (id) =>
+              chrome.tabs.sendMessage(id, { command: "E2E_PING" }).then(
+                () => true,
+                () => false
+              ),
+            tabId
+          ),
+        { message: `content script in ${page.url()}`, intervals: [50, 100, 250] }
+      )
+      .toBe(true)
+  }
+
+  async getTabId(page: Page): Promise<number> {
+    const tabIds = await this.controlPage.evaluate(async (url) => {
+      const tabs = await chrome.tabs.query({})
+      return tabs.filter((tab) => tab.url === url).map((tab) => tab.id as number)
+    }, page.url())
+
+    expect(tabIds, `browser tab showing ${page.url()}`).not.toHaveLength(0)
+    return Math.max(...tabIds)
+  }
+
+  /** The text on the extension icon for a tab. */
+  async badgeText(page?: Page): Promise<string> {
+    const tabId = page ? await this.getTabId(page) : undefined
+    return this.controlPage.evaluate((id) => chrome.action.getBadgeText({ tabId: id }), tabId)
+  }
+
+  /**
+   * Opens the popup in a tab of its own and points it at the tab of `page`. Apart from that it is
+   * the real popup: same HTML, same bundle, same messaging.
+   */
+  async openPopup(page: Page): Promise<PopupPage> {
+    const tabId = await this.getTabId(page)
+    const popup = await this.context.newPage()
+    popup.on("pageerror", (error) => this.popupErrors.push(error.message))
+    await popup.setViewportSize({ width: 400, height: 700 })
+    await popup.goto(this.url(`popup/index.html?tabId=${tabId}`))
+    return new PopupPage(popup, this)
+  }
+
+  async openOptionsPage(): Promise<Page> {
+    const page = await this.context.newPage()
+    await page.goto(this.url("pages/options/options.html"))
+    return page
+  }
+
+  // --- Downloads
+
+  downloadedFiles(): string[] {
+    return listFiles(this.downloadsDir)
+  }
+
+  readDownload(file: string): string {
+    return fs.readFileSync(path.join(this.downloadsDir, file), "utf8")
+  }
+
+  /** Waits until exactly these files (relative to the download directory) have been saved. */
+  async expectDownloads(expected: string[]): Promise<void> {
+    await expect
+      .poll(() => this.downloadedFiles(), { message: "files in the download directory" })
+      .toEqual([...expected].sort())
+  }
+}

@@ -8,3 +8,5 @@
 
 # End-to-end tests
 build-e2e
+/e2e/test-results/
+/e2e/playwright-report/

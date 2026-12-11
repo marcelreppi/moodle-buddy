@@ -1,0 +1,126 @@
+import { expect, type Locator, type Page } from "@playwright/test"
+
+import type { PageScanResultMessage } from "../../src/types"
+import type { Extension } from "./extension"
+
+export interface ListedResource {
+  name: string
+  href: string
+}
+
+/** The popup, driven through the texts and controls a user sees. */
+export class PopupPage {
+  constructor(
+    readonly page: Page,
+    private extension: Extension
+  ) {}
+
+  // --- Views
+
+  /** Shown on course, section and activity pages */
+  get resourceSummary(): Locator {
+    return this.page.locator("span", { hasText: "available for download" }).first()
+  }
+
+  get unsupportedView(): Locator {
+    return this.page.getByText("This is an unsupported webpage.")
+  }
+
+  get errorView(): Locator {
+    return this.page.getByText("Oops... something went wrong!")
+  }
+
+  get loadingSpinner(): Locator {
+    return this.page.locator("svg.my-10")
+  }
+
+  // --- Course, section and activity pages
+
+  get downloadButton(): Locator {
+    return this.page.getByRole("button", { name: "Download", exact: true })
+  }
+
+  get onlyNewCheckbox(): Locator {
+    return this.page.getByLabel("Download only new resources")
+  }
+
+  get filesCheckbox(): Locator {
+    return this.page.getByLabel(/\d+ file\(s\)/)
+  }
+
+  get foldersCheckbox(): Locator {
+    return this.page.getByLabel(/\d+ folder\(s\)/)
+  }
+
+  /** Waits for the scan of a course, section or activity page and returns the resource count. */
+  async waitForScan(): Promise<number> {
+    await expect(this.resourceSummary).toBeVisible()
+    const text = await this.resourceSummary.innerText()
+    return Number(text.match(/\d+/)?.[0])
+  }
+
+  /** The scan result that the content script sent to the popup. */
+  async scanResult(): Promise<PageScanResultMessage> {
+    await this.waitForScan()
+    const results = await this.extension.messages("SCAN_RESULT")
+    expect(results.length, "SCAN_RESULT messages").toBeGreaterThan(0)
+    return results[results.length - 1]
+  }
+
+  async openDetailedSelection(): Promise<void> {
+    await this.page.getByText("Detailed", { exact: true }).click()
+    await expect(this.page.getByPlaceholder("Search...")).toBeVisible()
+  }
+
+  private async listResources(heading: "Files" | "Folders"): Promise<ListedResource[]> {
+    const group = this.page.locator("label.category", { hasText: heading }).locator("..")
+    return group.locator("label.resource").evaluateAll((labels) =>
+      labels.map((label) => ({
+        name: label.querySelector("span.resource")?.textContent?.trim() ?? "",
+        href: (label as HTMLElement).dataset.href ?? "",
+      }))
+    )
+  }
+
+  /** Files as listed on the "Detailed" tab. */
+  async listedFiles(): Promise<ListedResource[]> {
+    return this.listResources("Files")
+  }
+
+  /** Folders as listed on the "Detailed" tab. */
+  async listedFolders(): Promise<ListedResource[]> {
+    return this.listResources("Folders")
+  }
+
+  /** Ticks one resource on the "Detailed" tab. */
+  async selectResource(name: string): Promise<void> {
+    await this.page
+      .locator("label.resource", { has: this.page.getByText(name, { exact: true }) })
+      .locator("input[type=checkbox]")
+      .check()
+  }
+
+  /** Clicks "Download" and waits until the popup reports that all files are done. */
+  async download(): Promise<void> {
+    await this.downloadButton.click()
+    await expect(this.page.getByText("Done!")).toBeVisible()
+  }
+
+  // --- Dashboard
+
+  get courseCards(): Locator {
+    return this.page.locator("div.border.rounded-md")
+  }
+
+  courseCard(courseName: string): Locator {
+    return this.courseCards.filter({ hasText: courseName })
+  }
+
+  /** Waits for the dashboard scan and returns the course names in the order they are shown. */
+  async waitForCourses(): Promise<string[]> {
+    await expect(this.page.getByRole("button", { name: "Download all" })).toBeVisible()
+    return this.courseCards.evaluateAll((cards) =>
+      cards.map((card) => card.querySelector("div > div")?.firstChild?.textContent?.trim() ?? "")
+    )
+  }
+}
