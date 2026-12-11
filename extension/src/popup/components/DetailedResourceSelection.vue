@@ -97,7 +97,13 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from "vue"
 import { Resource } from "types"
-import { isFile, isFolder, isVideoServiceVideo, setResourceSelected } from "@shared/resourceHelpers"
+import {
+  isFile,
+  isFolder,
+  isVideoServiceVideo,
+  matchesSearch,
+  setResourceSelected,
+} from "@shared/resourceHelpers"
 import useNavigation from "../composables/useNavigation"
 import { onlyNewResources } from "../state"
 import { ArrowTopRightOnSquareIcon } from "@heroicons/vue/24/outline"
@@ -125,8 +131,7 @@ const filteredResources = computed(() => {
   }
 
   return props.resources.filter((r) => {
-    const regex = new RegExp(searchInput.value, "gi")
-    const isMatch = Boolean(r.name.match(regex))
+    const isMatch = matchesSearch(r.name, searchInput.value)
 
     if (onlyNewResources.value) {
       return r.isNew && isMatch
