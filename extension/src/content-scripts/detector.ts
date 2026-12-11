@@ -25,6 +25,9 @@ async function setDefaultMoodleURL() {
   if (!options.autoSetMoodleURL) return
 
   const baseURL = getMoodleBaseURL(location.href)
+  // Keep the stored URL when the site address cannot be derived from this page
+  if (baseURL === "") return
+
   await chrome.storage.local.set({
     options: {
       ...options,
@@ -34,10 +37,6 @@ async function setDefaultMoodleURL() {
 }
 
 export function getSupportedPage(href = location.href): SupportedPage | undefined {
-  const dashboardPageRegex = getURLRegex("dashboard")
-  const isDashboardPage = Boolean(href.match(dashboardPageRegex))
-  if (isDashboardPage) return "dashboard"
-
   const coursePageRegex = getURLRegex("course")
   const courseResourcesPageRegex = getURLRegex("courseResources")
   const isCoursePage = Boolean(href.match(coursePageRegex) || href.match(courseResourcesPageRegex))
@@ -50,6 +49,11 @@ export function getSupportedPage(href = location.href): SupportedPage | undefine
   const videoServicePageRegex = getURLRegex("videoservice")
   const isVideoServicePage = Boolean(href.match(videoServicePageRegex))
   if (isVideoServicePage) return "videoservice"
+
+  // Checked last because the dashboard pattern also matches folders like "/mymoodle"
+  const dashboardPageRegex = getURLRegex("dashboard")
+  const isDashboardPage = Boolean(href.match(dashboardPageRegex))
+  if (isDashboardPage) return "dashboard"
 
   if (isDev) {
     // Match the file name only, ignoring the query string

@@ -1,5 +1,6 @@
+// A domain label can be up to 63 characters long (e.g. ".university", ".international")
 export const validURLRegex =
-  /https?:\/\/((www\.)?[-a-zA-Z0-9@:%._\+~#=]{1,256}\.[a-zA-Z0-9()]{1,6}\b|localhost(:\d+)?)/gi
+  /https?:\/\/((www\.)?[-a-zA-Z0-9@:%._\+~#=]{1,256}\.[a-zA-Z0-9()]{1,63}\b|localhost(:\d+)?)/gi
 
 type URLRegexType =
   | "login"
@@ -45,8 +46,11 @@ export function getURLRegex(type: URLRegexType): RegExp {
 }
 
 export function getMoodleBaseURL(string: string): string {
-  for (const regex of Object.values(allRegexes)) {
-    const baseURLRegex = new RegExp(`.*(?=${regex.source})`)
+  // The dashboard pattern comes last because "/my" also starts folder names like "/mymoodle"
+  const { dashboard, ...otherRegexes } = allRegexes
+  for (const regex of [...Object.values(otherRegexes), dashboard]) {
+    // A path never starts right after a slash, which rules out the "//" after the protocol
+    const baseURLRegex = new RegExp(`.*(?<!\\/)(?=${regex.source})`)
     const match = string.match(baseURLRegex)
     if (match) {
       return match[0]
