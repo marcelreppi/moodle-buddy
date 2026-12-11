@@ -293,6 +293,20 @@ export function parseURLFromNode(
   return ""
 }
 
+/**
+ * Moodle shows a file type icon (f/pdf, f/video, ...) for a link that points to a file and the
+ * icon of the link activity for everything else. The icon name is either the end of the image
+ * path or, on sites without slash arguments, the image parameter.
+ */
+export function isFileTypeIcon(iconURL: string | null | undefined): boolean {
+  if (!iconURL) return false
+
+  const [path, query = ""] = iconURL.split("#")[0].split("?")
+  if (/\/f\/[^/]+$/.test(path)) return true
+
+  return /(^|&)image=f(\/|%2F)[^&]+/i.test(query)
+}
+
 export function parseFileNameFromNode(node: HTMLElement): string {
   // Files or Folders
   let contentNode = node.querySelector(".instancename")

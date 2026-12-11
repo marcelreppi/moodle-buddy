@@ -135,38 +135,33 @@ class MoodlePage {
     this.addResource(resource)
   }
 
-  private async addURLNode(node: HTMLElement) {
-    // Make sure URL is a downloadable file
-    const activityIcon: HTMLImageElement | null = node.querySelector("img.activityicon")
-    if (activityIcon) {
-      const imgName = activityIcon.src.split("/").pop()
-      if (imgName) {
-        // "icon" image is usually used for websites but I can't download full websites
-        // Only support external URLs when they point to a file
-        const isFile = imgName !== "icon"
-        if (isFile) {
-          // File has been identified as downloadable
-          const href = parser.parseURLFromNode(node, "url", this.options)
-          if (href === "") return
+  /**
+   * Adds a link activity as a resource if it links to a file.
+   * Returns false for links to websites because a website cannot be downloaded.
+   */
+  private async addURLNode(node: HTMLElement): Promise<boolean> {
+    const activityIcon = node.querySelector("img.activityicon")
+    if (!parser.isFileTypeIcon(activityIcon?.getAttribute("src"))) return false
 
-          const section = this.getSectionName(node)
-          const sectionIndex = this.getSectionIndex(section)
-          const resourceNode: FileResource = {
-            href,
-            name: parser.parseFileNameFromNode(node),
-            section,
-            type: "url",
-            isNew: false,
-            isUpdated: false,
-            resourceIndex: this.resources.length + 1,
-            sectionIndex,
-            lastModified: await getLastModifiedHeader(href, this.options),
-          }
+    const href = parser.parseURLFromNode(node, "url", this.options)
+    if (href === "") return false
 
-          this.addResource(resourceNode)
-        }
-      }
+    const section = this.getSectionName(node)
+    const sectionIndex = this.getSectionIndex(section)
+    const resourceNode: FileResource = {
+      href,
+      name: parser.parseFileNameFromNode(node),
+      section,
+      type: "url",
+      isNew: false,
+      isUpdated: false,
+      resourceIndex: this.resources.length + 1,
+      sectionIndex,
+      lastModified: await getLastModifiedHeader(href, this.options),
     }
+
+    this.addResource(resourceNode)
+    return true
   }
 
   private async addFolder(node: HTMLElement) {
@@ -274,7 +269,10 @@ class MoodlePage {
         } else if (isFolder) {
           await this.addFolder(node)
         } else if (isURL) {
-          await this.addURLNode(node)
+          // A link to a website is not a file but still something the course offers
+          const isFileLink = await this.addURLNode(node)
+          const hasLink = parser.parseURLFromNode(node, "activity", this.options) !== ""
+          if (!isFileLink && hasLink) await this.addActivityNode(node)
         } else {
           await this.addActivityNode(node)
         }
