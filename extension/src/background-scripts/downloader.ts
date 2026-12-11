@@ -645,9 +645,12 @@ export class Downloader {
       await this.download(downloadURL, fileName, resource)
     } else {
       // Downloading folder content as individual files
-      const fileNodes = document.querySelectorAll<HTMLAnchorElement>(
+      // Outside of the main region there are other files, e.g. the site icon in the page head
+      const mainRegion = document.querySelector("#region-main") ?? document.body
+      const fileNodes = mainRegion.querySelectorAll<HTMLAnchorElement>(
         getQuerySelector("pluginfile", this.options)
       )
+
       const cleanFolderName = sanitizeFileName(name)
 
       // The folder itself is replaced by its files. An empty folder is just removed.
@@ -657,7 +660,13 @@ export class Downloader {
         // Each file is counted on its own from here on
         let fileURL = fileNode.getAttribute("href") ?? ""
         try {
-          fileURL = fileNode.href // Throws for a malformed link
+          // Resolved here, because the HTML parser neither resolves relative links nor
+          // leaves encoded characters such as %2B alone
+          const absoluteURL = toAbsoluteURL(fileURL, res.url || href)
+          if (absoluteURL === undefined) {
+            throw new Error("Invalid file link in folder")
+          }
+          fileURL = absoluteURL
           const URLFileName = parseFileNameFromPluginFileURL(fileURL)
           const fileName = `${cleanFolderName}{slash}${URLFileName}`
           await this.download(fileURL, fileName, resource)
