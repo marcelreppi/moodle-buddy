@@ -1,5 +1,6 @@
 import sanitize from "sanitize-filename"
 import logger from "@shared/logger"
+import { getUTF8Length } from "./fileNames"
 
 export function uuidv4(): string {
   return [1e7, 1e3, 4e3, 8e3, 1e11].join("-").replace(/[018]/g, (c) => {
@@ -41,6 +42,39 @@ export function sanitizeFileName(fileName: string, connectingString = ""): strin
     fileName.replace(/( )\1+/gi, " "), // Remove > 1 white spaces
     { replacement: connectingString }
   )
+}
+
+// Longest name that sanitizeFileName returns
+const MAX_FILE_NAME_BYTES = 255
+
+/**
+ * Like sanitizeFileName, for a file name that may contain {slash} placeholders for folders.
+ * sanitizeFileName cuts off everything behind 255 bytes, which removes the file extension and,
+ * for a file in a folder, the file name. A name that long is cleaned part by part instead.
+ */
+export function sanitizeLongFileName(fileName: string): string {
+  if (getUTF8Length(fileName) <= MAX_FILE_NAME_BYTES) {
+    return sanitizeFileName(fileName)
+  }
+
+  return fileName
+    .split("{slash}")
+    .map((part) => {
+      if (getUTF8Length(part) <= MAX_FILE_NAME_BYTES) {
+        return sanitizeFileName(part)
+      }
+
+      // Clean the extension separately, so that the path can be shortened in front of it
+      const dotIndex = part.lastIndexOf(".")
+      const extension = dotIndex === -1 ? "" : part.slice(dotIndex + 1)
+      if (extension === "" || extension.length > 16 || /\s/.test(extension)) {
+        return sanitizeFileName(part)
+      }
+      const cleanExtension = sanitizeFileName(extension)
+      const cleanName = sanitizeFileName(part.slice(0, dotIndex))
+      return cleanExtension === "" ? cleanName : `${cleanName}.${cleanExtension}`
+    })
+    .join("{slash}")
 }
 
 export function getFileTypeFromURL(url: string): string {

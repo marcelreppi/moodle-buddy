@@ -13,6 +13,7 @@ import {
   VideoServiceResource,
 } from "types"
 import { isDebug } from "@shared/helpers"
+import { browserName } from "detect-browser"
 
 import {
   parseFileNameFromPluginFileURL,
@@ -25,8 +26,10 @@ import {
   getFileTypeFromURL,
   parseFileNameFromContentDisposition,
   sanitizeFileName,
+  sanitizeLongFileName,
   padNumber,
 } from "./helpers"
+import { FileNameRules, sanitizeFilePath, toPlainFilePath } from "./fileNames"
 import { sendLog, sendDownloadData } from "./tracker"
 import logger from "@shared/logger"
 import { COMMANDS } from "@shared/constants"
@@ -45,6 +48,23 @@ class UnresolvedFileError extends Error {
   constructor(reason: string) {
     super(`Could not resolve file: ${reason}`)
   }
+}
+
+// The browsers do not accept the same file names
+function getFileNameRules(): FileNameRules {
+  const userAgent = navigator?.userAgent ?? ""
+  return {
+    browser: browserName(userAgent) === "firefox" ? "firefox" : "chrome",
+    isWindows: /Windows/i.test(userAgent),
+  }
+}
+
+// Errors of the download API that are caused by the file path
+function isFileNameError(err: unknown): boolean {
+  const message = err instanceof Error ? err.message : String(err)
+  // "Invalid filename" in Chrome, "filename must not ..." in Firefox.
+  // Firefox reports a path that cannot be created as an unexpected error.
+  return /filename/i.test(message) || message === "An unexpected error occurred"
 }
 
 function getOrigin(url: string): string {
@@ -348,7 +368,7 @@ export class Downloader {
 
       if (this.inProgress.size < this.options.maxConcurrentDownloads) {
         try {
-          const id = await chrome.downloads.download({ url: href, filename: filePath })
+          const id = await this.startBrowserDownload(href, filePath)
           logger.debug(`Started download with id ${id} ${filePath}`)
           await this.onDownloadStart(id)
         } catch (err) {
@@ -364,6 +384,26 @@ export class Downloader {
     this.downloadLimit(startDownload)
   }
 
+  // Hands the download to the browser. A file path that the browser refuses is replaced once
+  // by a plain version of it, so that the file is saved under a less exact name instead of not
+  // at all.
+  private async startBrowserDownload(url: string, filePath: string): Promise<number> {
+    try {
+      return await chrome.downloads.download({ url, filename: filePath })
+    } catch (err) {
+      const plainFilePath = toPlainFilePath(filePath)
+      if (this.isCancelled || !isFileNameError(err) || plainFilePath === filePath) {
+        throw err
+      }
+
+      // Report the refused path, so that the rule behind it can be added to the sanitizer
+      logger.error(err)
+      sendLog({ errorMessage: err.message, url, fileName: filePath })
+
+      return await chrome.downloads.download({ url, filename: plainFilePath })
+    }
+  }
+
   private buildFilePath(fileName: string, resource: FileResource | FolderResource): string {
     const { lastModified, resourceIndex, section, sectionIndex } = resource
 
@@ -371,7 +411,8 @@ export class Downloader {
     const cleanCourseShortcut = sanitizeFileName(this.courseShortcut, "_") || "Unknown Shortcut"
     const cleanCourseName = sanitizeFileName(this.courseName, "") || "Unknown Course"
     const cleanSectionName = sanitizeFileName(section) || "Unknown Section"
-    const cleanFileName = sanitizeFileName(fileName).replace("{slash}", "/")
+    // The placeholders for folders are replaced at the end
+    const cleanFileName = sanitizeLongFileName(fileName)
 
     let filePath = cleanFileName
 
@@ -442,7 +483,8 @@ export class Downloader {
       filePath = `Moodle/${filePath}`
     }
 
-    return filePath
+    // Repair what the browser would reject. An accepted path stays as it is.
+    return sanitizeFilePath(filePath, getFileNameRules())
   }
 
   private async downloadPluginFile(resource: FileResource) {
