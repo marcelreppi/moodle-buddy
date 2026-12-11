@@ -1,33 +1,54 @@
+import tailwindcss from "@tailwindcss/vite"
 import { defineNuxtConfig } from "nuxt/config"
-import { DESCRIPTION, DOMAIN, TITLE } from "./constants"
+import { DESCRIPTION, SITE_URL, TITLE } from "./constants"
 import { TRACKER_CONFIG } from "./umami.config"
 
+// Runs before the first paint so the matching store button can lead without a flash.
+const DETECT_BROWSER_SCRIPT =
+  "document.documentElement.dataset.browser=/Firefox\\//.test(navigator.userAgent)?'firefox':'chrome'"
+
 export default defineNuxtConfig({
+  compatibilityDate: "2026-12-01",
+  modules: ["@nuxt/eslint"],
+  devtools: { enabled: false },
   app: {
     head: {
       title: TITLE,
       htmlAttrs: {
         lang: "en",
       },
-      link: [{ rel: "icon", type: "image/png", href: "/mb.png" }],
+      link: [
+        { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
+        { rel: "icon", type: "image/png", sizes: "32x32", href: "/mb.png" },
+        { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
+      ],
       meta: [
         { charset: "utf-8" },
         { name: "viewport", content: "width=device-width, initial-scale=1" },
         { name: "format-detection", content: "telephone=no" },
-        { hid: "description", name: "description", content: DESCRIPTION },
+        { name: "description", content: DESCRIPTION },
+        { name: "color-scheme", content: "light dark" },
+        { name: "theme-color", content: "#fbfaf8", media: "(prefers-color-scheme: light)" },
+        { name: "theme-color", content: "#131112", media: "(prefers-color-scheme: dark)" },
         // Open Graph
-        { name: "og:title", content: TITLE },
-        { name: "og:description", content: DESCRIPTION },
-        { name: "og:site_name", content: TITLE },
-        { name: "og:url", content: `https://${DOMAIN}` },
-        { name: "og:image", content: `https://${DOMAIN}/mb-128.png` },
-        { name: "og:image:width", content: "128" },
-        { name: "og:image:height", content: "128" },
+        { property: "og:type", content: "website" },
+        { property: "og:title", content: TITLE },
+        { property: "og:description", content: DESCRIPTION },
+        { property: "og:site_name", content: "Moodle Buddy" },
+        { property: "og:url", content: SITE_URL },
+        { property: "og:image", content: `${SITE_URL}/og.png` },
+        { property: "og:image:width", content: "1200" },
+        { property: "og:image:height", content: "630" },
+        {
+          property: "og:image:alt",
+          content: "Moodle Buddy: every Moodle file, one click. Browser extension popup preview.",
+        },
         // Twitter
-        { name: "twitter:card", content: "summary" },
+        { name: "twitter:card", content: "summary_large_image" },
         { name: "twitter:creator", content: "@marcelreppi" },
       ],
       script: [
+        { innerHTML: DETECT_BROWSER_SCRIPT },
         {
           src: TRACKER_CONFIG.scriptSrc,
           async: true,
@@ -39,10 +60,12 @@ export default defineNuxtConfig({
     },
   },
   css: ["~/assets/css/main.css"],
-  postcss: {
-    plugins: {
-      tailwindcss: {},
-      autoprefixer: {},
+  vite: {
+    plugins: [tailwindcss()],
+  },
+  nitro: {
+    prerender: {
+      routes: ["/", "/install", "/uninstall", "/privacy"],
     },
   },
 })
