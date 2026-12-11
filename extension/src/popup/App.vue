@@ -44,7 +44,8 @@ import {
   updateState,
 } from "./state"
 
-import { getActiveTab, isDev, isFirefox } from "@shared/helpers"
+import { isDev, isFirefox } from "@shared/helpers"
+import { getTargetTab } from "./targetTab"
 import DevTools from "./components/DevTools.vue"
 import CourseView from "./views/CourseView.vue"
 import VideoServiceView from "./views/VideoServiceView.vue"
@@ -90,7 +91,7 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
   showLoading.value = false
 })
 
-getActiveTab().then((tab) => {
+getTargetTab().then((tab) => {
   activeTab.value = tab
 
   if (activeTab.value?.id) {
