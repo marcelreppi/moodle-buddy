@@ -1,0 +1,199 @@
+<template>
+  <div class="page-container max-w-2xl py-12 sm:py-20">
+    <p class="eyebrow">Uninstalled</p>
+    <h1 class="mt-5 text-[clamp(2.25rem,9vw,3.5rem)] leading-[1.02] font-black tracking-[-0.035em]">
+      Sad to see you go... 😢
+    </h1>
+
+    <div class="border-line bg-surface mt-10 rounded-2xl border p-6 sm:p-8" aria-live="polite">
+      <div v-if="showLoading" class="flex justify-center py-16">
+        <svg class="spinner" viewBox="25 25 50 50" role="img" aria-label="Sending your feedback">
+          <circle cx="50" cy="50" r="20" />
+        </svg>
+      </div>
+      <p v-else-if="showError" class="hint">An error has occured 😫</p>
+      <p v-else-if="showSuccess" class="hint">
+        Success! 🥳
+        <br />
+        Thank you very much for your feedback!
+      </p>
+      <form v-else @submit.prevent="submitForm">
+        <label for="feedback" class="font-display block text-xl font-extrabold tracking-[-0.02em]">
+          Please let me know why you uninstalled Moodle Buddy
+        </label>
+        <textarea
+          id="feedback"
+          v-model="formContent"
+          rows="7"
+          required
+          class="border-line bg-canvas focus:border-accent mt-5 block w-full resize-y rounded-xl border p-4 text-base transition-colors outline-none"
+        />
+        <button data-umami-event="uninstall-feedback" class="btn btn-primary mt-5 w-full sm:w-auto">
+          Submit
+        </button>
+      </form>
+    </div>
+
+    <div class="mt-10 flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between sm:gap-8">
+      <p class="text-muted max-w-md">
+        If Moodle Buddy was helpful to you I would appreciate a rating and a review on the
+        <span class="only-chrome">Chrome Web Store.</span>
+        <span class="only-firefox">Firefox Add-on Store.</span>
+      </p>
+      <button
+        data-umami-event="uninstall-rate"
+        class="btn btn-secondary shrink-0"
+        @click="openExtensionStore"
+      >
+        <AppIcon name="star" class="text-accent size-4" />
+        Rate Moodle Buddy
+      </button>
+    </div>
+
+    <p class="border-line text-muted mt-10 border-t pt-8 text-base">
+      Removed it by accident? You can add Moodle Buddy again from the
+      <a
+        class="text-link only-chrome"
+        data-umami-event="uninstall-reinstall"
+        target="_blank"
+        rel="noopener noreferrer"
+        :href="CHROME_STORE_URL"
+      >
+        Chrome Web Store
+      </a>
+      <a
+        class="text-link only-firefox"
+        data-umami-event="uninstall-reinstall"
+        target="_blank"
+        rel="noopener noreferrer"
+        :href="FIREFOX_STORE_URL"
+      >
+        Firefox Add-on Store
+      </a>
+      .
+    </p>
+  </div>
+</template>
+
+<script lang="ts" setup>
+import { CHROME_STORE_URL, FIREFOX_STORE_URL } from "~~/constants"
+
+const BROWSER_ID_QUERY_PARAM = "browserId"
+
+definePageMeta({ layout: "minimal" })
+
+useSeoMeta({
+  title: "Moodle Buddy was uninstalled",
+  robots: "noindex",
+})
+
+const route = useRoute()
+
+// Only known on the client. The texts above are switched with CSS instead, see `only-firefox`.
+const isFirefox = ref(false)
+const browserId = ref("unknown")
+const showLoading = ref(false)
+const showError = ref(false)
+const showSuccess = ref(false)
+const formContent = ref("")
+
+function sendToLambda(path: string, body: object) {
+  return fetch(`https://api.moodlebuddy.com${path}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-API-Key": "00ssG7y9lC6r5mP653Ate9jgFFSkK1y4zpFPcbUd",
+    },
+    body: JSON.stringify(body),
+  })
+}
+
+function sendEvent(event: string) {
+  return sendToLambda("/event", {
+    event,
+    browser: isFirefox.value ? "firefox" : "chrome",
+    browserId: browserId.value,
+    dev: false,
+  })
+}
+
+function openExtensionStore() {
+  window.open(isFirefox.value ? FIREFOX_STORE_URL : CHROME_STORE_URL)
+}
+
+async function submitForm() {
+  if (formContent.value !== "") {
+    showLoading.value = true
+    try {
+      await Promise.all([
+        sendEvent("feedback"),
+        sendToLambda("/feedback", {
+          subject: "Uninstall",
+          content: formContent.value,
+        }),
+      ])
+      showSuccess.value = true
+    } catch (error) {
+      showError.value = true
+      console.error(error)
+    } finally {
+      showLoading.value = false
+    }
+  }
+}
+
+onMounted(() => {
+  isFirefox.value = detectBrowser() === "firefox"
+  browserId.value = getSingleQueryValue(route.query, BROWSER_ID_QUERY_PARAM) || "unknown"
+
+  // A failed request must not break the page.
+  sendEvent("uninstall").catch((error) => console.error(error))
+})
+</script>
+
+<style scoped>
+.hint {
+  padding: 3rem 0;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 800;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.spinner {
+  width: 3.75em;
+  transform-origin: center;
+  animation: rotate 2s linear infinite;
+}
+
+.spinner circle {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-dasharray: 1, 200;
+  stroke-dashoffset: 0;
+  stroke-linecap: round;
+  animation: dash 1.5s ease-in-out infinite;
+}
+
+@keyframes rotate {
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes dash {
+  0% {
+    stroke-dasharray: 1, 200;
+    stroke-dashoffset: 0;
+  }
+  50% {
+    stroke-dasharray: 90, 200;
+    stroke-dashoffset: -35px;
+  }
+  100% {
+    stroke-dashoffset: -125px;
+  }
+}
+</style>
