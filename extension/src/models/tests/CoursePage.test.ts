@@ -1,5 +1,5 @@
 import { parseHTML } from "linkedom"
-import { describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 import defaultExtensionOptions from "@shared/defaultExtensionOptions"
 import { ExtensionStorage } from "types"
@@ -132,5 +132,183 @@ describe("CoursePage", () => {
         sectionIndex: 1,
       },
     ])
+  })
+})
+
+describe("CoursePage in the tiles format", () => {
+  const origin = "https://moodle.example.edu"
+
+  function tile(options: { section: number; sectionId: number; title: string; href?: string }) {
+    const href = options.href === undefined ? "" : ` href="${options.href}"`
+    const state = options.href === undefined ? "tile-restricted" : "tile-clickable"
+    return `
+      <li class="tile ${state}" id="tile-${options.section}" data-section="${options.section}"
+          data-true-sectionid="${options.sectionId}">
+        <a class="tile-link" data-section="${options.section}"${href}>
+          <h3>${options.title}</h3>
+        </a>
+      </li>`
+  }
+
+  function createTilesDocument(tiles: string, head = ""): Document {
+    return parseHTML(`
+      <html>
+        <head>
+          <script>M.cfg = {"wwwroot":"${origin}","sesskey":"abc123","contextid":77};</script>
+          ${head}
+        </head>
+        <body>
+          <div id="region-main">
+            <div id="format-tiles-multi-section-page"><ul class="tiles">${tiles}</ul></div>
+          </div>
+        </body>
+      </html>
+    `).document as unknown as Document
+  }
+
+  function sectionContent(sectionId: number): string {
+    return `
+      <li id="module-${sectionId}1" class="activity resource modtype_resource">
+        <a href="${origin}/mod/resource/view.php?id=${sectionId}1">
+          <span class="instancename">Slides ${sectionId}</span>
+        </a>
+      </li>
+      <li id="module-${sectionId}2" class="activity modtype_quiz">
+        <a href="${origin}/mod/quiz/view.php?id=${sectionId}2">
+          <span class="instancename">Quiz ${sectionId}</span>
+        </a>
+      </li>`
+  }
+
+  /** Answers the request for a tile's content and records the requested section ids. */
+  function mockTileRequests(failingSectionIds: number[] = []) {
+    const requestedSectionIds: number[] = []
+    const fetchMock = vi.fn(async (_url: string, init: { body: string }) => {
+      const [{ args }] = JSON.parse(init.body)
+      const sectionId: number = args.args[0].value
+      requestedSectionIds.push(sectionId)
+      if (failingSectionIds.includes(sectionId)) throw new TypeError("Failed to fetch")
+
+      return { ok: true, json: async () => [{ data: { html: sectionContent(sectionId) } }] }
+    })
+    vi.stubGlobal("fetch", fetchMock)
+    return { fetchMock, requestedSectionIds }
+  }
+
+  async function scan(document: Document): Promise<CoursePage> {
+    const course = new CoursePage(courseLink, document, { ...defaultExtensionOptions })
+    await course.scan(createMemoryPageStorage(createStorage()))
+    return course
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it("skips a tile without a link and still reads the other tiles", async () => {
+    const { requestedSectionIds } = mockTileRequests()
+    const document = createTilesDocument(
+      tile({ section: 1, sectionId: 501, title: "Locked week" }) +
+        tile({
+          section: 2,
+          sectionId: 502,
+          title: "Week 2",
+          href: `${origin}/course/section.php?id=502`,
+        })
+    )
+
+    const course = await scan(document)
+
+    expect(course.isTilesFormat).toBe(true)
+    expect(requestedSectionIds).toEqual([502])
+    expect(course.resources).toMatchObject([
+      { href: `${origin}/mod/resource/view.php?id=5021`, name: "Slides 502", section: "Week 2" },
+    ])
+    expect(course.activities).toMatchObject([
+      { href: `${origin}/mod/quiz/view.php?id=5022`, name: "Quiz 502", section: "Week 2" },
+    ])
+  })
+
+  it("requests the section id of a tile that links to a section number", async () => {
+    const { fetchMock, requestedSectionIds } = mockTileRequests()
+    const document = createTilesDocument(
+      tile({
+        section: 3,
+        sectionId: 503,
+        title: "Week 3",
+        href: `${origin}/course/view.php?id=42&section=3`,
+      })
+    )
+
+    const course = await scan(document)
+
+    expect(requestedSectionIds).toEqual([503])
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      `${origin}/lib/ajax/service.php?sesskey=abc123&info=core_get_fragment`
+    )
+    expect(course.resources.map((resource) => resource.name)).toEqual(["Slides 503"])
+  })
+
+  it("reads the section id from the link when the tile does not declare one", async () => {
+    const { requestedSectionIds } = mockTileRequests()
+    const document = createTilesDocument(`
+      <li class="tile"><a class="tile-link" href="/course/section.php?id=504"><h3>Week 4</h3></a></li>
+      <li class="tile"><a class="tile-link" href="${origin}/course/view.php?id=42&sectionid=505"><h3>Week 5</h3></a></li>
+      <li class="tile"><a class="tile-link" href="${origin}/course/view.php?id=42&section=6"><h3>Week 6</h3></a></li>
+      <li class="tile"><a class="tile-link" href="http://"><h3>Broken</h3></a></li>
+    `)
+
+    const course = await scan(document)
+
+    // A course id is never used as a section id
+    expect(requestedSectionIds.sort()).toEqual([504, 505])
+    expect(course.resources.map((resource) => resource.name).sort()).toEqual([
+      "Slides 504",
+      "Slides 505",
+    ])
+  })
+
+  it("keeps the content of the other tiles when one request fails", async () => {
+    mockTileRequests([502])
+    const document = createTilesDocument(
+      tile({
+        section: 2,
+        sectionId: 502,
+        title: "Week 2",
+        href: `${origin}/course/section.php?id=502`,
+      }) +
+        tile({
+          section: 3,
+          sectionId: 503,
+          title: "Week 3",
+          href: `${origin}/course/section.php?id=503`,
+        })
+    )
+
+    const course = await scan(document)
+
+    expect(course.resources.map((resource) => resource.name)).toEqual(["Slides 503"])
+  })
+
+  it("finds the session key in the logout link and the context in the body class", async () => {
+    const { fetchMock, requestedSectionIds } = mockTileRequests()
+    const document = parseHTML(`
+      <html>
+        <body class="format-tiles context-88">
+          <a href="/login/logout.php?sesskey=xyz789">Log out</a>
+          <div id="region-main">
+            <div id="format-tiles-multi-section-page"><ul class="tiles">
+              ${tile({ section: 2, sectionId: 502, title: "Week 2", href: `${origin}/course/section.php?id=502` })}
+            </ul></div>
+          </div>
+        </body>
+      </html>
+    `).document as unknown as Document
+
+    await scan(document)
+
+    expect(requestedSectionIds).toEqual([502])
+    expect(fetchMock.mock.calls[0][0]).toContain("sesskey=xyz789")
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)[0].args.contextid).toBe(88)
   })
 })
