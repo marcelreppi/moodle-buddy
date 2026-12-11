@@ -29,6 +29,7 @@
     "lint:manifest": "web-ext lint --source-dir ./build",
     "prettify": "prettier --check .",
     "prettify:fix": "prettier --write .",
+    "verify": "node scripts/verify.js",
     "release": "cd scripts && sh release.sh"
   },
   "repository": {
