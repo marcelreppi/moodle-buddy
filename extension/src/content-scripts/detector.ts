@@ -11,6 +11,7 @@ import { checkForMoodle } from "@shared/parser"
 import { getMoodleBaseURL, getURLRegex } from "@shared/regexHelpers"
 import logger from "@shared/logger"
 import { COMMANDS } from "@shared/constants"
+import { loadOptions } from "@shared/options"
 
 const pageToScriptMapping: Record<NonNullable<SupportedPage>, ScriptName> = {
   course: "coursePage",
@@ -20,7 +21,7 @@ const pageToScriptMapping: Record<NonNullable<SupportedPage>, ScriptName> = {
 }
 
 async function setDefaultMoodleURL() {
-  const { options } = (await chrome.storage.local.get("options")) as ExtensionStorage
+  const options = await loadOptions()
 
   if (!options.autoSetMoodleURL) return
 

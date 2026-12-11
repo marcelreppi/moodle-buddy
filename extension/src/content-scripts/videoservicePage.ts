@@ -1,7 +1,6 @@
 import {
   DownloadProgressMessage,
   ExtensionOptions,
-  ExtensionStorage,
   CourseCrawlMessage,
   DownloadMessage,
   Message,
@@ -13,6 +12,7 @@ import { getQuerySelector, parseCourseNameFromCoursePage } from "@shared/parser"
 import { sendLog } from "@shared/helpers"
 import logger from "@shared/logger"
 import { COMMANDS } from "@shared/constants"
+import { loadOptions } from "@shared/options"
 
 let videoNodes: HTMLAnchorElement[] = []
 let videoResources: VideoServiceResource[] = []
@@ -128,7 +128,7 @@ async function getVideoResourceSrc(
 }
 
 chrome.runtime.onMessage.addListener(async (message: Message) => {
-  const { options } = (await chrome.storage.local.get("options")) as ExtensionStorage
+  const options = await loadOptions()
   const courseName = parseCourseNameFromCoursePage(document, options)
 
   const { command } = message

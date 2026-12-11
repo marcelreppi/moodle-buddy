@@ -17,6 +17,7 @@ import CoursePage from "../models/CoursePage"
 import { getURLRegex } from "@shared/regexHelpers"
 import logger from "@shared/logger"
 import { COMMANDS } from "@shared/constants"
+import { loadOptions } from "@shared/options"
 
 let error = false
 let scanInProgress = true
@@ -74,7 +75,7 @@ async function scanOverview(retry = 0) {
     scanCompleted = 0
     courses = []
 
-    const { options } = (await chrome.storage.local.get("options")) as ExtensionStorage
+    const options = await loadOptions()
     let courseLinks: string[] = []
 
     sendScanProgress()
@@ -250,7 +251,7 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
     const { link } = message as DashboardDownloadCourseMessage
     const course = getCourseByLink(link)
 
-    const { options } = (await chrome.storage.local.get("options")) as ExtensionStorage
+    const options = await loadOptions()
 
     // Only download new resources
     const downloadNodes = course.resources.filter((r) => r.isNew)
@@ -285,7 +286,7 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
   }
 
   if (command === COMMANDS.DASHBOARD_DOWNLOAD_COURSE) {
-    const { options } = (await chrome.storage.local.get("options")) as ExtensionStorage
+    const options = await loadOptions()
     const { link } = message as DashboardDownloadCourseMessage
     const course = getCourseByLink(link)
 

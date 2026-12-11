@@ -1,0 +1,123 @@
+import { DOMParser, parseHTML } from "linkedom"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+
+import { COMMANDS } from "@shared/constants"
+import defaultExtensionOptions from "@shared/defaultExtensionOptions"
+import { Message } from "types"
+
+const origin = "https://moodle.example.edu"
+const courseLinks = [1, 2].map((id) => `${origin}/course/view.php?id=${id}`)
+
+function coursePage(id: number): string {
+  return `
+    <html><body>
+      <div class="page-header-headings"><h1>Course ${id}</h1></div>
+      <main id="region-main">
+        <li id="module-${id}" class="activity resource">
+          <a href="${origin}/mod/resource/view.php?id=${id}">
+            <span class="instancename">Notes ${id}</span>
+          </a>
+        </li>
+      </main>
+    </body></html>`
+}
+
+/**
+ * Loads the dashboard content script on a dashboard with two courses and lets its scan finish.
+ * Returns what the script sent and a way to send it a message from the popup.
+ */
+async function openDashboard(setup: {
+  storedOptions?: typeof defaultExtensionOptions
+  failingCourses?: number[]
+}) {
+  const local: Record<string, unknown> = { courseData: {}, options: setup.storedOptions }
+  const sent: Message[] = []
+  const listeners: ((message: Message) => unknown)[] = []
+
+  vi.stubGlobal("chrome", {
+    runtime: {
+      sendMessage: vi.fn((message: Message) => sent.push(message)),
+      onMessage: {
+        addListener: (listener: (message: Message) => unknown) => listeners.push(listener),
+      },
+    },
+    storage: {
+      local: {
+        get: vi.fn(async (key?: string) => (key ? { [key]: local[key] } : local)),
+        set: vi.fn(async (items: Record<string, unknown>) => Object.assign(local, items)),
+      },
+    },
+  })
+  vi.stubGlobal(
+    "document",
+    parseHTML(`
+      <html><body><div id="region-main">
+        ${courseLinks.map((link) => `<a href="${link}">Course</a>`).join("")}
+      </div></body></html>
+    `).document
+  )
+  vi.stubGlobal("location", { href: `${origin}/my/` })
+  vi.stubGlobal("getComputedStyle", () => ({ display: "block" }))
+  vi.stubGlobal("DOMParser", DOMParser)
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (link: string) => {
+      const id = Number(new URL(link).searchParams.get("id"))
+      if (setup.failingCourses?.includes(id)) throw new TypeError("Failed to fetch")
+      return { url: link, text: async () => coursePage(id) }
+    })
+  )
+
+  await import("../dashboardPage")
+  // The scan waits two seconds for the dashboard to finish loading
+  await vi.advanceTimersByTimeAsync(3000)
+
+  return {
+    sent,
+    async openPopup(): Promise<Message[]> {
+      const before = sent.length
+      await Promise.all(listeners.map((listener) => listener({ command: COMMANDS.INIT_SCAN })))
+      return sent.slice(before)
+    },
+  }
+}
+
+function scannedCourseNames(messages: Message[]): string[] | undefined {
+  const result = messages.find((message) => message.command === COMMANDS.SCAN_RESULT)
+  return (result as { courses?: { name: string }[] } | undefined)?.courses?.map((c) => c.name)
+}
+
+describe("dashboard scan", () => {
+  beforeEach(() => {
+    vi.resetModules()
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  it("scans the courses linked on the dashboard", async () => {
+    const dashboard = await openDashboard({ storedOptions: defaultExtensionOptions })
+
+    expect(scannedCourseNames(await dashboard.openPopup())).toEqual(["Course 1", "Course 2"])
+  })
+
+  it("scans with the default options when no options are stored yet", async () => {
+    const dashboard = await openDashboard({ storedOptions: undefined })
+
+    expect(scannedCourseNames(await dashboard.openPopup())).toEqual(["Course 1", "Course 2"])
+  })
+
+  it("shows the error view when no course could be scanned", async () => {
+    const dashboard = await openDashboard({
+      storedOptions: defaultExtensionOptions,
+      failingCourses: [1, 2],
+    })
+
+    const messages = await dashboard.openPopup()
+
+    expect(messages.map((message) => message.command)).toEqual([COMMANDS.ERROR_VIEW])
+  })
+})
