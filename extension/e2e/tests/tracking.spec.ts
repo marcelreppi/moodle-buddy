@@ -1,0 +1,97 @@
+import fs from "node:fs"
+import path from "node:path"
+
+import { EXTENSION_DIR, expect, test } from "../support/fixtures"
+import { BACKEND_HOST } from "../support/fakeMoodle"
+import { MOODLE_ORIGIN } from "../support/site"
+
+const COURSE = "/course/view.php?id=101"
+
+test("opens the install page of the website and reports the installation", async ({
+  extension,
+  moodle,
+}) => {
+  const manifest = JSON.parse(
+    fs.readFileSync(path.join(EXTENSION_DIR, "manifest.json"), "utf8")
+  ) as { version: string }
+  const { browserId } = await extension.storage()
+
+  const installPage = new URL(extension.installPageUrl ?? "")
+  expect(installPage.origin + installPage.pathname).toBe("https://moodlebuddy.com/install")
+  expect(Object.fromEntries(installPage.searchParams)).toEqual({
+    ref: "moodle-buddy-extension",
+    utm_source: "moodle-buddy-extension",
+    utm_medium: "extension",
+    utm_campaign: "install",
+    browserId,
+    version: manifest.version,
+    informationUrl: extension.url("pages/information/information.html"),
+  })
+
+  await expect.poll(() => moodle.trackedEvents()).toEqual(["install"])
+  expect(moodle.backendCalls[0].payload).toMatchObject({
+    event: "install",
+    browser: "chrome",
+    browserId,
+    dev: false,
+    version: manifest.version,
+  })
+})
+
+test("sends usage data to the backend of the test build only", async ({ extension, moodle }) => {
+  const page = await extension.openMoodlePage(COURSE)
+  const popup = await extension.openPopup(page)
+  await popup.waitForScan()
+  await popup.download()
+  await extension.expectDownloads([
+    "Marine Biology 101/Course syllabus.pdf",
+    "Marine Biology 101/Lecture 1 slides.pdf",
+    "Marine Biology 101/Lecture 2 slides.pdf",
+    "Marine Biology 101/Plankton diagram.png",
+    "Marine Biology 101/Reading pack.zip",
+    "Marine Biology 101/Tide table.pdf",
+    "Marine Biology 101/field-guide.pdf",
+    "Marine Biology 101/reef-dive.mp4",
+  ])
+
+  await expect
+    .poll(() => moodle.trackedEvents())
+    .toEqual(["install", "view-course-page", "download-course-page-simple"])
+  await expect
+    .poll(() => moodle.backendCalls.map((c) => c.path).sort())
+    .toEqual(["/download", "/event", "/event", "/event", "/page"])
+
+  // Opening the popup sends one page report
+  const pageReport = moodle.backendCalls.find((c) => c.path === "/page")?.payload
+  expect(pageReport).toMatchObject({ page: "course", url: `${MOODLE_ORIGIN}${COURSE}`, dev: false })
+
+  const download = moodle.backendCalls.find((c) => c.path === "/download")?.payload
+  expect(download).toMatchObject({ fileCount: 8, errorCount: 0, interruptCount: 0 })
+
+  // Whatever the extension sends, it sends to the fake backend
+  expect(moodle.requests.filter((r) => r.method === "POST").map((r) => r.host)).toEqual(
+    moodle.backendCalls.map(() => BACKEND_HOST)
+  )
+})
+
+test("sends nothing once usage monitoring is switched off", async ({ extension, moodle }) => {
+  const options = await extension.openOptionsPage()
+  await options.getByLabel("Disable anonymized usage monitoring").check()
+  await expect
+    .poll(async () => (await extension.storage()).options.disableInteractionTracking)
+    .toBe(true)
+  // The options page reports a change of settings half a second later
+  await options.waitForTimeout(1000)
+  await options.close()
+  const callsBefore = moodle.backendCalls.length
+
+  const page = await extension.openMoodlePage(COURSE)
+  const popup = await extension.openPopup(page)
+  await popup.waitForScan()
+  await popup.foldersCheckbox.uncheck()
+  await popup.download()
+  await expect.poll(() => extension.downloadedFiles()).toHaveLength(7)
+  await popup.page.waitForTimeout(1000)
+
+  expect(moodle.backendCalls.slice(callsBefore)).toEqual([])
+})
