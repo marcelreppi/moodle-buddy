@@ -12,7 +12,13 @@ const { IS_PROD } = require("./scripts/utils")
 const getManifest = require("./src/manifest")
 const path = require("path")
 
-const BUILD_DIR = join(__dirname, "build")
+// The end-to-end test build is a production build written to its own directory. It never reads
+// .env, so it cannot pick up the real backend URL; tracking goes to a host that only exists
+// inside the test browser (see e2e/README.md).
+const IS_E2E = process.env.E2E === "true"
+const E2E_API_URL = "http://backend.moodlebuddy.test"
+
+const BUILD_DIR = join(__dirname, IS_E2E ? "build-e2e" : "build")
 
 console.log(`Webpack is in ${process.env.NODE_ENV || "development"} mode`)
 
@@ -107,9 +113,11 @@ module.exports = {
         { from: "../screenshots", to: "./screenshots" },
       ],
     }),
-    new Dotenv({
-      path: IS_PROD ? ".env" : ".env.dev",
-    }),
+    IS_E2E
+      ? new webpack.DefinePlugin({ "process.env.API_URL": JSON.stringify(E2E_API_URL) })
+      : new Dotenv({
+          path: IS_PROD ? ".env" : ".env.dev",
+        }),
     new webpack.EnvironmentPlugin({
       NODE_ENV: "development",
     }), // Make process.env.NODE_ENV available in code

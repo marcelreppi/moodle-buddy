@@ -19,6 +19,7 @@
     "build:ff": "npm run nuke && cross-env NODE_ENV=production TARGET=firefox webpack",
     "build:firefox": "npm run build:ff",
     "build:chrome": "npm run nuke && cross-env NODE_ENV=production TARGET=chrome webpack",
+    "build:test": "rimraf build-e2e && cross-env NODE_ENV=production TARGET=chrome E2E=true webpack",
     "nuke": "rimraf build",
     "nuke:zip": "rimraf --glob *.zip",
     "publish": "npm run nuke:zip && npm run nuke && npm run publish:ff && npm run publish:chrome",

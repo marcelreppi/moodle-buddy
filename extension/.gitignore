@@ -5,3 +5,6 @@
 # Build output
 /build/
 /dist/
+
+# End-to-end tests
+build-e2e
