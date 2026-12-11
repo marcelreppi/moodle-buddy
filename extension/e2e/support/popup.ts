@@ -100,10 +100,17 @@ export class PopupPage {
       .check()
   }
 
-  /** Clicks "Download" and waits until the popup reports that all files are done. */
+  /**
+   * Clicks "Download" and waits until the popup reports that all files are done. The popup shows
+   * "Done!" for three seconds and then brings the "Download" button back; either one counts, so a
+   * slow machine cannot miss the moment. A download that hangs shows neither.
+   */
   async download(): Promise<void> {
     await this.downloadButton.click()
-    await expect(this.page.getByText("Done!")).toBeVisible()
+    await expect(this.downloadButton).toBeHidden()
+    await expect(this.page.getByText("Done!").or(this.downloadButton)).toBeVisible({
+      timeout: 30_000,
+    })
   }
 
   // --- Dashboard
