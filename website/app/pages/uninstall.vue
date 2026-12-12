@@ -1,12 +1,33 @@
 <template>
-  <div class="page-container max-w-2xl py-12 sm:py-20">
+  <div class="page-container max-w-2xl py-8 sm:py-10">
     <p class="eyebrow">Uninstalled</p>
-    <h1 class="mt-5 text-[clamp(2.25rem,9vw,3.5rem)] leading-[1.02] font-black tracking-[-0.035em]">
+    <h1 class="mt-3 text-[1.75rem] leading-tight font-black tracking-[-0.03em]">
       Sad to see you go... 😢
     </h1>
 
-    <div class="border-line bg-surface mt-10 rounded-2xl border p-6 sm:p-8" aria-live="polite">
-      <div v-if="showLoading" class="flex justify-center py-16">
+    <div
+      class="border-line bg-surface mt-6 flex flex-col gap-4 rounded-2xl border p-5 sm:flex-row sm:items-center sm:justify-between sm:gap-8 sm:px-7"
+    >
+      <p class="max-w-md">
+        If Moodle Buddy was helpful to you I would appreciate a rating and a review on the
+        <span class="only-chrome">Chrome Web Store.</span>
+        <span class="only-firefox">Firefox Add-on Store.</span>
+      </p>
+      <button
+        data-umami-event="uninstall-rate"
+        class="btn btn-primary shrink-0"
+        @click="openExtensionStore"
+      >
+        <AppIcon name="star" class="size-4" />
+        Rate Moodle Buddy
+      </button>
+    </div>
+
+    <div
+      class="border-line bg-surface mt-5 rounded-2xl border p-5 sm:px-7 sm:py-6"
+      aria-live="polite"
+    >
+      <div v-if="showLoading" class="flex justify-center py-12">
         <svg class="spinner" viewBox="25 25 50 50" role="img" aria-label="Sending your feedback">
           <circle cx="50" cy="50" r="20" />
         </svg>
@@ -18,40 +39,24 @@
         Thank you very much for your feedback!
       </p>
       <form v-else @submit.prevent="submitForm">
-        <label for="feedback" class="font-display block text-xl font-extrabold tracking-[-0.02em]">
+        <label for="feedback" class="font-display block text-lg font-extrabold tracking-[-0.02em]">
           Please let me know why you uninstalled Moodle Buddy
         </label>
         <textarea
           id="feedback"
           v-model="formContent"
-          rows="7"
+          rows="5"
           required
-          class="border-line bg-canvas focus:border-accent mt-5 block w-full resize-y rounded-xl border p-4 text-base transition-colors outline-none"
+          class="border-line bg-canvas focus:border-accent mt-4 block w-full resize-y rounded-xl border p-4 text-base transition-colors outline-none"
         />
-        <button data-umami-event="uninstall-feedback" class="btn btn-primary mt-5 w-full sm:w-auto">
+        <button data-umami-event="uninstall-feedback" class="btn btn-primary mt-4 w-full sm:w-auto">
           Submit
         </button>
       </form>
     </div>
 
-    <div class="mt-10 flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between sm:gap-8">
-      <p class="text-muted max-w-md">
-        If Moodle Buddy was helpful to you I would appreciate a rating and a review on the
-        <span class="only-chrome">Chrome Web Store.</span>
-        <span class="only-firefox">Firefox Add-on Store.</span>
-      </p>
-      <button
-        data-umami-event="uninstall-rate"
-        class="btn btn-secondary shrink-0"
-        @click="openExtensionStore"
-      >
-        <AppIcon name="star" class="text-accent size-4" />
-        Rate Moodle Buddy
-      </button>
-    </div>
-
     <!-- prettier-ignore -->
-    <p class="border-line text-muted mt-10 border-t pt-8 text-base">
+    <p class="text-muted mt-6 text-base">
       Removed it by accident? You can add Moodle Buddy again from the
       <a
         class="text-link only-chrome"
@@ -148,7 +153,7 @@ onMounted(() => {
 
 <style scoped>
 .hint {
-  padding: 3rem 0;
+  padding: 2.5rem 0;
   font-family: var(--font-display);
   font-size: 1.25rem;
   font-weight: 800;
