@@ -177,8 +177,11 @@
         Download
       </button>
 
-      <download-failures :failures="failures" class="w-5/6"></download-failures>
-      <login-required-hint v-if="loginRequired" class="w-5/6 mt-4"></login-required-hint>
+      <download-failures
+        :failures="failures"
+        :login-required="loginRequired"
+        class="w-5/6"
+      ></download-failures>
     </div>
 
     <detail-overlay
@@ -194,7 +197,6 @@ import { computed, watch, ref } from "vue"
 import DetailOverlay from "./DetailOverlay.vue"
 import type { DownloadFailure } from "@shared/downloadFailure"
 import DownloadFailures from "./DownloadFailures.vue"
-import LoginRequiredHint from "./LoginRequiredHint.vue"
 import ProgressBar from "./ProgressBar.vue"
 import SelectionTab from "./SelectionTab.vue"
 import defaultExtensionOptions from "@shared/defaultExtensionOptions"

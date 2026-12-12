@@ -260,8 +260,17 @@ test.describe("download problems", () => {
     // The progress disappears a moment after the download, the reason for the missing file stays
     await expect(popup.downloadButton).toBeVisible()
     await expect(popup.loginRequiredHint).toBeVisible()
-    await popup.page.locator("summary").click()
-    await expect(popup.page.locator("details li")).toHaveText("field-guide.pdf")
+    const alert = popup.page.locator("section").filter({ has: popup.loginRequiredHint })
+    await expect(alert.getByText(/reload the page/)).toBeVisible()
+    await expect(alert.locator("details li")).toBeHidden()
+    await alert.locator("summary").click()
+    await expect(alert.locator("details li")).toHaveText("field-guide.pdf")
+    await alert.locator("summary").click()
+    await expect(alert.getByText(/reload the page/)).toBeVisible()
+    await popup.openDetailedSelection()
+    await popup.selectResource("Reading pack")
+    await popup.download()
+    await expect(alert).toHaveCount(0)
   })
 
   test("a file link that cannot be reached does not hold up the other files", async ({

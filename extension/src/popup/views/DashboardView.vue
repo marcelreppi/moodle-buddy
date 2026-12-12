@@ -14,7 +14,8 @@
           :key="course.link"
           :course="course"
           :download-state="downloadState[course.link]"
-          :failures="failures[course.link]"
+          :failures="failures[course.link] ?? []"
+          :login-required="coursesRequiringLogin.has(course.link)"
           @mark-as-seen="sortCoursesByNewestResourcesAndActivities"
         />
       </div>
@@ -25,10 +26,6 @@
       >
         Download all
       </button>
-      <login-required-hint
-        v-if="coursesRequiringLogin.size"
-        class="w-5/6 mt-3"
-      ></login-required-hint>
     </template>
   </div>
 </template>
@@ -46,7 +43,6 @@ import {
 } from "@types"
 import type { DownloadFailure } from "@shared/downloadFailure"
 import CourseCard from "../components/CourseCard.vue"
-import LoginRequiredHint from "../components/LoginRequiredHint.vue"
 import ProgressBar from "../components/ProgressBar.vue"
 import { activeTab } from "../state"
 import logger from "@shared/logger"

@@ -88,7 +88,7 @@
       </div>
       <div v-else>No new updates</div>
     </div>
-    <download-failures v-if="failures" :failures="failures"></download-failures>
+    <download-failures :failures="failures" :login-required="loginRequired"></download-failures>
   </div>
 </template>
 
@@ -126,7 +126,8 @@ useTippy(openCourseButton, { content: "Open course" })
 const props = defineProps<{
   course: DashboardCourseData
   downloadState?: DownloadProgressMessage
-  failures?: DownloadFailure[]
+  failures: DownloadFailure[]
+  loginRequired: boolean
 }>()
 
 const emit = defineEmits<{
