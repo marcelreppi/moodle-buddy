@@ -1,9 +1,0 @@
-<template>
-  <AppLayout>
-    <SectionsHeroSection></SectionsHeroSection>
-    <SectionsSharingSection></SectionsSharingSection>
-    <SectionsAboutSection></SectionsAboutSection>
-    <SectionsContactSection></SectionsContactSection>
-    <SectionsFooterSection></SectionsFooterSection>
-  </AppLayout>
-</template>

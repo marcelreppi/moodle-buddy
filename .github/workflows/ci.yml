@@ -69,3 +69,8 @@ jobs:
 
       - name: Generate static site
         run: npm run generate
+
+      - name: Test website analytics
+        run: |
+          npx playwright install --with-deps chromium firefox --only-shell
+          npm test
