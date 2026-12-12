@@ -67,9 +67,20 @@ function withoutQuery(href: string): string {
   return href.replace(/\?forcedownload=1$/, "")
 }
 
-/** Web services return names the way they are printed into HTML. */
+/**
+ * Web services return names the way they are printed into HTML: "&amp;" up to Moodle 5.0,
+ * "&#38;" since 5.1.
+ */
 function decodeEntities(text: unknown): string {
-  return String(text).replace(/&amp;/g, "&")
+  return String(text)
+    .replace(/&#(\d+);/g, (match, code) => String.fromCodePoint(Number(code)))
+    .replace(/&amp;/g, "&")
+}
+
+/** Runs a scan once and hands the result to every check of a page. */
+function once<T>(create: () => Promise<T>): () => Promise<T> {
+  let result: Promise<T> | undefined
+  return () => (result ??= create())
 }
 
 function parse(html: string): Document {
@@ -100,7 +111,8 @@ async function scan<T extends MoodlePage>(page: T, options: ExtensionOptions): P
 for (const version of capturedVersions()) {
   const manifest = loadManifest(version.id)
 
-  describe(`Moodle ${version.id}`, () => {
+  // Parsing a full page can take a while on a busy machine.
+  describe(`Moodle ${version.id}`, { timeout: 30_000 }, () => {
     it("lists the seeded courses in the course overview web service", () => {
       const courses = loadEnrolledCourses(version.id)
 
@@ -245,10 +257,11 @@ for (const version of capturedVersions()) {
               sections,
               testCase.summaries ?? sections
             )
-            const model = () =>
+            const model = once(() =>
               scan(createCourseModel(urlOf(page), parse(html), { ...defaultExtensionOptions }), {
                 ...defaultExtensionOptions,
               })
+            )
 
             check(page, "page type", () => {
               expect(parse(html).querySelector("#region-main")).not.toBeNull()
@@ -408,10 +421,11 @@ for (const version of capturedVersions()) {
             const page = "resources-index"
             const html = loadPage(version.id, theme, page)
             const all = expectedContent(manifest, "topics", visibleSectionKeys(manifest, "topics"))
-            const model = () =>
+            const model = once(() =>
               scan(createCourseModel(urlOf(page), parse(html), { ...defaultExtensionOptions }), {
                 ...defaultExtensionOptions,
               })
+            )
 
             check(page, "page type", () => {
               expect(getSupportedPage(urlOf(page))).toBe("course")
@@ -491,13 +505,14 @@ for (const version of capturedVersions()) {
           describe(page, () => {
             const html = loadPage(version.id, theme, page)
             const expectedFiles = expectedModuleFiles(manifest, "topics", module, [...files])
-            const model = () =>
+            const model = once(() =>
               scan(
                 new ActivityPage(parsePageLink(urlOf(page)), parse(html), {
                   ...defaultExtensionOptions,
                 }),
                 { ...defaultExtensionOptions }
               )
+            )
 
             check(page, "page type", () => {
               expect(parse(html).querySelector("#region-main")).not.toBeNull()
