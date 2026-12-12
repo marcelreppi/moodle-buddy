@@ -68,7 +68,8 @@ async function scanForVideos(options: ExtensionOptions) {
         .reduce((nodes, current) => {
           const links = nodes.map((n) => n.href)
           if (!links.includes(current.href)) {
-            if (current.textContent !== "") {
+            // Every video is linked twice: by its preview image, which has no text, and by its title
+            if (current.textContent?.trim()) {
               nodes.push(current)
             }
           }
