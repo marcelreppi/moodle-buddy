@@ -62,6 +62,9 @@ export function getPageFromBodyId(bodyId: string): SupportedPage | undefined {
 
   if (/^course-(view(-.+)?|resources)$/.test(pageType)) return "course"
 
+  // The video service is an activity module with a page script of its own
+  if (pageType === "mod-videoservice-view") return "videoservice"
+
   // Every script of an activity module except files and folders, like the address check below
   if (/^mod-(?!resource|folder)[a-z][a-z0-9_]*-/.test(pageType)) return "activity"
 
@@ -93,13 +96,14 @@ export function getSupportedPage(href = location.href, bodyId = ""): SupportedPa
   const isCoursePage = Boolean(href.match(coursePageRegex) || href.match(courseResourcesPageRegex))
   if (isCoursePage) return "course"
 
-  const activityPageRegex = getURLRegex("activity")
-  const isActivityPage = Boolean(href.match(activityPageRegex))
-  if (isActivityPage) return "activity"
-
+  // Before the activity check, which matches the address of every activity module
   const videoServicePageRegex = getURLRegex("videoservice")
   const isVideoServicePage = Boolean(href.match(videoServicePageRegex))
   if (isVideoServicePage) return "videoservice"
+
+  const activityPageRegex = getURLRegex("activity")
+  const isActivityPage = Boolean(href.match(activityPageRegex))
+  if (isActivityPage) return "activity"
 
   // Any other address that contains "/my", such as "/local/mycourses", is the dashboard only when
   // it is none of the pages above. A course of a Moodle installed in "/mymoodle" is a course.

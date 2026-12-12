@@ -25,6 +25,10 @@ describe("getPageFromBodyId", () => {
     expect(getPageFromBodyId("page-mod-folder-view")).toBeUndefined()
   })
 
+  it("reads the video service, which has a page script of its own", () => {
+    expect(getPageFromBodyId("page-mod-videoservice-view")).toBe("videoservice")
+  })
+
   it("does not decide for any other page", () => {
     expect(getPageFromBodyId("page-site-index")).toBeUndefined()
     expect(getPageFromBodyId("page-user-profile")).toBeUndefined()
@@ -51,6 +55,14 @@ describe("getSupportedPage", () => {
     expect(getSupportedPage(`${site}/course/view.php?name=Algebra`, "page-course-view-weeks")).toBe(
       "course"
     )
+  })
+
+  it("detects the pages of the video service and not an activity", () => {
+    const service = "https://moodle.example.edu/mod/videoservice/view.php/cm/7"
+    expect(getSupportedPage(`${service}/browse`)).toBe("videoservice")
+    expect(getSupportedPage(`${service}/video/3/view`)).toBe("videoservice")
+    expect(getSupportedPage(`${service}/browse`, "page-mod-videoservice-view")).toBe("videoservice")
+    expect(getSupportedPage("https://moodle.example.edu/mod/video/view.php?id=7")).toBe("activity")
   })
 
   it("goes by the address when the page names no supported type", () => {
