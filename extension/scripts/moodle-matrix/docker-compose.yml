@@ -26,6 +26,8 @@ services:
     environment:
       PHP_INI-max_input_vars: "5000"
       PHP_INI-memory_limit: "512M"
+      # Empty unless the site is started for the browser tests (see seed/config.php)
+      MATRIX_WWWROOT: ${MATRIX_WWWROOT:-}
     volumes:
       - ${MATRIX_SRC:?}:/var/www/html:ro
       - ./seed:/opt/moodle-matrix:ro
