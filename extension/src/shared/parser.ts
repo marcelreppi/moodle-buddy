@@ -341,6 +341,12 @@ export function parseFileNameFromNode(node: HTMLElement): string {
     }
   }
 
+  // Folders shown inline on the course page have neither of the above since Moodle 5.2
+  const activityName = node.querySelector("[data-activityname]")?.getAttribute("data-activityname")
+  if (activityName?.trim()) {
+    return activityName.trim()
+  }
+
   const textContent = node?.textContent?.trim()
   if (textContent) {
     return textContent
