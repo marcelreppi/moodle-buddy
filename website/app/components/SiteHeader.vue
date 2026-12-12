@@ -53,6 +53,7 @@ defineProps<{
 }>()
 
 const LINKS = [
+  { label: "How it works", to: "/#how-it-works", event: "navbar-how-it-works" },
   { label: "Features", to: "/#about", event: "navbar-about" },
   { label: "FAQ", to: "/#faq", event: "navbar-faq" },
   { label: "Contact", to: "/#contact", event: "navbar-contact" },
