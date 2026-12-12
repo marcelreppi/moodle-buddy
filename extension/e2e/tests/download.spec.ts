@@ -185,7 +185,13 @@ test.describe("download problems", () => {
       await summary.click()
       await expect(popup.page.getByText("The file could not be found.")).toHaveCount(1)
       await expect(popup.page.locator("details li")).toHaveCount(2)
-      await expect(popup.page.getByText("Downloading... 5/6", { exact: false })).toBeVisible()
+      // The progress counts the failed files, the alert explains them
+      await expect(popup.page.getByText("5 of 8 downloaded · 2 failed")).toBeVisible()
+      await expect(popup.page.getByText(/Error/)).toHaveCount(0)
+      const bar = await popup.page.locator("progress").boundingBox()
+      const alert = await popup.page.locator("section", { has: summary }).boundingBox()
+      expect(alert?.x).toBe(bar?.x)
+      expect(alert?.width).toBe(bar?.width)
     } finally {
       release()
     }

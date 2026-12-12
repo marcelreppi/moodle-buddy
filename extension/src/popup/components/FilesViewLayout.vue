@@ -165,7 +165,6 @@
         action="download"
         :on-done="onDownloadFinished"
         :on-cancel="onDownloadCancel"
-        class="w-5/6"
       ></progress-bar>
 
       <button
@@ -180,7 +179,7 @@
       <download-failures
         :failures="failures"
         :login-required="loginRequired"
-        class="w-5/6"
+        class="w-full"
       ></download-failures>
     </div>
 

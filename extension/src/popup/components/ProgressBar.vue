@@ -24,6 +24,8 @@ const actionText: Record<Actions, string> = {
 }
 const MAX_PROGRESS = 100
 const DEFAULT_PROGRESS = 5
+// The number of files is not known before the first progress message
+const UNKNOWN_TOTAL = -1
 
 const props = withDefaults(
   defineProps<{
@@ -41,31 +43,29 @@ const props = withDefaults(
   }
 )
 
-const total = ref(-1)
+const total = ref(UNKNOWN_TOTAL)
 const completed = ref(0)
 const errors = ref(0)
 const progress = ref(DEFAULT_PROGRESS)
 const done = ref(false)
 
+// Failed files leave the total, so together they are all the files that were attempted
+const countText = computed(() => {
+  if (total.value === UNKNOWN_TOTAL) return `${actionText[props.action]}...`
+  if (props.action === "scan") return `Scanning... ${completed.value}/${total.value}`
+
+  const downloaded = `${completed.value} of ${total.value + errors.value} downloaded`
+  if (errors.value === 0) return downloaded
+  return `${downloaded} · ${errors.value} failed`
+})
+
 const progressText = computed(() => {
-  const textPieces: string[] = []
-
   if (progress.value === MAX_PROGRESS) {
-    textPieces.push("Done!")
-  } else if (props.isPending) {
-    textPieces.push(`Pending...`)
-  } else {
-    textPieces.push(
-      `${actionText[props.action]}...`,
-      `${completed.value}/${total.value !== -1 ? total.value : "?"}`
-    )
+    // Without failures there is nothing more to say
+    return errors.value === 0 ? "Done!" : `Done! ${countText.value}`
   }
-
-  if (errors.value > 0) {
-    textPieces.push(`(${errors.value} Error${errors.value === 1 ? "" : "s"})`)
-  }
-
-  return textPieces.join(" ")
+  if (props.isPending) return "Pending..."
+  return countText.value
 })
 
 const setProgress = (newTotal: number, newCompleted = 0, newErrors = 0) => {
@@ -88,7 +88,7 @@ const setProgress = (newTotal: number, newCompleted = 0, newErrors = 0) => {
 }
 
 const resetProgress = () => {
-  total.value = -1
+  total.value = UNKNOWN_TOTAL
   completed.value = 0
   errors.value = 0
   progress.value = DEFAULT_PROGRESS

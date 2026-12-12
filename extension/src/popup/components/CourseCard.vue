@@ -36,7 +36,6 @@
       action="download"
       :cancelable="false"
       :is-pending="downloadState?.isPending"
-      class="w-5/6"
     ></progress-bar>
 
     <div v-else-if="hasUpdates">
