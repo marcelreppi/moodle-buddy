@@ -20,7 +20,21 @@
         </div>
       </div>
 
-      <div class="demo-group" role="group" aria-labelledby="demo-names">
+      <button
+        class="text-accent mt-3 font-semibold md:hidden"
+        :aria-expanded="advanced"
+        aria-controls="names"
+        @click="advanced = !advanced"
+      >
+        {{ advanced ? "Hide naming options" : "Show naming options" }}
+      </button>
+      <div
+        id="names"
+        class="demo-group"
+        :class="{ collapsed: !advanced }"
+        role="group"
+        aria-labelledby="demo-names"
+      >
         <span id="demo-names" class="demo-label">Names</span>
         <div class="demo-chips">
           <label class="chip">
@@ -81,6 +95,7 @@ const SECTIONS = [
   { name: "Week 2", files: ["Lecture 02 Matrices.pdf", "Exercise sheet 02.pdf"] },
 ]
 
+const advanced = ref(false)
 const structure = ref<Structure>("section")
 const sectionNumbers = ref(true)
 const fileNumbers = ref(true)
@@ -280,7 +295,7 @@ const rows = computed(() => {
 
 .demo-tree {
   /* Room for the longest list, so the card does not change its height. */
-  min-height: 15.6rem;
+  min-height: 14rem;
   padding: 0.85rem 1.1rem 1rem;
   background: var(--surface);
   font-family: var(--font-ui);
@@ -290,7 +305,7 @@ const rows = computed(() => {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.26rem 0 0.26rem calc(var(--depth) * 1.1rem);
+  padding: 0.18rem 0 0.18rem calc(var(--depth) * 1.1rem);
   white-space: nowrap;
 }
 
@@ -317,5 +332,16 @@ const rows = computed(() => {
 .demo-tree b {
   color: var(--accent);
   font-weight: 700;
+}
+@media (max-width: 47.99rem) {
+  .collapsed {
+    display: none;
+  }
+  .demo-tree {
+    min-height: 0;
+  }
+  .demo {
+    margin: auto;
+  }
 }
 </style>

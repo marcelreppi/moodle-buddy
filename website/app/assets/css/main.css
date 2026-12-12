@@ -1,13 +1,12 @@
 @import "tailwindcss";
 @import "@fontsource-variable/red-hat-display/wght.css";
 @import "@fontsource-variable/red-hat-text/wght.css";
-@import "./mock.css";
 
 @theme {
   --font-display: "Red Hat Display Variable", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "Red Hat Text Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-ui:
-    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial,
+    sans-serif;
 
   /* A warm red, close to the red of the Moodle Buddy logo but without its pink tint. */
   --color-brand: #c7200f;
@@ -52,7 +51,7 @@
   --ink: #f5f2ee;
   --muted: #aaa3a0;
   --line: #2f2a2b;
-  --accent: #f4472f;
+  --accent: #ff664c;
   --accent-display: #e8331c;
   --shadow-color: 0 0% 0%;
 }
@@ -115,7 +114,7 @@
   }
 
   .section-heading {
-    @apply text-[2rem] leading-[1.08] font-extrabold tracking-[-0.03em] sm:text-[2.75rem];
+    @apply text-[2rem] leading-[1.08] font-extrabold tracking-[-0.03em] sm:text-[2.35rem];
   }
 
   /* Small label above a heading, led by the red square of the logo. */

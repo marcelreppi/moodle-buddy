@@ -8,7 +8,7 @@
         <h1
           class="mt-3 text-[clamp(1.625rem,6vw,2.125rem)] leading-[1.1] font-black tracking-[-0.03em]"
         >
-          Thank you very much for installing Moodle Buddy!
+          Thanks for installing Moodle Buddy!
         </h1>
 
         <h2 class="mt-7 text-xl font-extrabold tracking-[-0.02em]">How to use</h2>
@@ -20,7 +20,10 @@
           <li class="step">
             <span class="step-number">2</span>
             <div>
-              <p>Visit any of the following Moodle webpages:</p>
+              <p>
+                Open a course or My courses. If your dashboard lists courses, you can start there
+                too.
+              </p>
               <ul class="text-muted mt-2 space-y-1.5 text-[0.95rem]">
                 <!-- prettier-ignore -->
                 <li v-for="page in SUPPORTED_PAGES" :key="page.name" class="page-item">
@@ -46,7 +49,7 @@
           </li>
           <li class="step">
             <span class="step-number">4</span>
-            <p>Explore all the features Moodle Buddy has to offer</p>
+            <p>Select your files and click Download.</p>
           </li>
         </ol>
 
@@ -81,12 +84,12 @@
 
         <div class="popups">
           <figure>
-            <MockPopupCourse />
-            <figcaption class="caption">Course Page UI</figcaption>
+            <img src="/product/course.png" alt="Files and folders selected for download." />
+            <figcaption class="caption">Course page</figcaption>
           </figure>
           <figure>
-            <MockPopupDashboard />
-            <figcaption class="caption">Dashboard UI</figcaption>
+            <img src="/product/dashboard.png" alt="Course updates shown in the extension." />
+            <figcaption class="caption">Course overview</figcaption>
           </figure>
         </div>
       </div>
@@ -107,7 +110,7 @@ const INFORMATION_URL_QUERY_PARAM = "informationUrl"
 const INSTALL_EVENT_NAME = "extension-install"
 
 const SUPPORTED_PAGES = [
-  { name: "Moodle Dashboard/Course Overview", hint: "URL ending on", path: "/my" },
+  { name: "My courses", hint: "URL includes", path: "/my/courses.php" },
   { name: "Any Moodle course page", hint: "URL includes", path: "/course" },
   { name: "Course activity pages", hint: "e.g. URL includes", path: "/mod/assign" },
 ]
@@ -209,7 +212,7 @@ code {
 /* One panel with everything the instructions talk about: the logo and the two popups. */
 .panel {
   padding: 1.25rem 1rem 1.1rem;
-  --mock-size: 11px;
+
   --toolbar-width: 23rem;
 }
 
@@ -232,7 +235,8 @@ code {
   min-width: 0;
 }
 
-.panel :deep(.mb-popup) {
+.panel .popups img {
+  width: 15rem;
   border: 1px solid rgb(0 0 0 / 0.12);
   border-radius: 10px;
   box-shadow: 0 18px 40px -16px hsl(var(--shadow-color) / 0.45);
@@ -246,19 +250,7 @@ code {
   text-align: center;
 }
 
-@media (min-width: 26rem) {
-  .panel {
-    --mock-size: 12px;
-  }
-}
-
-/* Next to the instructions, both popups fit side by side into the panel. */
-@media (min-width: 80rem) {
-  .panel {
-    padding: 1.5rem 1rem 1.25rem;
-    --mock-size: 11px;
-  }
-
+@media (min-width: 40rem) {
   .popups {
     flex-wrap: nowrap;
   }

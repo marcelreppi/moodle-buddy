@@ -6,7 +6,6 @@
     <SectionsTrustSection />
     <SectionsFaqSection />
     <SectionsInstallBand />
-    <SectionsContactSection />
   </div>
 </template>
 

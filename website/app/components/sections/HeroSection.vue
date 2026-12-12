@@ -1,32 +1,36 @@
 <template>
   <section id="download" class="overflow-hidden">
     <div
-      class="page-container grid grid-cols-[minmax(0,1fr)] items-center gap-x-10 gap-y-10 pt-8 pb-12 sm:pt-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)] lg:pt-14 lg:pb-20"
+      class="page-container grid items-center gap-8 py-8 sm:py-12 md:grid-cols-2 lg:gap-14 lg:py-16"
     >
-      <div>
-        <p class="audience">
-          <AppIcon name="cap" class="size-[1.15rem] shrink-0" />
+      <div class="min-w-0">
+        <p class="text-accent flex items-center gap-2 text-sm font-bold">
+          <AppIcon name="cap" class="size-5" />
           Great for students and teachers
         </p>
         <h1
-          class="mt-6 text-[clamp(2.75rem,12.5vw,4.5rem)] leading-[0.96] font-black tracking-[-0.04em]"
+          class="mt-4 text-[clamp(2.4rem,10vw,4.5rem)] leading-[1.02] font-black tracking-[-0.05em] md:text-[clamp(2.4rem,4.65vw,3.8rem)]"
         >
           Every Moodle file.
           <span class="text-accent-display block">One click.</span>
         </h1>
-        <p class="text-muted mt-6 max-w-[30rem] text-lg sm:text-xl sm:leading-[1.55]">
-          The browser extension that downloads all the files of a Moodle course at once and sends
-          you a notification when something new has been added.
+        <p class="text-muted mt-5 max-w-[28rem] text-lg leading-snug lg:text-xl">
+          Download a whole course, sort files into folders and get a notification on the extension
+          icon when something new appears.
         </p>
-        <StoreButtons class="mt-8" position="hero" />
+        <StoreButtons position="hero" class="mt-7" />
         <p class="text-muted mt-4 text-sm">Free and open source.</p>
-        <StoreRatings class="mt-8" />
+        <ShareButton class="mt-3 sm:hidden" mobile />
       </div>
-
       <div class="visual">
-        <div class="stage" aria-hidden="true" />
-        <MockBrowserFrame class="browser">
-          <MockPopupCourse />
+        <MockBrowserFrame>
+          <img
+            width="800"
+            height="688"
+            class="w-[22rem] max-w-full"
+            src="/product/course.png"
+            alt="Moodle Buddy ready to download seven files and one folder."
+          />
         </MockBrowserFrame>
       </div>
     </div>
@@ -34,68 +38,32 @@
 </template>
 
 <style scoped>
-/* Who the extension is for, as the first thing in the hero. */
-.audience {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.55rem;
-  padding: 0.5rem 0.95rem 0.5rem 0.8rem;
-  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--accent) 9%, transparent);
-  color: var(--accent);
-  font-family: var(--font-display);
-  font-size: 0.9375rem;
-  font-weight: 800;
-  line-height: 1.2;
-}
-
 .visual {
+  min-width: 0;
   position: relative;
-  padding: 1.25rem 1.25rem 1.75rem 0;
-  --mock-size: 12px;
+  isolation: isolate;
 }
-
-/* The logo's red square, scaled up as a stage for the product. */
-.stage {
+.visual::before {
+  content: "";
   position: absolute;
-  top: 0;
-  right: 0;
-  width: 78%;
-  aspect-ratio: 1;
-  max-height: 100%;
-  background: var(--color-brand);
+  inset: -1.5rem -2rem -1.5rem 15%;
+  border-radius: 2rem;
+  z-index: -1;
+  background: radial-gradient(
+      color-mix(in srgb, var(--accent) 25%, transparent) 1px,
+      transparent 1.4px
+    )
+    0 0 / 12px 12px;
 }
-
-.browser {
-  position: relative;
-  animation: rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
-}
-
-@keyframes rise {
-  from {
-    opacity: 0;
-    transform: translateY(14px);
+@media (max-width: 63.99rem) {
+  .visual {
+    max-width: 19rem;
+    margin-inline: auto;
   }
 }
-
-@media (min-width: 26rem) {
+@media (max-width: 47.99rem) {
   .visual {
-    --mock-size: 13px;
-  }
-}
-
-@media (min-width: 64rem) {
-  .visual {
-    margin-right: -1.5rem;
-    padding: 2.25rem 2.25rem 2.75rem 0;
-    --mock-size: 12.5px;
-  }
-}
-
-@media (min-width: 80rem) {
-  .visual {
-    --mock-size: 13.5px;
+    max-width: 15rem;
   }
 }
 </style>

@@ -8,7 +8,7 @@
       </span>
       <span class="tab">
         <i />
-        <span>Course: Linear Algebra I</span>
+        <span>Course: Marine Biology 101</span>
       </span>
     </div>
     <div class="bar" aria-hidden="true">
@@ -24,8 +24,8 @@
     </div>
     <div class="view">
       <div class="page" aria-hidden="true">
-        <div class="crumbs">Dashboard / My courses / LA1</div>
-        <div class="course">Linear Algebra I</div>
+        <div class="crumbs">Dashboard / My courses / BIO101</div>
+        <div class="course">Marine Biology 101</div>
         <div v-for="section in SECTIONS" :key="section.name" class="section">
           <div class="section-name">{{ section.name }}</div>
           <div v-for="item in section.items" :key="item.name" class="item">
@@ -49,23 +49,23 @@
 </template>
 
 <script setup lang="ts">
-// Matches the numbers in the popup replica: 6 files and 1 folder.
+// Matches the numbers in the popup replica: 7 files and 1 folder.
 const SECTIONS = [
   {
     name: "Week 1",
-    items: [{ name: "Lecture 01 Vectors" }, { name: "Exercise sheet 01" }],
+    items: [{ name: "Lecture 1 slides" }, { name: "Plankton diagram" }],
   },
   {
     name: "Week 2",
     items: [
-      { name: "Lecture 02 Matrices" },
-      { name: "Exercise sheet 02" },
-      { name: "Past exams", folder: true },
+      { name: "Lecture 2 slides" },
+      { name: "Tide table" },
+      { name: "Reading pack", folder: true },
     ],
   },
   {
     name: "Week 3",
-    items: [{ name: "Lecture 03 Determinants" }, { name: "Formula sheet" }],
+    items: [{ name: "Field guide" }, { name: "Reef dive" }],
   },
 ]
 </script>
@@ -255,13 +255,9 @@ const SECTIONS = [
   align-items: center;
   gap: 8px;
   padding: 3.5px 0;
-  color: #2563eb;
+  color: var(--muted);
   font-size: 11.5px;
   white-space: nowrap;
-}
-
-html[data-theme="dark"] .item {
-  color: #8ab4f8;
 }
 
 .item-icon {
@@ -290,5 +286,16 @@ html[data-theme="dark"] .item {
   box-shadow:
     0 2px 6px rgb(0 0 0 / 0.1),
     0 18px 40px -8px rgb(0 0 0 / 0.35);
+}
+@media (max-width: 63.99rem) {
+  .frame,
+  .view {
+    display: contents;
+  }
+  .tabs,
+  .bar,
+  .page {
+    display: none;
+  }
 }
 </style>

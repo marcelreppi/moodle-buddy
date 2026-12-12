@@ -1,8 +1,8 @@
 <template>
   <section class="border-line bg-surface border-y">
-    <div class="page-container py-5 lg:py-6">
+    <div class="page-container py-4">
       <h2 class="sr-only">How it works</h2>
-      <ol class="grid gap-x-6 gap-y-3 sm:grid-cols-3 xl:gap-x-8">
+      <ol class="grid gap-x-6 gap-y-2 sm:grid-cols-3 xl:gap-x-8">
         <li v-for="(step, index) in STEPS" :key="step" class="flex items-center gap-3.5 xl:gap-4">
           <div class="visual" aria-hidden="true">
             <template v-if="index === 0">
@@ -25,7 +25,7 @@
             </template>
           </div>
           <h3
-            class="font-display flex items-center gap-2.5 text-[1.05rem] leading-tight font-extrabold"
+            class="font-display flex items-center gap-2.5 text-[0.975rem] leading-tight font-extrabold"
           >
             <span class="number">{{ index + 1 }}</span>
             {{ step }}
@@ -40,7 +40,7 @@
 import chromeIcon from "~/assets/images/chrome.webp"
 import firefoxIcon from "~/assets/images/firefox.webp"
 
-const STEPS = ["Add the extension", "Open your Moodle", "Click the icon"]
+const STEPS = ["Install Moodle Buddy", "Open a course", "Download your files"]
 </script>
 
 <style scoped>
@@ -52,7 +52,7 @@ const STEPS = ["Add the extension", "Open your Moodle", "Click the icon"]
   justify-content: center;
   gap: 0.4rem;
   width: 7.25rem;
-  height: 4rem;
+  height: 3rem;
   border: 1px solid var(--line);
   border-radius: 12px;
   background-color: var(--canvas);
