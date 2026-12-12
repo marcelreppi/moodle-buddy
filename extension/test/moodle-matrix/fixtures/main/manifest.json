@@ -1,0 +1,1438 @@
+{
+  "version": "main",
+  "branch": "main",
+  "features": {
+    "subsection": true
+  },
+  "users": {
+    "student": {
+      "id": 3
+    },
+    "teacher": {
+      "id": 4
+    }
+  },
+  "courses": {
+    "topics": {
+      "id": 2,
+      "contextId": 15,
+      "sections": [
+        {
+          "key": "general",
+          "num": 0,
+          "id": 1,
+          "name": "General"
+        },
+        {
+          "key": "files",
+          "num": 1,
+          "id": 2,
+          "name": "Files & Documents"
+        },
+        {
+          "key": "folders",
+          "num": 2,
+          "id": 3,
+          "name": "New section"
+        },
+        {
+          "key": "activities",
+          "num": 3,
+          "id": 4,
+          "name": "Activities"
+        },
+        {
+          "key": "access",
+          "num": 4,
+          "id": 5,
+          "name": "Access and visibility"
+        },
+        {
+          "key": "hidden-section",
+          "num": 5,
+          "id": 6,
+          "name": "Hidden section"
+        },
+        {
+          "key": "empty",
+          "num": 6,
+          "id": 7,
+          "name": "Empty section"
+        },
+        {
+          "key": "nested",
+          "num": 7,
+          "id": 8,
+          "name": "Nested content"
+        },
+        {
+          "key": "subsection",
+          "num": 8,
+          "id": 9,
+          "name": "Nested materials",
+          "parentKey": "nested"
+        }
+      ],
+      "modules": {
+        "intro-label": {
+          "type": "label",
+          "cmid": 1,
+          "contextId": 16,
+          "instanceId": 1,
+          "sectionKey": "general"
+        },
+        "syllabus": {
+          "type": "resource",
+          "cmid": 2,
+          "contextId": 17,
+          "instanceId": 1,
+          "sectionKey": "general"
+        },
+        "file-pdf": {
+          "type": "resource",
+          "cmid": 3,
+          "contextId": 18,
+          "instanceId": 2,
+          "sectionKey": "files"
+        },
+        "file-docx": {
+          "type": "resource",
+          "cmid": 4,
+          "contextId": 19,
+          "instanceId": 3,
+          "sectionKey": "files"
+        },
+        "file-zip": {
+          "type": "resource",
+          "cmid": 5,
+          "contextId": 20,
+          "instanceId": 4,
+          "sectionKey": "files"
+        },
+        "file-image": {
+          "type": "resource",
+          "cmid": 6,
+          "contextId": 21,
+          "instanceId": 5,
+          "sectionKey": "files"
+        },
+        "file-special": {
+          "type": "resource",
+          "cmid": 7,
+          "contextId": 22,
+          "instanceId": 6,
+          "sectionKey": "files"
+        },
+        "file-embed": {
+          "type": "resource",
+          "cmid": 8,
+          "contextId": 23,
+          "instanceId": 7,
+          "sectionKey": "files"
+        },
+        "file-popup": {
+          "type": "resource",
+          "cmid": 9,
+          "contextId": 24,
+          "instanceId": 8,
+          "sectionKey": "files"
+        },
+        "file-download": {
+          "type": "resource",
+          "cmid": 10,
+          "contextId": 25,
+          "instanceId": 9,
+          "sectionKey": "files"
+        },
+        "media-label": {
+          "type": "label",
+          "cmid": 11,
+          "contextId": 26,
+          "instanceId": 2,
+          "sectionKey": "files"
+        },
+        "folder-page": {
+          "type": "folder",
+          "cmid": 12,
+          "contextId": 27,
+          "instanceId": 1,
+          "sectionKey": "folders"
+        },
+        "folder-inline": {
+          "type": "folder",
+          "cmid": 13,
+          "contextId": 28,
+          "instanceId": 2,
+          "sectionKey": "folders"
+        },
+        "url-web": {
+          "type": "url",
+          "cmid": 14,
+          "contextId": 29,
+          "instanceId": 1,
+          "sectionKey": "folders"
+        },
+        "url-file": {
+          "type": "url",
+          "cmid": 15,
+          "contextId": 30,
+          "instanceId": 2,
+          "sectionKey": "folders"
+        },
+        "page": {
+          "type": "page",
+          "cmid": 16,
+          "contextId": 31,
+          "instanceId": 1,
+          "sectionKey": "activities"
+        },
+        "assign": {
+          "type": "assign",
+          "cmid": 17,
+          "contextId": 32,
+          "instanceId": 1,
+          "sectionKey": "activities",
+          "submissionId": 1
+        },
+        "forum": {
+          "type": "forum",
+          "cmid": 18,
+          "contextId": 33,
+          "instanceId": 1,
+          "sectionKey": "activities"
+        },
+        "quiz": {
+          "type": "quiz",
+          "cmid": 19,
+          "contextId": 34,
+          "instanceId": 1,
+          "sectionKey": "activities"
+        },
+        "book": {
+          "type": "book",
+          "cmid": 20,
+          "contextId": 35,
+          "instanceId": 1,
+          "sectionKey": "activities"
+        },
+        "choice": {
+          "type": "choice",
+          "cmid": 21,
+          "contextId": 36,
+          "instanceId": 1,
+          "sectionKey": "activities"
+        },
+        "glossary": {
+          "type": "glossary",
+          "cmid": 22,
+          "contextId": 37,
+          "instanceId": 1,
+          "sectionKey": "activities"
+        },
+        "lesson": {
+          "type": "lesson",
+          "cmid": 23,
+          "contextId": 38,
+          "instanceId": 1,
+          "sectionKey": "activities"
+        },
+        "feedback": {
+          "type": "feedback",
+          "cmid": 24,
+          "contextId": 39,
+          "instanceId": 1,
+          "sectionKey": "activities"
+        },
+        "wiki": {
+          "type": "wiki",
+          "cmid": 25,
+          "contextId": 40,
+          "instanceId": 1,
+          "sectionKey": "activities"
+        },
+        "workshop": {
+          "type": "workshop",
+          "cmid": 26,
+          "contextId": 41,
+          "instanceId": 1,
+          "sectionKey": "activities"
+        },
+        "data": {
+          "type": "data",
+          "cmid": 27,
+          "contextId": 42,
+          "instanceId": 1,
+          "sectionKey": "activities"
+        },
+        "restricted-page": {
+          "type": "page",
+          "cmid": 28,
+          "contextId": 43,
+          "instanceId": 2,
+          "sectionKey": "access"
+        },
+        "restricted-file": {
+          "type": "resource",
+          "cmid": 29,
+          "contextId": 44,
+          "instanceId": 10,
+          "sectionKey": "access"
+        },
+        "available-file": {
+          "type": "resource",
+          "cmid": 30,
+          "contextId": 45,
+          "instanceId": 11,
+          "sectionKey": "access"
+        },
+        "hidden-file": {
+          "type": "resource",
+          "cmid": 31,
+          "contextId": 46,
+          "instanceId": 12,
+          "sectionKey": "access"
+        },
+        "text-label": {
+          "type": "label",
+          "cmid": 32,
+          "contextId": 47,
+          "instanceId": 3,
+          "sectionKey": "access"
+        },
+        "hidden-section-file": {
+          "type": "resource",
+          "cmid": 33,
+          "contextId": 48,
+          "instanceId": 13,
+          "sectionKey": "hidden-section"
+        },
+        "nested-parent-file": {
+          "type": "resource",
+          "cmid": 34,
+          "contextId": 49,
+          "instanceId": 14,
+          "sectionKey": "nested"
+        },
+        "nested-file": {
+          "type": "resource",
+          "cmid": 36,
+          "contextId": 51,
+          "instanceId": 15,
+          "sectionKey": "subsection"
+        },
+        "nested-page": {
+          "type": "page",
+          "cmid": 37,
+          "contextId": 52,
+          "instanceId": 3,
+          "sectionKey": "subsection"
+        },
+        "subsection": {
+          "type": "subsection",
+          "cmid": 35,
+          "contextId": 50,
+          "instanceId": 1,
+          "sectionKey": "nested"
+        }
+      },
+      "files": {
+        "label-handout": {
+          "name": "label-handout.pdf",
+          "url": "https://moodle.example.edu/pluginfile.php/16/mod_label/intro/label-handout.pdf"
+        },
+        "label-image": {
+          "name": "label-image.png",
+          "url": "https://moodle.example.edu/pluginfile.php/16/mod_label/intro/label-image.png"
+        },
+        "syllabus": {
+          "name": "syllabus.pdf",
+          "url": "https://moodle.example.edu/pluginfile.php/17/mod_resource/content/0/syllabus.pdf"
+        },
+        "file-pdf": {
+          "name": "slides.pdf",
+          "url": "https://moodle.example.edu/pluginfile.php/18/mod_resource/content/0/slides.pdf"
+        },
+        "file-docx": {
+          "name": "reading-list.docx",
+          "url": "https://moodle.example.edu/pluginfile.php/19/mod_resource/content/0/reading-list.docx"
+        },
+        "file-zip": {
+          "name": "source-code.zip",
+          "url": "https://moodle.example.edu/pluginfile.php/20/mod_resource/content/0/source-code.zip"
+        },
+        "file-image": {
+          "name": "campus-map.png",
+          "url": "https://moodle.example.edu/pluginfile.php/21/mod_resource/content/0/campus-map.png"
+        },
+        "file-special": {
+          "name": "Übungsblatt 1 (Lösung) #2 [final]+50%.pdf",
+          "url": "https://moodle.example.edu/pluginfile.php/22/mod_resource/content/0/%C3%9Cbungsblatt%201%20%28L%C3%B6sung%29%20%232%20%5Bfinal%5D%2B50%25.pdf"
+        },
+        "file-embed": {
+          "name": "handbook.pdf",
+          "url": "https://moodle.example.edu/pluginfile.php/23/mod_resource/content/0/handbook.pdf"
+        },
+        "file-popup": {
+          "name": "worksheet.pdf",
+          "url": "https://moodle.example.edu/pluginfile.php/24/mod_resource/content/0/worksheet.pdf"
+        },
+        "file-download": {
+          "name": "dataset.csv",
+          "url": "https://moodle.example.edu/pluginfile.php/25/mod_resource/content/0/dataset.csv"
+        },
+        "label-video": {
+          "name": "lecture-clip.mp4",
+          "url": "https://moodle.example.edu/pluginfile.php/26/mod_label/intro/lecture-clip.mp4"
+        },
+        "label-audio": {
+          "name": "lecture-audio.mp3",
+          "url": "https://moodle.example.edu/pluginfile.php/26/mod_label/intro/lecture-audio.mp3"
+        },
+        "lab-1": {
+          "name": "lab-1.pdf",
+          "url": "https://moodle.example.edu/pluginfile.php/27/mod_folder/content/0/lab-1.pdf"
+        },
+        "lab-2": {
+          "name": "lab-2.pdf",
+          "url": "https://moodle.example.edu/pluginfile.php/27/mod_folder/content/0/lab-2.pdf"
+        },
+        "lab-solution": {
+          "name": "solution-1.pdf",
+          "url": "https://moodle.example.edu/pluginfile.php/27/mod_folder/content/0/Solutions/solution-1.pdf"
+        },
+        "lab-notes": {
+          "name": "Lösung Übung 2.txt",
+          "url": "https://moodle.example.edu/pluginfile.php/27/mod_folder/content/0/Solutions/L%C3%B6sung%20%C3%9Cbung%202.txt"
+        },
+        "inline-a": {
+          "name": "handout-a.pdf",
+          "url": "https://moodle.example.edu/pluginfile.php/28/mod_folder/content/0/handout-a.pdf"
+        },
+        "inline-b": {
+          "name": "handout-b.pdf",
+          "url": "https://moodle.example.edu/pluginfile.php/28/mod_folder/content/0/Extra/handout-b.pdf"
+        },
+        "page-attachment": {
+          "name": "page-attachment.pdf",
+          "url": "https://moodle.example.edu/pluginfile.php/31/mod_page/content/0/page-attachment.pdf"
+        },
+        "page-video": {
+          "name": "page-video.mp4",
+          "url": "https://moodle.example.edu/pluginfile.php/31/mod_page/content/0/page-video.mp4"
+        },
+        "assign-brief": {
+          "name": "assignment-brief.pdf",
+          "url": "https://moodle.example.edu/pluginfile.php/32/mod_assign/introattachment/0/assignment-brief.pdf"
+        },
+        "assign-rubric": {
+          "name": "grading-rubric.docx",
+          "url": "https://moodle.example.edu/pluginfile.php/32/mod_assign/introattachment/0/grading-rubric.docx"
+        },
+        "assign-submission": {
+          "name": "essay-draft.pdf",
+          "url": "https://moodle.example.edu/pluginfile.php/32/assignsubmission_file/submission_files/1/essay-draft.pdf"
+        },
+        "restricted-file": {
+          "name": "secret.pdf",
+          "url": "https://moodle.example.edu/pluginfile.php/44/mod_resource/content/0/secret.pdf"
+        },
+        "available-file": {
+          "name": "unlocked.pdf",
+          "url": "https://moodle.example.edu/pluginfile.php/45/mod_resource/content/0/unlocked.pdf"
+        },
+        "hidden-file": {
+          "name": "hidden.pdf",
+          "url": "https://moodle.example.edu/pluginfile.php/46/mod_resource/content/0/hidden.pdf"
+        },
+        "hidden-section-file": {
+          "name": "in-hidden-section.pdf",
+          "url": "https://moodle.example.edu/pluginfile.php/48/mod_resource/content/0/in-hidden-section.pdf"
+        },
+        "nested-parent-file": {
+          "name": "parent-level.pdf",
+          "url": "https://moodle.example.edu/pluginfile.php/49/mod_resource/content/0/parent-level.pdf"
+        },
+        "nested-file": {
+          "name": "nested.pdf",
+          "url": "https://moodle.example.edu/pluginfile.php/51/mod_resource/content/0/nested.pdf"
+        },
+        "section-handout": {
+          "name": "section-handout.pdf",
+          "url": "https://moodle.example.edu/pluginfile.php/15/course/section/2/section-handout.pdf"
+        }
+      }
+    },
+    "weeks": {
+      "id": 3,
+      "contextId": 53,
+      "sections": [
+        {
+          "key": "general",
+          "num": 0,
+          "id": 10,
+          "name": "General"
+        },
+        {
+          "key": "files",
+          "num": 1,
+          "id": 11,
+          "name": "Files & Documents"
+        },
+        {
+          "key": "folders",
+          "num": 2,
+          "id": 12,
+          "name": "8 January - 14 January"
+        },
+        {
+          "key": "activities",
+          "num": 3,
+          "id": 13,
+          "name": "Activities"
+        },
+        {
+          "key": "access",
+          "num": 4,
+          "id": 14,
+          "name": "Access and visibility"
+        },
+        {
+          "key": "hidden-section",
+          "num": 5,
+          "id": 15,
+          "name": "Hidden section"
+        },
+        {
+          "key": "empty",
+          "num": 6,
+          "id": 16,
+          "name": "Empty section"
+        },
+        {
+          "key": "nested",
+          "num": 7,
+          "id": 17,
+          "name": "Nested content"
+        },
+        {
+          "key": "subsection",
+          "num": 8,
+          "id": 18,
+          "name": "Nested materials",
+          "parentKey": "nested"
+        }
+      ],
+      "modules": {
+        "intro-label": {
+          "type": "label",
+          "cmid": 38,
+          "contextId": 54,
+          "instanceId": 4,
+          "sectionKey": "general"
+        },
+        "syllabus": {
+          "type": "resource",
+          "cmid": 39,
+          "contextId": 55,
+          "instanceId": 16,
+          "sectionKey": "general"
+        },
+        "file-pdf": {
+          "type": "resource",
+          "cmid": 40,
+          "contextId": 56,
+          "instanceId": 17,
+          "sectionKey": "files"
+        },
+        "file-docx": {
+          "type": "resource",
+          "cmid": 41,
+          "contextId": 57,
+          "instanceId": 18,
+          "sectionKey": "files"
+        },
+        "file-zip": {
+          "type": "resource",
+          "cmid": 42,
+          "contextId": 58,
+          "instanceId": 19,
+          "sectionKey": "files"
+        },
+        "file-image": {
+          "type": "resource",
+          "cmid": 43,
+          "contextId": 59,
+          "instanceId": 20,
+          "sectionKey": "files"
+        },
+        "file-special": {
+          "type": "resource",
+          "cmid": 44,
+          "contextId": 60,
+          "instanceId": 21,
+          "sectionKey": "files"
+        },
+        "file-embed": {
+          "type": "resource",
+          "cmid": 45,
+          "contextId": 61,
+          "instanceId": 22,
+          "sectionKey": "files"
+        },
+        "file-popup": {
+          "type": "resource",
+          "cmid": 46,
+          "contextId": 62,
+          "instanceId": 23,
+          "sectionKey": "files"
+        },
+        "file-download": {
+          "type": "resource",
+          "cmid": 47,
+          "contextId": 63,
+          "instanceId": 24,
+          "sectionKey": "files"
+        },
+        "media-label": {
+          "type": "label",
+          "cmid": 48,
+          "contextId": 64,
+          "instanceId": 5,
+          "sectionKey": "files"
+        },
+        "folder-page": {
+          "type": "folder",
+          "cmid": 49,
+          "contextId": 65,
+          "instanceId": 3,
+          "sectionKey": "folders"
+        },
+        "folder-inline": {
+          "type": "folder",
+          "cmid": 50,
+          "contextId": 66,
+          "instanceId": 4,
+          "sectionKey": "folders"
+        },
+        "url-web": {
+          "type": "url",
+          "cmid": 51,
+          "contextId": 67,
+          "instanceId": 3,
+          "sectionKey": "folders"
+        },
+        "url-file": {
+          "type": "url",
+          "cmid": 52,
+          "contextId": 68,
+          "instanceId": 4,
+          "sectionKey": "folders"
+        },
+        "page": {
+          "type": "page",
+          "cmid": 53,
+          "contextId": 69,
+          "instanceId": 4,
+          "sectionKey": "activities"
+        },
+        "assign": {
+          "type": "assign",
+          "cmid": 54,
+          "contextId": 70,
+          "instanceId": 2,
+          "sectionKey": "activities",
+          "submissionId": 2
+        },
+        "forum": {
+          "type": "forum",
+          "cmid": 55,
+          "contextId": 71,
+          "instanceId": 2,
+          "sectionKey": "activities"
+        },
+        "quiz": {
+          "type": "quiz",
+          "cmid": 56,
+          "contextId": 72,
+          "instanceId": 2,
+          "sectionKey": "activities"
+        },
+        "book": {
+          "type": "book",
+          "cmid": 57,
+          "contextId": 73,
+          "instanceId": 2,
+          "sectionKey": "activities"
+        },
+        "choice": {
+          "type": "choice",
+          "cmid": 58,
+          "contextId": 74,
+          "instanceId": 2,
+          "sectionKey": "activities"
+        },
+        "glossary": {
+          "type": "glossary",
+          "cmid": 59,
+          "contextId": 75,
+          "instanceId": 2,
+          "sectionKey": "activities"
+        },
+        "lesson": {
+          "type": "lesson",
+          "cmid": 60,
+          "contextId": 76,
+          "instanceId": 2,
+          "sectionKey": "activities"
+        },
+        "feedback": {
+          "type": "feedback",
+          "cmid": 61,
+          "contextId": 77,
+          "instanceId": 2,
+          "sectionKey": "activities"
+        },
+        "wiki": {
+          "type": "wiki",
+          "cmid": 62,
+          "contextId": 78,
+          "instanceId": 2,
+          "sectionKey": "activities"
+        },
+        "workshop": {
+          "type": "workshop",
+          "cmid": 63,
+          "contextId": 79,
+          "instanceId": 2,
+          "sectionKey": "activities"
+        },
+        "data": {
+          "type": "data",
+          "cmid": 64,
+          "contextId": 80,
+          "instanceId": 2,
+          "sectionKey": "activities"
+        },
+        "restricted-page": {
+          "type": "page",
+          "cmid": 65,
+          "contextId": 81,
+          "instanceId": 5,
+          "sectionKey": "access"
+        },
+        "restricted-file": {
+          "type": "resource",
+          "cmid": 66,
+          "contextId": 82,
+          "instanceId": 25,
+          "sectionKey": "access"
+        },
+        "available-file": {
+          "type": "resource",
+          "cmid": 67,
+          "contextId": 83,
+          "instanceId": 26,
+          "sectionKey": "access"
+        },
+        "hidden-file": {
+          "type": "resource",
+          "cmid": 68,
+          "contextId": 84,
+          "instanceId": 27,
+          "sectionKey": "access"
+        },
+        "text-label": {
+          "type": "label",
+          "cmid": 69,
+          "contextId": 85,
+          "instanceId": 6,
+          "sectionKey": "access"
+        },
+        "hidden-section-file": {
+          "type": "resource",
+          "cmid": 70,
+          "contextId": 86,
+          "instanceId": 28,
+          "sectionKey": "hidden-section"
+        },
+        "nested-parent-file": {
+          "type": "resource",
+          "cmid": 71,
+          "contextId": 87,
+          "instanceId": 29,
+          "sectionKey": "nested"
+        },
+        "nested-file": {
+          "type": "resource",
+          "cmid": 73,
+          "contextId": 89,
+          "instanceId": 30,
+          "sectionKey": "subsection"
+        },
+        "nested-page": {
+          "type": "page",
+          "cmid": 74,
+          "contextId": 90,
+          "instanceId": 6,
+          "sectionKey": "subsection"
+        },
+        "subsection": {
+          "type": "subsection",
+          "cmid": 72,
+          "contextId": 88,
+          "instanceId": 2,
+          "sectionKey": "nested"
+        }
+      },
+      "files": {
+        "label-handout": {
+          "name": "label-handout.pdf",
+          "url": "https://moodle.example.edu/pluginfile.php/54/mod_label/intro/label-handout.pdf"
+        },
+        "label-image": {
+          "name": "label-image.png",
+          "url": "https://moodle.example.edu/pluginfile.php/54/mod_label/intro/label-image.png"
+        },
+        "syllabus": {
+          "name": "syllabus.pdf",
+          "url": "https://moodle.example.edu/pluginfile.php/55/mod_resource/content/0/syllabus.pdf"
+        },
+        "file-pdf": {
+          "name": "slides.pdf",
+          "url": "https://moodle.example.edu/pluginfile.php/56/mod_resource/content/0/slides.pdf"
+        },
+        "file-docx": {
+          "name": "reading-list.docx",
+          "url": "https://moodle.example.edu/pluginfile.php/57/mod_resource/content/0/reading-list.docx"
+        },
+        "file-zip": {
+          "name": "source-code.zip",
+          "url": "https://moodle.example.edu/pluginfile.php/58/mod_resource/content/0/source-code.zip"
+        },
+        "file-image": {
+          "name": "campus-map.png",
+          "url": "https://moodle.example.edu/pluginfile.php/59/mod_resource/content/0/campus-map.png"
+        },
+        "file-special": {
+          "name": "Übungsblatt 1 (Lösung) #2 [final]+50%.pdf",
+          "url": "https://moodle.example.edu/pluginfile.php/60/mod_resource/content/0/%C3%9Cbungsblatt%201%20%28L%C3%B6sung%29%20%232%20%5Bfinal%5D%2B50%25.pdf"
+        },
+        "file-embed": {
+          "name": "handbook.pdf",
+          "url": "https://moodle.example.edu/pluginfile.php/61/mod_resource/content/0/handbook.pdf"
+        },
+        "file-popup": {
+          "name": "worksheet.pdf",
+          "url": "https://moodle.example.edu/pluginfile.php/62/mod_resource/content/0/worksheet.pdf"
+        },
+        "file-download": {
+          "name": "dataset.csv",
+          "url": "https://moodle.example.edu/pluginfile.php/63/mod_resource/content/0/dataset.csv"
+        },
+        "label-video": {
+          "name": "lecture-clip.mp4",
+          "url": "https://moodle.example.edu/pluginfile.php/64/mod_label/intro/lecture-clip.mp4"
+        },
+        "label-audio": {
+          "name": "lecture-audio.mp3",
+          "url": "https://moodle.example.edu/pluginfile.php/64/mod_label/intro/lecture-audio.mp3"
+        },
+        "lab-1": {
+          "name": "lab-1.pdf",
+          "url": "https://moodle.example.edu/pluginfile.php/65/mod_folder/content/0/lab-1.pdf"
+        },
+        "lab-2": {
+          "name": "lab-2.pdf",
+          "url": "https://moodle.example.edu/pluginfile.php/65/mod_folder/content/0/lab-2.pdf"
+        },
+        "lab-solution": {
+          "name": "solution-1.pdf",
+          "url": "https://moodle.example.edu/pluginfile.php/65/mod_folder/content/0/Solutions/solution-1.pdf"
+        },
+        "lab-notes": {
+          "name": "Lösung Übung 2.txt",
+          "url": "https://moodle.example.edu/pluginfile.php/65/mod_folder/content/0/Solutions/L%C3%B6sung%20%C3%9Cbung%202.txt"
+        },
+        "inline-a": {
+          "name": "handout-a.pdf",
+          "url": "https://moodle.example.edu/pluginfile.php/66/mod_folder/content/0/handout-a.pdf"
+        },
+        "inline-b": {
+          "name": "handout-b.pdf",
+          "url": "https://moodle.example.edu/pluginfile.php/66/mod_folder/content/0/Extra/handout-b.pdf"
+        },
+        "page-attachment": {
+          "name": "page-attachment.pdf",
+          "url": "https://moodle.example.edu/pluginfile.php/69/mod_page/content/0/page-attachment.pdf"
+        },
+        "page-video": {
+          "name": "page-video.mp4",
+          "url": "https://moodle.example.edu/pluginfile.php/69/mod_page/content/0/page-video.mp4"
+        },
+        "assign-brief": {
+          "name": "assignment-brief.pdf",
+          "url": "https://moodle.example.edu/pluginfile.php/70/mod_assign/introattachment/0/assignment-brief.pdf"
+        },
+        "assign-rubric": {
+          "name": "grading-rubric.docx",
+          "url": "https://moodle.example.edu/pluginfile.php/70/mod_assign/introattachment/0/grading-rubric.docx"
+        },
+        "assign-submission": {
+          "name": "essay-draft.pdf",
+          "url": "https://moodle.example.edu/pluginfile.php/70/assignsubmission_file/submission_files/2/essay-draft.pdf"
+        },
+        "restricted-file": {
+          "name": "secret.pdf",
+          "url": "https://moodle.example.edu/pluginfile.php/82/mod_resource/content/0/secret.pdf"
+        },
+        "available-file": {
+          "name": "unlocked.pdf",
+          "url": "https://moodle.example.edu/pluginfile.php/83/mod_resource/content/0/unlocked.pdf"
+        },
+        "hidden-file": {
+          "name": "hidden.pdf",
+          "url": "https://moodle.example.edu/pluginfile.php/84/mod_resource/content/0/hidden.pdf"
+        },
+        "hidden-section-file": {
+          "name": "in-hidden-section.pdf",
+          "url": "https://moodle.example.edu/pluginfile.php/86/mod_resource/content/0/in-hidden-section.pdf"
+        },
+        "nested-parent-file": {
+          "name": "parent-level.pdf",
+          "url": "https://moodle.example.edu/pluginfile.php/87/mod_resource/content/0/parent-level.pdf"
+        },
+        "nested-file": {
+          "name": "nested.pdf",
+          "url": "https://moodle.example.edu/pluginfile.php/89/mod_resource/content/0/nested.pdf"
+        },
+        "section-handout": {
+          "name": "section-handout.pdf",
+          "url": "https://moodle.example.edu/pluginfile.php/53/course/section/11/section-handout.pdf"
+        }
+      }
+    },
+    "paged": {
+      "id": 4,
+      "contextId": 91,
+      "sections": [
+        {
+          "key": "general",
+          "num": 0,
+          "id": 19,
+          "name": "General"
+        },
+        {
+          "key": "files",
+          "num": 1,
+          "id": 20,
+          "name": "Files & Documents"
+        },
+        {
+          "key": "folders",
+          "num": 2,
+          "id": 21,
+          "name": "New section"
+        },
+        {
+          "key": "activities",
+          "num": 3,
+          "id": 22,
+          "name": "Activities"
+        },
+        {
+          "key": "access",
+          "num": 4,
+          "id": 23,
+          "name": "Access and visibility"
+        },
+        {
+          "key": "hidden-section",
+          "num": 5,
+          "id": 24,
+          "name": "Hidden section"
+        },
+        {
+          "key": "empty",
+          "num": 6,
+          "id": 25,
+          "name": "Empty section"
+        },
+        {
+          "key": "nested",
+          "num": 7,
+          "id": 26,
+          "name": "Nested content"
+        },
+        {
+          "key": "subsection",
+          "num": 8,
+          "id": 27,
+          "name": "Nested materials",
+          "parentKey": "nested"
+        }
+      ],
+      "modules": {
+        "intro-label": {
+          "type": "label",
+          "cmid": 75,
+          "contextId": 92,
+          "instanceId": 7,
+          "sectionKey": "general"
+        },
+        "syllabus": {
+          "type": "resource",
+          "cmid": 76,
+          "contextId": 93,
+          "instanceId": 31,
+          "sectionKey": "general"
+        },
+        "file-pdf": {
+          "type": "resource",
+          "cmid": 77,
+          "contextId": 94,
+          "instanceId": 32,
+          "sectionKey": "files"
+        },
+        "file-docx": {
+          "type": "resource",
+          "cmid": 78,
+          "contextId": 95,
+          "instanceId": 33,
+          "sectionKey": "files"
+        },
+        "file-zip": {
+          "type": "resource",
+          "cmid": 79,
+          "contextId": 96,
+          "instanceId": 34,
+          "sectionKey": "files"
+        },
+        "file-image": {
+          "type": "resource",
+          "cmid": 80,
+          "contextId": 97,
+          "instanceId": 35,
+          "sectionKey": "files"
+        },
+        "file-special": {
+          "type": "resource",
+          "cmid": 81,
+          "contextId": 98,
+          "instanceId": 36,
+          "sectionKey": "files"
+        },
+        "file-embed": {
+          "type": "resource",
+          "cmid": 82,
+          "contextId": 99,
+          "instanceId": 37,
+          "sectionKey": "files"
+        },
+        "file-popup": {
+          "type": "resource",
+          "cmid": 83,
+          "contextId": 100,
+          "instanceId": 38,
+          "sectionKey": "files"
+        },
+        "file-download": {
+          "type": "resource",
+          "cmid": 84,
+          "contextId": 101,
+          "instanceId": 39,
+          "sectionKey": "files"
+        },
+        "media-label": {
+          "type": "label",
+          "cmid": 85,
+          "contextId": 102,
+          "instanceId": 8,
+          "sectionKey": "files"
+        },
+        "folder-page": {
+          "type": "folder",
+          "cmid": 86,
+          "contextId": 103,
+          "instanceId": 5,
+          "sectionKey": "folders"
+        },
+        "folder-inline": {
+          "type": "folder",
+          "cmid": 87,
+          "contextId": 104,
+          "instanceId": 6,
+          "sectionKey": "folders"
+        },
+        "url-web": {
+          "type": "url",
+          "cmid": 88,
+          "contextId": 105,
+          "instanceId": 5,
+          "sectionKey": "folders"
+        },
+        "url-file": {
+          "type": "url",
+          "cmid": 89,
+          "contextId": 106,
+          "instanceId": 6,
+          "sectionKey": "folders"
+        },
+        "page": {
+          "type": "page",
+          "cmid": 90,
+          "contextId": 107,
+          "instanceId": 7,
+          "sectionKey": "activities"
+        },
+        "assign": {
+          "type": "assign",
+          "cmid": 91,
+          "contextId": 108,
+          "instanceId": 3,
+          "sectionKey": "activities",
+          "submissionId": 3
+        },
+        "forum": {
+          "type": "forum",
+          "cmid": 92,
+          "contextId": 109,
+          "instanceId": 3,
+          "sectionKey": "activities"
+        },
+        "quiz": {
+          "type": "quiz",
+          "cmid": 93,
+          "contextId": 110,
+          "instanceId": 3,
+          "sectionKey": "activities"
+        },
+        "book": {
+          "type": "book",
+          "cmid": 94,
+          "contextId": 111,
+          "instanceId": 3,
+          "sectionKey": "activities"
+        },
+        "choice": {
+          "type": "choice",
+          "cmid": 95,
+          "contextId": 112,
+          "instanceId": 3,
+          "sectionKey": "activities"
+        },
+        "glossary": {
+          "type": "glossary",
+          "cmid": 96,
+          "contextId": 113,
+          "instanceId": 3,
+          "sectionKey": "activities"
+        },
+        "lesson": {
+          "type": "lesson",
+          "cmid": 97,
+          "contextId": 114,
+          "instanceId": 3,
+          "sectionKey": "activities"
+        },
+        "feedback": {
+          "type": "feedback",
+          "cmid": 98,
+          "contextId": 115,
+          "instanceId": 3,
+          "sectionKey": "activities"
+        },
+        "wiki": {
+          "type": "wiki",
+          "cmid": 99,
+          "contextId": 116,
+          "instanceId": 3,
+          "sectionKey": "activities"
+        },
+        "workshop": {
+          "type": "workshop",
+          "cmid": 100,
+          "contextId": 117,
+          "instanceId": 3,
+          "sectionKey": "activities"
+        },
+        "data": {
+          "type": "data",
+          "cmid": 101,
+          "contextId": 118,
+          "instanceId": 3,
+          "sectionKey": "activities"
+        },
+        "restricted-page": {
+          "type": "page",
+          "cmid": 102,
+          "contextId": 119,
+          "instanceId": 8,
+          "sectionKey": "access"
+        },
+        "restricted-file": {
+          "type": "resource",
+          "cmid": 103,
+          "contextId": 120,
+          "instanceId": 40,
+          "sectionKey": "access"
+        },
+        "available-file": {
+          "type": "resource",
+          "cmid": 104,
+          "contextId": 121,
+          "instanceId": 41,
+          "sectionKey": "access"
+        },
+        "hidden-file": {
+          "type": "resource",
+          "cmid": 105,
+          "contextId": 122,
+          "instanceId": 42,
+          "sectionKey": "access"
+        },
+        "text-label": {
+          "type": "label",
+          "cmid": 106,
+          "contextId": 123,
+          "instanceId": 9,
+          "sectionKey": "access"
+        },
+        "hidden-section-file": {
+          "type": "resource",
+          "cmid": 107,
+          "contextId": 124,
+          "instanceId": 43,
+          "sectionKey": "hidden-section"
+        },
+        "nested-parent-file": {
+          "type": "resource",
+          "cmid": 108,
+          "contextId": 125,
+          "instanceId": 44,
+          "sectionKey": "nested"
+        },
+        "nested-file": {
+          "type": "resource",
+          "cmid": 110,
+          "contextId": 127,
+          "instanceId": 45,
+          "sectionKey": "subsection"
+        },
+        "nested-page": {
+          "type": "page",
+          "cmid": 111,
+          "contextId": 128,
+          "instanceId": 9,
+          "sectionKey": "subsection"
+        },
+        "subsection": {
+          "type": "subsection",
+          "cmid": 109,
+          "contextId": 126,
+          "instanceId": 3,
+          "sectionKey": "nested"
+        }
+      },
+      "files": {
+        "label-handout": {
+          "name": "label-handout.pdf",
+          "url": "https://moodle.example.edu/pluginfile.php/92/mod_label/intro/label-handout.pdf"
+        },
+        "label-image": {
+          "name": "label-image.png",
+          "url": "https://moodle.example.edu/pluginfile.php/92/mod_label/intro/label-image.png"
+        },
+        "syllabus": {
+          "name": "syllabus.pdf",
+          "url": "https://moodle.example.edu/pluginfile.php/93/mod_resource/content/0/syllabus.pdf"
+        },
+        "file-pdf": {
+          "name": "slides.pdf",
+          "url": "https://moodle.example.edu/pluginfile.php/94/mod_resource/content/0/slides.pdf"
+        },
+        "file-docx": {
+          "name": "reading-list.docx",
+          "url": "https://moodle.example.edu/pluginfile.php/95/mod_resource/content/0/reading-list.docx"
+        },
+        "file-zip": {
+          "name": "source-code.zip",
+          "url": "https://moodle.example.edu/pluginfile.php/96/mod_resource/content/0/source-code.zip"
+        },
+        "file-image": {
+          "name": "campus-map.png",
+          "url": "https://moodle.example.edu/pluginfile.php/97/mod_resource/content/0/campus-map.png"
+        },
+        "file-special": {
+          "name": "Übungsblatt 1 (Lösung) #2 [final]+50%.pdf",
+          "url": "https://moodle.example.edu/pluginfile.php/98/mod_resource/content/0/%C3%9Cbungsblatt%201%20%28L%C3%B6sung%29%20%232%20%5Bfinal%5D%2B50%25.pdf"
+        },
+        "file-embed": {
+          "name": "handbook.pdf",
+          "url": "https://moodle.example.edu/pluginfile.php/99/mod_resource/content/0/handbook.pdf"
+        },
+        "file-popup": {
+          "name": "worksheet.pdf",
+          "url": "https://moodle.example.edu/pluginfile.php/100/mod_resource/content/0/worksheet.pdf"
+        },
+        "file-download": {
+          "name": "dataset.csv",
+          "url": "https://moodle.example.edu/pluginfile.php/101/mod_resource/content/0/dataset.csv"
+        },
+        "label-video": {
+          "name": "lecture-clip.mp4",
+          "url": "https://moodle.example.edu/pluginfile.php/102/mod_label/intro/lecture-clip.mp4"
+        },
+        "label-audio": {
+          "name": "lecture-audio.mp3",
+          "url": "https://moodle.example.edu/pluginfile.php/102/mod_label/intro/lecture-audio.mp3"
+        },
+        "lab-1": {
+          "name": "lab-1.pdf",
+          "url": "https://moodle.example.edu/pluginfile.php/103/mod_folder/content/0/lab-1.pdf"
+        },
+        "lab-2": {
+          "name": "lab-2.pdf",
+          "url": "https://moodle.example.edu/pluginfile.php/103/mod_folder/content/0/lab-2.pdf"
+        },
+        "lab-solution": {
+          "name": "solution-1.pdf",
+          "url": "https://moodle.example.edu/pluginfile.php/103/mod_folder/content/0/Solutions/solution-1.pdf"
+        },
+        "lab-notes": {
+          "name": "Lösung Übung 2.txt",
+          "url": "https://moodle.example.edu/pluginfile.php/103/mod_folder/content/0/Solutions/L%C3%B6sung%20%C3%9Cbung%202.txt"
+        },
+        "inline-a": {
+          "name": "handout-a.pdf",
+          "url": "https://moodle.example.edu/pluginfile.php/104/mod_folder/content/0/handout-a.pdf"
+        },
+        "inline-b": {
+          "name": "handout-b.pdf",
+          "url": "https://moodle.example.edu/pluginfile.php/104/mod_folder/content/0/Extra/handout-b.pdf"
+        },
+        "page-attachment": {
+          "name": "page-attachment.pdf",
+          "url": "https://moodle.example.edu/pluginfile.php/107/mod_page/content/0/page-attachment.pdf"
+        },
+        "page-video": {
+          "name": "page-video.mp4",
+          "url": "https://moodle.example.edu/pluginfile.php/107/mod_page/content/0/page-video.mp4"
+        },
+        "assign-brief": {
+          "name": "assignment-brief.pdf",
+          "url": "https://moodle.example.edu/pluginfile.php/108/mod_assign/introattachment/0/assignment-brief.pdf"
+        },
+        "assign-rubric": {
+          "name": "grading-rubric.docx",
+          "url": "https://moodle.example.edu/pluginfile.php/108/mod_assign/introattachment/0/grading-rubric.docx"
+        },
+        "assign-submission": {
+          "name": "essay-draft.pdf",
+          "url": "https://moodle.example.edu/pluginfile.php/108/assignsubmission_file/submission_files/3/essay-draft.pdf"
+        },
+        "restricted-file": {
+          "name": "secret.pdf",
+          "url": "https://moodle.example.edu/pluginfile.php/120/mod_resource/content/0/secret.pdf"
+        },
+        "available-file": {
+          "name": "unlocked.pdf",
+          "url": "https://moodle.example.edu/pluginfile.php/121/mod_resource/content/0/unlocked.pdf"
+        },
+        "hidden-file": {
+          "name": "hidden.pdf",
+          "url": "https://moodle.example.edu/pluginfile.php/122/mod_resource/content/0/hidden.pdf"
+        },
+        "hidden-section-file": {
+          "name": "in-hidden-section.pdf",
+          "url": "https://moodle.example.edu/pluginfile.php/124/mod_resource/content/0/in-hidden-section.pdf"
+        },
+        "nested-parent-file": {
+          "name": "parent-level.pdf",
+          "url": "https://moodle.example.edu/pluginfile.php/125/mod_resource/content/0/parent-level.pdf"
+        },
+        "nested-file": {
+          "name": "nested.pdf",
+          "url": "https://moodle.example.edu/pluginfile.php/127/mod_resource/content/0/nested.pdf"
+        },
+        "section-handout": {
+          "name": "section-handout.pdf",
+          "url": "https://moodle.example.edu/pluginfile.php/91/course/section/20/section-handout.pdf"
+        }
+      }
+    }
+  },
+  "pages": {
+    "boost": {
+      "dashboard": {
+        "requested": "/my/",
+        "path": "/my/",
+        "status": 200
+      },
+      "my-courses": {
+        "requested": "/my/courses.php",
+        "path": "/my/",
+        "status": 200
+      },
+      "course-topics": {
+        "requested": "/course/view.php?id=2",
+        "path": "/course/view.php?id=2",
+        "status": 200
+      },
+      "course-weeks": {
+        "requested": "/course/view.php?id=3",
+        "path": "/course/view.php?id=3",
+        "status": 200
+      },
+      "course-paged": {
+        "requested": "/course/view.php?id=4",
+        "path": "/course/view.php?id=4",
+        "status": 200
+      },
+      "section-paged-files": {
+        "requested": "/course/view.php?id=4&section=1",
+        "path": "/course/view.php?id=4&section=1",
+        "status": 200
+      },
+      "section-paged-folders": {
+        "requested": "/course/view.php?id=4&section=2",
+        "path": "/course/view.php?id=4&section=2",
+        "status": 200
+      },
+      "section-paged-activities": {
+        "requested": "/course/view.php?id=4&section=3",
+        "path": "/course/view.php?id=4&section=3",
+        "status": 200
+      },
+      "section-topics-nested": {
+        "requested": "/course/section.php?id=8",
+        "path": "/course/section.php?id=8",
+        "status": 200
+      },
+      "section-topics-subsection": {
+        "requested": "/course/section.php?id=9",
+        "path": "/course/section.php?id=9",
+        "status": 200
+      },
+      "activity-assign": {
+        "requested": "/mod/assign/view.php?id=17",
+        "path": "/mod/assign/view.php?id=17",
+        "status": 200
+      },
+      "activity-folder": {
+        "requested": "/mod/folder/view.php?id=12",
+        "path": "/mod/folder/view.php?id=12",
+        "status": 200
+      },
+      "activity-page": {
+        "requested": "/mod/page/view.php?id=16",
+        "path": "/mod/page/view.php?id=16",
+        "status": 200
+      },
+      "resources-index": {
+        "requested": "/course/resources.php?id=2",
+        "path": "/course/overview.php?id=2&expand%5B%5D=resource",
+        "status": 200
+      }
+    }
+  }
+}

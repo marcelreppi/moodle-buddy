@@ -133,6 +133,75 @@ describe("CoursePage", () => {
       },
     ])
   })
+
+  it("only lists URL resources that point to a file", async () => {
+    const icons = "https://moodle.example.edu/theme/image.php/boost"
+    const url = (id: number, name: string, icon: string) => `
+      <li id="module-${id}" class="activity url modtype_url">
+        <a href="https://moodle.example.edu/mod/url/view.php?id=${id}">
+          <img class="activityicon" src="${icons}/${icon}" />
+          <span class="instancename">${name}</span>
+        </a>
+      </li>`
+    const document = createDocument(`
+      <main id="region-main">
+        <section id="section-1" aria-label="Week 1">
+          ${url(1, "Website on Moodle 3", "url/1/icon")}
+          ${url(2, "Paper on Moodle 3", "core/1/f/pdf-24")}
+          ${url(3, "Website on Moodle 4", "url/1/monologo?filtericon=1")}
+          ${url(4, "Paper on Moodle 4", "core/1/f/pdf?filtericon=1")}
+        </section>
+      </main>
+    `)
+    const course = new CoursePage(courseLink, document, { ...defaultExtensionOptions })
+
+    await course.scan(createMemoryPageStorage(createStorage()))
+
+    expect(course.resources.map((r) => [r.type, r.name])).toEqual([
+      ["url", "Paper on Moodle 3"],
+      ["url", "Paper on Moodle 4"],
+    ])
+  })
+
+  it("does not list a subsection as an activity", async () => {
+    const fileLink = "https://moodle.example.edu/mod/resource/view.php?id=36"
+    const pageLink = "https://moodle.example.edu/mod/page/view.php?id=37"
+    const document = createDocument(`
+      <main id="region-main">
+        <ul>
+          <li id="section-7" aria-label="Nested content">
+            <ul>
+              <li id="module-35" class="activity subsection modtype_subsection">
+                <a href="https://moodle.example.edu/course/section.php?id=9">Nested materials</a>
+                <ul>
+                  <li id="section-8" aria-label="Nested materials">
+                    <ul>
+                      <li id="module-36" class="activity resource modtype_resource">
+                        <a href="${fileLink}"><span class="instancename">Nested file</span></a>
+                      </li>
+                      <li id="module-37" class="activity modtype_page">
+                        <a href="${pageLink}"><span class="instancename">Nested page</span></a>
+                      </li>
+                    </ul>
+                  </li>
+                </ul>
+              </li>
+            </ul>
+          </li>
+        </ul>
+      </main>
+    `)
+    const course = new CoursePage(courseLink, document, { ...defaultExtensionOptions })
+
+    await course.scan(createMemoryPageStorage(createStorage()))
+
+    expect(course.resources.map((r) => [r.name, r.href, r.section])).toEqual([
+      ["Nested file", fileLink, "Nested materials"],
+    ])
+    expect(course.activities.map((a) => [a.name, a.href, a.section])).toEqual([
+      ["Nested page", pageLink, "Nested materials"],
+    ])
+  })
 })
 
 describe("CoursePage in the tiles format", () => {

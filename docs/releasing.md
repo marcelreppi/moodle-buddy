@@ -26,7 +26,7 @@ Releases are made by the **Release** workflow (`.github/workflows/release.yml`).
 | Chrome Web Store       | Uploads the Chrome zip and submits it for review (Chrome Web Store API v2).                                                                                                                                                                               |
 | addons.mozilla.org     | Submits the Firefox zip as a listed version with the source code zip and the release notes (`web-ext sign`). It does not wait for the review.                                                                                                             |
 
-The source code zip is the committed state of the repository without the website, plus the `extension/.env` file of the build, so that a reviewer can reproduce the build exactly. `API_URL` is part of the published extension anyway.
+The source code zip is the committed state of the repository without the website and without the test tooling that is not needed for the build (end-to-end tests, Moodle version matrix; see `SOURCE_EXCLUDES` in `scripts/release/package.js`), plus the `extension/.env` file of the build, so that a reviewer can reproduce the build exactly. `API_URL` is part of the published extension anyway.
 
 To build the same packages locally: `npm run verify && node scripts/release/package.js` in `extension/`. They are written to `extension/dist/release`.
 

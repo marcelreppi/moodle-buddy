@@ -1,0 +1,18 @@
+{
+  "versions": [
+    { "id": "3.9", "branch": "MOODLE_39_STABLE", "php": "7.4", "db": "postgres:13" },
+    { "id": "3.10", "branch": "MOODLE_310_STABLE", "php": "7.4", "db": "postgres:13" },
+    { "id": "3.11", "branch": "MOODLE_311_STABLE", "php": "7.4", "db": "postgres:13" },
+    { "id": "4.0", "branch": "MOODLE_400_STABLE", "php": "7.4", "db": "postgres:13" },
+    { "id": "4.1", "branch": "MOODLE_401_STABLE", "php": "7.4", "db": "postgres:13", "lts": true },
+    { "id": "4.2", "branch": "MOODLE_402_STABLE", "php": "8.1", "db": "postgres:13" },
+    { "id": "4.3", "branch": "MOODLE_403_STABLE", "php": "8.1", "db": "postgres:13" },
+    { "id": "4.4", "branch": "MOODLE_404_STABLE", "php": "8.1", "db": "postgres:13" },
+    { "id": "4.5", "branch": "MOODLE_405_STABLE", "php": "8.1", "db": "postgres:13", "lts": true },
+    { "id": "5.0", "branch": "MOODLE_500_STABLE", "php": "8.3", "db": "postgres:17" },
+    { "id": "5.1", "branch": "MOODLE_501_STABLE", "php": "8.3", "db": "postgres:17" },
+    { "id": "5.2", "branch": "MOODLE_502_STABLE", "php": "8.3", "db": "postgres:17" },
+    { "id": "5.3", "branch": "MOODLE_503_STABLE", "php": "8.3", "db": "postgres:17", "lts": true },
+    { "id": "main", "branch": "main", "php": "8.3", "db": "postgres:17", "development": true }
+  ]
+}

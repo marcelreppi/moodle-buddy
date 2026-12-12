@@ -9,9 +9,44 @@ import {
   parseCourseNameFromNavBar,
   parseCourseShortcut,
   parseCourseShortcutFromNavBar,
+  parseFileNameFromNode,
   parsePageLink,
   parseSectionName,
 } from "@shared/parser"
+
+describe("parseFileNameFromNode", () => {
+  function createNode(html: string): HTMLElement {
+    return parseHTML(`<html><body>${html}</body></html>`).document.querySelector(
+      "li"
+    ) as unknown as HTMLElement
+  }
+
+  it("reads the name of a folder that is shown inline without a file picker tree", () => {
+    const node = createNode(`
+      <li id="module-13" class="activity folder modtype_folder">
+        <div class="activity-item" data-activityname="Inline handouts">
+          <label>Select activity Inline handouts</label>
+          <button>Download folder</button>
+          <ul class="foldertree"><li><p>Inline handouts</p><ul><li><p><a href="#">a.pdf</a></p></li></ul></li></ul>
+        </div>
+      </li>
+    `)
+
+    expect(parseFileNameFromNode(node)).toBe("Inline handouts")
+  })
+
+  it("prefers the instance name over the activity card attribute", () => {
+    const node = createNode(`
+      <li id="module-7" class="activity resource modtype_resource">
+        <div class="activity-item" data-activityname="Card name">
+          <a href="#"><span class="instancename">Lecture slides<span class="accesshide"> File</span></span></a>
+        </div>
+      </li>
+    `)
+
+    expect(parseFileNameFromNode(node)).toBe("Lecture slides")
+  })
+})
 
 describe("parsePageLink", () => {
   it("drops anchors and parameters that do not identify the page", () => {

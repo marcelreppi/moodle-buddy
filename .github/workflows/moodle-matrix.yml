@@ -1,0 +1,161 @@
+name: Moodle matrix
+
+# Early warning for Moodle markup changes: installs the newest stable Moodle branch and the
+# development branch from scratch, captures the seeded pages again and runs the fixture suite
+# against them. Fails when an assertion breaks or when a page differs from the committed
+# fixture. See docs/moodle-compatibility.md.
+
+on:
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+    inputs:
+      versions:
+        description: "Versions to capture, separated by spaces (ids from versions.json). Empty: newest stable branch and main."
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: moodle-matrix
+  cancel-in-progress: true
+
+jobs:
+  select:
+    name: Select versions
+    runs-on: ubuntu-latest
+    outputs:
+      versions: ${{ steps.select.outputs.versions }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: select
+        working-directory: extension
+        env:
+          REQUESTED: ${{ inputs.versions }}
+        run: |
+          if [ -n "$REQUESTED" ]; then
+            versions=$(node -e 'console.log(JSON.stringify(process.argv[1].trim().split(/\s+/)))' "$REQUESTED")
+          else
+            # A stable branch the matrix does not know yet is captured under its branch name.
+            latest=$(node scripts/moodle-matrix/matrix.mjs latest-stable)
+            versions=$(node -e 'const l = JSON.parse(process.argv[1]); console.log(JSON.stringify([l.id ?? l.branch, "main"]))' "$latest")
+          fi
+          echo "versions=$versions" >> "$GITHUB_OUTPUT"
+          echo "Capturing: $versions" >> "$GITHUB_STEP_SUMMARY"
+
+  capture:
+    name: Moodle ${{ matrix.version }}
+    needs: select
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ${{ fromJson(needs.select.outputs.versions) }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: extension
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: extension/package-lock.json
+      - run: npm ci
+
+      - name: Capture pages from a fresh Moodle
+        id: capture
+        run: |
+          node scripts/moodle-matrix/matrix.mjs capture "${{ matrix.version }}" | tee capture.log
+          echo "id=$(sed -n 's/^Captured as: //p' capture.log)" >> "$GITHUB_OUTPUT"
+
+      - name: Run the fixture suite against the fresh capture
+        id: suite
+        continue-on-error: true
+        run: npx vitest run test/moodle-matrix 2>&1 | tee suite.log
+
+      - name: Compare with the committed fixtures
+        id: compare
+        run: |
+          dir="test/moodle-matrix/fixtures/${{ steps.capture.outputs.id }}"
+          # source.json records the Moodle build and changes every week.
+          git status --porcelain --untracked-files=all -- "$dir" | grep -v 'source\.json$' > changed.txt || true
+          echo "changed=$(wc -l < changed.txt | tr -d ' ')" >> "$GITHUB_OUTPUT"
+          if git ls-files --error-unmatch "$dir/manifest.json" > /dev/null 2>&1; then
+            echo "known=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "known=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Summary
+        if: always()
+        env:
+          SUITE: ${{ steps.suite.outcome }}
+          CHANGED: ${{ steps.compare.outputs.changed }}
+          KNOWN: ${{ steps.compare.outputs.known }}
+          ID: ${{ steps.capture.outputs.id }}
+        run: |
+          dir="test/moodle-matrix/fixtures/$ID"
+          {
+            echo "## Moodle ${{ matrix.version }}"
+            if [ -z "$ID" ]; then
+              echo "The capture failed before any page was saved. See the log of the capture step."
+              exit 0
+            fi
+            echo "Build: \`$(node -p "require('./$dir/source.json').release")\`, commit \`$(node -p "require('./$dir/source.json').commit")\`"
+            echo
+            if [ "$SUITE" = "success" ]; then
+              echo "**Parser:** all assertions hold on the fresh capture."
+            else
+              echo "**Parser:** assertions fail on the fresh capture. The parser no longer finds what was seeded, or a known issue no longer applies."
+              echo
+              echo '```'
+              grep -E '^\s*(×|FAIL|AssertionError|Error:|[-+] )' suite.log | head -n 80 || true
+              echo '```'
+            fi
+            echo
+            if [ "$KNOWN" != "true" ]; then
+              echo "**Fixtures:** this version has no committed fixtures yet. Add it to \`scripts/moodle-matrix/versions.json\` and commit the capture (attached as artifact)."
+            elif [ "$CHANGED" = "0" ]; then
+              echo "**Fixtures:** identical to the committed pages."
+            else
+              echo "**Fixtures:** $CHANGED files differ from the committed pages. Moodle changed its markup; review the diff and commit the new capture (attached as artifact)."
+              echo
+              echo '```'
+              git diff --stat=120 -- "$dir" | tail -n 40 || true
+              grep '^??' changed.txt || true
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the fresh capture
+        if: always() && steps.capture.outputs.id != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: moodle-matrix-${{ steps.capture.outputs.id }}
+          path: |
+            extension/test/moodle-matrix/fixtures/${{ steps.capture.outputs.id }}
+            extension/suite.log
+          retention-days: 30
+
+      - name: Fail on broken assertions or changed pages
+        run: |
+          if [ "${{ steps.suite.outcome }}" != "success" ]; then
+            echo "::error::Moodle ${{ matrix.version }}: the fixture suite fails on the fresh capture."
+            exit 1
+          fi
+          if [ "${{ steps.compare.outputs.known }}" != "true" ]; then
+            echo "::error::Moodle ${{ matrix.version }} is new: no committed fixtures to compare with."
+            exit 1
+          fi
+          if [ "${{ steps.compare.outputs.changed }}" != "0" ]; then
+            echo "::error::Moodle ${{ matrix.version }}: ${{ steps.compare.outputs.changed }} captured files differ from the committed fixtures."
+            exit 1
+          fi

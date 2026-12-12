@@ -10,8 +10,9 @@
  * - moodle-buddy-source-v<version>.zip    source code for the addons.mozilla.org review
  * - release-notes.md, amo-metadata.json, SHA256SUMS.txt
  *
- * The source archive is the committed state of the repository (without the website) plus the
- * extension/.env file the build used, so a reviewer can reproduce the build exactly.
+ * The source archive is the committed state of the repository (without the website and the
+ * test tooling in SOURCE_EXCLUDES) plus the extension/.env file the build used, so a reviewer
+ * can reproduce the build exactly.
  * It is only correct if the builds come from a clean checkout, so the script refuses to run
  * with uncommitted changes unless --allow-dirty is passed.
  */
@@ -25,6 +26,12 @@ const REPO_ROOT = path.resolve(ROOT, "..")
 const DIST_DIR = path.join(ROOT, "dist")
 const RELEASE_DIR = path.join(DIST_DIR, "release")
 const SOURCE_PATHS = ["README.md", "LICENSE", "screenshots", "extension"]
+// Not needed to build the extension
+const SOURCE_EXCLUDES = [
+  "extension/e2e",
+  "extension/test/moodle-matrix",
+  "extension/scripts/moodle-matrix",
+]
 
 const allowDirty = process.argv.includes("--allow-dirty")
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"))
@@ -87,7 +94,8 @@ git(
   ...(includeEnvFile ? ["--prefix=extension/", `--add-file=${envFile}`, "--prefix="] : []),
   "HEAD",
   "--",
-  ...SOURCE_PATHS
+  ...SOURCE_PATHS,
+  ...SOURCE_EXCLUDES.map((excluded) => `:(exclude)${excluded}`)
 )
 if (!includeEnvFile) {
   console.warn(
