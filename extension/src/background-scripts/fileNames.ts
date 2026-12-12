@@ -4,6 +4,26 @@
 // file name sanitizer would produce, and they do not agree on the rules. Users find the files
 // they already downloaded by name, so a segment that the current browser accepts is never
 // changed: every step below only touches what that browser rejects.
+//
+// The rules are taken from the source code of the browsers, which is public:
+//
+// Chrome refuses a path with "Invalid filename" unless net::IsSafePortableRelativePath accepts it
+// (chrome/browser/extensions/api/downloads/downloads_api.cc). Per segment that is
+// net::IsSafePortablePathComponent in net/base/filename_util.cc, which uses
+//   - base/i18n/file_util_icu.cc for illegal and invisible characters and for what must not be
+//     at the start or end of a name (white space, dot, tilde)
+//   - net/base/filename_util_internal.cc for the names reserved by Windows and for file types
+//     that are integrated into the desktop (IsReservedNameOnWindows, IsShellIntegratedExtension)
+//
+// Firefox refuses a path with "filename must not contain illegal characters" unless every
+// segment is equal to DownloadPaths.sanitize(segment)
+// (toolkit/components/extensions/parent/ext-downloads.js). The rules behind it are in
+// nsExternalHelperAppService::SanitizeFileName
+// (uriloader/exthandler/nsExternalHelperAppService.cpp).
+//
+// tests/browserFileNameRules.ts is a transcription of these checks. The unit tests compare the
+// functions below with it for random names, and the end-to-end test file-names.spec.ts asks a
+// real Chromium whether it accepts and refuses the same names.
 
 export interface FileNameRules {
   browser: "chrome" | "firefox"
