@@ -4,16 +4,7 @@
       <p class="eyebrow">Free and open source</p>
       <h2 class="section-heading mt-4 max-w-2xl">Made by a student, free for everyone</h2>
 
-      <div class="mt-10 grid max-w-2xl gap-x-10 gap-y-9 lg:max-w-none lg:grid-cols-3">
-        <div>
-          <AppIcon name="user" class="text-accent size-7" />
-          <h3 class="mt-4 text-xl font-extrabold tracking-[-0.02em]">No account, no sign-up</h3>
-          <p class="text-muted mt-2.5">
-            Moodle Buddy works with the Moodle session that is already open in your browser. It
-            never asks for your Moodle password.
-          </p>
-        </div>
-
+      <div class="mt-10 grid max-w-2xl gap-x-10 gap-y-9 lg:max-w-none md:grid-cols-2">
         <div>
           <AppIcon name="cap" class="text-accent size-7" />
           <h3 class="mt-4 text-xl font-extrabold tracking-[-0.02em]">Free for everyone</h3>

@@ -260,10 +260,8 @@ const SECTIONS = [
   white-space: nowrap;
 }
 
-@media (prefers-color-scheme: dark) {
-  .item {
-    color: #8ab4f8;
-  }
+html[data-theme="dark"] .item {
+  color: #8ab4f8;
 }
 
 .item-icon {

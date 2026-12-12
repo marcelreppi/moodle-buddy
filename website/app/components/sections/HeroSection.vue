@@ -19,7 +19,7 @@
           you a notification when something new has been added.
         </p>
         <StoreButtons class="mt-8" position="hero" />
-        <p class="text-muted mt-4 text-sm">Free and open source. No account needed.</p>
+        <p class="text-muted mt-4 text-sm">Free and open source.</p>
         <StoreRatings class="mt-8" />
       </div>
 

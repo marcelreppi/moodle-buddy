@@ -7,6 +7,14 @@ import { TRACKER_CONFIG } from "./umami.config"
 const DETECT_BROWSER_SCRIPT =
   "document.documentElement.dataset.browser=/Firefox\\//.test(navigator.userAgent)?'firefox':'chrome'"
 
+// Apply the saved preference before the stylesheet paints the page.
+const THEME_SCRIPT = `{
+  let theme
+  try { theme = localStorage.getItem("mb-theme") } catch {}
+  document.documentElement.dataset.theme = theme === "light" || theme === "dark"
+    ? theme : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"
+}`
+
 export default defineNuxtConfig({
   compatibilityDate: "2026-12-01",
   modules: ["@nuxt/eslint"],
@@ -28,8 +36,6 @@ export default defineNuxtConfig({
         { name: "format-detection", content: "telephone=no" },
         { name: "description", content: DESCRIPTION },
         { name: "color-scheme", content: "light dark" },
-        { name: "theme-color", content: "#fbfaf8", media: "(prefers-color-scheme: light)" },
-        { name: "theme-color", content: "#131112", media: "(prefers-color-scheme: dark)" },
         // Open Graph
         { property: "og:type", content: "website" },
         { property: "og:title", content: TITLE },
@@ -49,6 +55,7 @@ export default defineNuxtConfig({
       ],
       script: [
         { innerHTML: DETECT_BROWSER_SCRIPT },
+        { innerHTML: THEME_SCRIPT },
         {
           src: TRACKER_CONFIG.scriptSrc,
           async: true,
