@@ -175,7 +175,7 @@ export function parseCourseShortcutFromNavBar(
     }
   }
 
-  return "Unknown Course Shortcut"
+  return "Unknown Shortcut"
 }
 
 export function parsePageTitle(document: Document, options: ExtensionOptions): string {

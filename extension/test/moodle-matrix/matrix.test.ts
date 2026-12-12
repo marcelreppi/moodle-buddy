@@ -275,16 +275,19 @@ for (const version of capturedVersions()) {
               expect((await model()).name).toBe(seedCourse(course).fullname)
             })
 
-            if (!testCase.isSection) {
-              check(page, "course shortcut", async () => {
-                // Not every theme prints the short name on the course page. Where it is
-                // missing there is nothing to find.
-                const printed = parse(html).body.textContent?.includes(seedCourse(course).shortname)
-                expect((await model()).shortcut).toBe(
-                  printed ? seedCourse(course).shortname : "Unknown Shortcut"
-                )
-              })
-            }
+            check(page, "course shortcut", async () => {
+              // Not every theme prints the short name. Where it is missing there is nothing
+              // to find. A course page can print it anywhere, a page that shows a single
+              // section only in the breadcrumb.
+              const document = parse(html)
+              const printedIn = testCase.isSection
+                ? document.querySelector("#page-navbar")
+                : document.body
+              const printed = printedIn?.textContent?.includes(seedCourse(course).shortname)
+              expect((await model()).shortcut).toBe(
+                printed ? seedCourse(course).shortname : "Unknown Shortcut"
+              )
+            })
 
             checkContent(page, expected, model)
 

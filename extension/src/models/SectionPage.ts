@@ -10,16 +10,12 @@ class SectionPage extends CoursePage {
     return parser.parseCourseNameFromCoursePage(HTMLDocument, options)
   }
 
+  /**
+   * The short name of the course is only known from the breadcrumb link to the course. A
+   * section page prints nothing else that could stand in for it: the last breadcrumb and the
+   * active tab name the section, not the course.
+   */
   protected parseCourseShortcut(HTMLDocument: Document, options: ExtensionOptions): string {
-    if (!options.customSelectorCourseShortcut) {
-      const sectionBreadcrumb = HTMLDocument.querySelector(
-        "#page-navbar [data-section-name-for], #page-navbar .breadcrumb-item:last-child, #region-main [data-section-name-for], #region-main .nav-link.active[title]"
-      )
-      const sectionName =
-        sectionBreadcrumb?.getAttribute("title")?.trim() ?? sectionBreadcrumb?.textContent?.trim()
-      if (sectionName) return sectionName
-    }
-
     return parser.parseCourseShortcutFromNavBar(HTMLDocument, options)
   }
 

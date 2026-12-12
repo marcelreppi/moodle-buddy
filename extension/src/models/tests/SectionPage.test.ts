@@ -33,6 +33,68 @@ describe("SectionPage", () => {
     expect(section).toBeInstanceOf(CoursePage)
   })
 
+  it("does not take the title of the section for the short name of the course", () => {
+    const { document } = parseHTML(`
+      <html>
+        <body>
+          <div id="page-navbar">
+            <ol class="breadcrumb">
+              <li class="breadcrumb-item"><a href="https://moodle.example.edu/my/">Dashboard</a></li>
+              <li class="breadcrumb-item">
+                <a
+                  href="https://moodle.example.edu/course/view.php?id=42"
+                  title="Mathematical Foundations"
+                  >MF-101</a
+                >
+              </li>
+              <li class="breadcrumb-item">
+                <a
+                  href="https://moodle.example.edu/course/section.php?id=7"
+                  aria-current="page"
+                  data-section-name-for="7"
+                  >Week 3</a
+                >
+              </li>
+            </ol>
+          </div>
+          <main id="region-main"></main>
+        </body>
+      </html>
+    `)
+    const section = new SectionPage(
+      "https://moodle.example.edu/course/section.php?id=7",
+      document as unknown as Document,
+      { ...defaultExtensionOptions }
+    )
+
+    expect(section.shortcut).toBe("MF-101")
+  })
+
+  it("reports an unknown short name when the page does not link to its course", () => {
+    const { document } = parseHTML(`
+      <html>
+        <body>
+          <div id="page-navbar"></div>
+          <ul class="nav-tabs">
+            <li><a class="nav-link active" title="Week 3">Week 3</a></li>
+          </ul>
+          <main id="region-main">
+            <ul>
+              <li id="section-3" data-sectionname="Week 3"></li>
+            </ul>
+          </main>
+        </body>
+      </html>
+    `)
+    const section = new SectionPage(
+      "https://moodle.example.edu/course/view.php?id=42&section=3",
+      document as unknown as Document,
+      { ...defaultExtensionOptions }
+    )
+
+    expect(section.shortcut).toBe("Unknown Shortcut")
+  })
+
   it("stores section updates separately from the full course", async () => {
     const courseLink = "https://moodle.example.edu/course/view.php?id=42"
     const sectionLink = `${courseLink}&section=3`
