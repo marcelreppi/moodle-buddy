@@ -1,15 +1,15 @@
 <template>
-  <div class="page-container max-w-2xl py-8 sm:py-10">
+  <div class="page-container max-w-2xl py-5 sm:py-6">
     <p class="eyebrow">Uninstalled</p>
     <h1 class="mt-3 text-[1.75rem] leading-tight font-black tracking-[-0.03em]">
       Sad to see you go... 😢
     </h1>
 
     <div
-      class="border-line bg-surface mt-6 flex flex-col gap-4 rounded-2xl border p-5 sm:flex-row sm:items-center sm:justify-between sm:gap-8 sm:px-7"
+      class="border-line bg-surface mt-4 flex flex-col gap-4 rounded-2xl border p-5 sm:flex-row sm:items-center sm:justify-between sm:gap-8 sm:px-7"
     >
       <p class="max-w-md">
-        If Moodle Buddy was helpful to you I would appreciate a rating and a review on the
+        Found Moodle Buddy helpful? Leave a review on the
         <span class="only-chrome">Chrome Web Store.</span>
         <span class="only-firefox">Firefox Add-on Store.</span>
       </p>
@@ -23,35 +23,43 @@
       </button>
     </div>
 
-    <div
-      class="border-line bg-surface mt-5 rounded-2xl border p-5 sm:px-7 sm:py-6"
-      aria-live="polite"
-    >
-      <div v-if="showLoading" class="flex justify-center py-12">
-        <svg class="spinner" viewBox="25 25 50 50" role="img" aria-label="Sending your feedback">
-          <circle cx="50" cy="50" r="20" />
-        </svg>
-      </div>
-      <p v-else-if="showError" class="hint">An error has occured 😫</p>
-      <p v-else-if="showSuccess" class="hint">
-        Success! 🥳
-        <br />
-        Thank you very much for your feedback!
-      </p>
+    <div class="border-line bg-surface mt-4 rounded-2xl border p-5 sm:px-7" aria-live="polite">
+      <p v-if="showSuccess" class="hint">Success! Thank you for your feedback.</p>
       <form v-else @submit.prevent="submitForm">
-        <label for="feedback" class="font-display block text-lg font-extrabold tracking-[-0.02em]">
-          Please let me know why you uninstalled Moodle Buddy
-        </label>
-        <textarea
-          id="feedback"
-          v-model="formContent"
-          rows="5"
-          required
-          class="border-line bg-canvas focus:border-accent mt-4 block w-full resize-y rounded-xl border p-4 text-base transition-colors outline-none"
-        />
-        <button data-umami-event="uninstall-feedback" class="btn btn-primary mt-4 w-full sm:w-auto">
-          Submit
-        </button>
+        <fieldset :disabled="showLoading">
+          <legend class="font-display text-lg font-extrabold">
+            Why did you uninstall Moodle Buddy?
+          </legend>
+          <div class="my-3 flex flex-wrap gap-2">
+            <button
+              v-for="reason in reasons"
+              :key="reason"
+              type="button"
+              class="border-line rounded-full border px-3 py-1.5 text-sm font-medium hover:bg-sunken aria-pressed:border-accent aria-pressed:text-accent"
+              :aria-pressed="selected === reason"
+              @click="selected = selected === reason ? '' : reason"
+            >
+              {{ reason }}
+            </button>
+          </div>
+          <label for="feedback" class="text-muted text-sm">Tell me more (optional)</label>
+          <textarea
+            id="feedback"
+            v-model="formContent"
+            rows="2"
+            class="border-line bg-canvas mt-1 block w-full resize-y rounded-xl border p-3 text-base"
+          />
+          <p v-if="showError" role="alert" class="text-accent mt-2 text-sm">
+            Couldn’t confirm delivery. Your feedback is still here. Please try again.
+          </p>
+          <button
+            data-umami-event="uninstall-feedback"
+            :disabled="!content"
+            class="btn btn-primary mt-3 w-full disabled:opacity-60 sm:w-auto"
+          >
+            {{ showLoading ? "Sending…" : "Submit feedback" }}
+          </button>
+        </fieldset>
       </form>
     </div>
 
@@ -96,16 +104,32 @@ const showLoading = ref(false)
 const showError = ref(false)
 const showSuccess = ref(false)
 const formContent = ref("")
+const reasons = [
+  "Didn’t work on my Moodle",
+  "Missing files",
+  "Too complicated",
+  "No longer needed",
+  "Privacy concerns",
+  "Other",
+]
+const selected = ref("")
+const content = computed(() =>
+  [selected.value && "Reason: " + selected.value, formContent.value.trim()]
+    .filter(Boolean)
+    .join("\n\n")
+)
 
-function sendToLambda(path: string, body: object) {
-  return fetch(`https://api.moodlebuddy.com${path}`, {
+async function sendToLambda(path: string, body: object) {
+  const response = await fetch(`https://api.moodlebuddy.com${path}`, {
     method: "POST",
+    signal: AbortSignal.timeout(15000),
     headers: {
       "Content-Type": "application/json",
       "X-API-Key": "00ssG7y9lC6r5mP653Ate9jgFFSkK1y4zpFPcbUd",
     },
     body: JSON.stringify(body),
   })
+  if (!response.ok) throw new Error("Request failed with status " + response.status)
 }
 
 function sendEvent(event: string) {
@@ -122,23 +146,18 @@ function openExtensionStore() {
 }
 
 async function submitForm() {
-  if (formContent.value !== "") {
-    showLoading.value = true
-    try {
-      await Promise.all([
-        sendEvent("feedback"),
-        sendToLambda("/feedback", {
-          subject: "Uninstall",
-          content: formContent.value,
-        }),
-      ])
-      showSuccess.value = true
-    } catch (error) {
-      showError.value = true
-      console.error(error)
-    } finally {
-      showLoading.value = false
-    }
+  if (!content.value || showLoading.value) return
+  showLoading.value = true
+  showError.value = false
+  try {
+    await sendToLambda("/feedback", { subject: "Uninstall", content: content.value })
+    showSuccess.value = true
+    // Analytics failure must never prompt a second submission.
+    sendEvent("feedback").catch((error) => console.error(error))
+  } catch {
+    showError.value = true
+  } finally {
+    showLoading.value = false
   }
 }
 
@@ -159,41 +178,5 @@ onMounted(() => {
   font-weight: 800;
   line-height: 1.5;
   text-align: center;
-}
-
-.spinner {
-  width: 3.75em;
-  transform-origin: center;
-  animation: rotate 2s linear infinite;
-}
-
-.spinner circle {
-  fill: none;
-  stroke: var(--accent);
-  stroke-width: 2;
-  stroke-dasharray: 1, 200;
-  stroke-dashoffset: 0;
-  stroke-linecap: round;
-  animation: dash 1.5s ease-in-out infinite;
-}
-
-@keyframes rotate {
-  100% {
-    transform: rotate(360deg);
-  }
-}
-
-@keyframes dash {
-  0% {
-    stroke-dasharray: 1, 200;
-    stroke-dashoffset: 0;
-  }
-  50% {
-    stroke-dasharray: 90, 200;
-    stroke-dashoffset: -35px;
-  }
-  100% {
-    stroke-dashoffset: -125px;
-  }
 }
 </style>
