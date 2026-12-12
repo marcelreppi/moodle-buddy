@@ -29,8 +29,12 @@ function coursePage(id: number): string {
 async function openDashboard(setup: {
   storedOptions?: typeof defaultExtensionOptions
   failingCourses?: number[]
+  courseData?: Record<string, unknown>
 }) {
-  const local: Record<string, unknown> = { courseData: {}, options: setup.storedOptions }
+  const local: Record<string, unknown> = {
+    courseData: setup.courseData ?? {},
+    options: setup.storedOptions,
+  }
   const sent: Message[] = []
   const listeners: ((message: Message) => unknown)[] = []
 
@@ -77,6 +81,13 @@ async function openDashboard(setup: {
     async openPopup(): Promise<Message[]> {
       const before = sent.length
       await Promise.all(listeners.map((listener) => listener({ command: COMMANDS.INIT_SCAN })))
+      return sent.slice(before)
+    },
+    /** Sends a message from the popup and returns what the script sent in the next second. */
+    async send(message: Message): Promise<Message[]> {
+      const before = sent.length
+      await Promise.all(listeners.map((listener) => listener(message)))
+      await vi.advanceTimersByTimeAsync(1000)
       return sent.slice(before)
     },
   }
@@ -131,5 +142,37 @@ describe("dashboard scan", () => {
     const messages = await dashboard.openPopup()
 
     expect(messages.map((message) => message.command)).toEqual([COMMANDS.ERROR_VIEW])
+  })
+
+  it("tells the popup that a downloaded course has no new files any more", async () => {
+    // Course 1 was scanned before, when it had no files yet
+    const dashboard = await openDashboard({
+      storedOptions: defaultExtensionOptions,
+      courseData: {
+        [courseLinks[0]]: {
+          seenResources: [],
+          newResources: [],
+          seenActivities: [],
+          newActivities: [],
+        },
+      },
+    })
+    const payload = (messages: Message[], command: string) =>
+      (messages.find((message) => message.command === command) as any)?.[
+        command === COMMANDS.SCAN_RESULT ? "courses" : "course"
+      ]
+
+    const scanned = payload(await dashboard.openPopup(), COMMANDS.SCAN_RESULT)
+    expect(scanned[0].resources.map((r: { isNew: boolean }) => r.isNew)).toEqual([true])
+
+    const messages = await dashboard.send({
+      command: COMMANDS.DASHBOARD_DOWNLOAD_COURSE,
+      link: courseLinks[0],
+    } as Message)
+
+    expect(messages.map((message) => message.command)).toContain(COMMANDS.DOWNLOAD)
+    const updated = payload(messages, COMMANDS.DASHBOARD_UPDATE_COURSE)
+    expect(updated.link).toBe(courseLinks[0])
+    expect(updated.resources.map((r: { isNew: boolean }) => r.isNew)).toEqual([false])
   })
 })
