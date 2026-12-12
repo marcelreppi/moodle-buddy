@@ -1,5 +1,6 @@
 import { expect, test } from "../support/fixtures"
 import type { FolderStructure } from "../../src/types"
+import { MOODLE_ORIGIN } from "../support/site"
 
 const COURSE = "/course/view.php?id=101"
 
@@ -182,6 +183,36 @@ test.describe("download problems", () => {
       "Marine Biology 101/field-guide.pdf",
       "Marine Biology 101/reef-dive.mp4",
     ])
+  })
+
+  test("the login page is not kept in place of a file when the session has ended", async ({
+    extension,
+    moodle,
+  }) => {
+    // Files that a text links directly go to the browser without a look at Moodle's answer.
+    // Without a session Moodle redirects such a request to its login page, which the browser
+    // would save under the name of the file.
+    moodle.override("/pluginfile.php/6008/mod_label/intro/field-guide.pdf", {
+      redirect: `${MOODLE_ORIGIN}/login/index.php`,
+    })
+    const page = await extension.openMoodlePage(COURSE)
+    const popup = await extension.openPopup(page)
+    await popup.waitForScan()
+
+    await popup.download()
+
+    await extension.expectDownloads([
+      "Marine Biology 101/Course syllabus.pdf",
+      "Marine Biology 101/Lecture 1 slides.pdf",
+      "Marine Biology 101/Lecture 2 slides.pdf",
+      "Marine Biology 101/Plankton diagram.png",
+      "Marine Biology 101/Reading pack.zip",
+      "Marine Biology 101/Tide table.pdf",
+      "Marine Biology 101/reef-dive.mp4",
+    ])
+    await expect
+      .poll(() => moodle.backendCalls.find((call) => call.path === "/download")?.payload)
+      .toMatchObject({ fileCount: 7, errorCount: 1 })
   })
 
   test("a file link that cannot be reached does not hold up the other files", async ({

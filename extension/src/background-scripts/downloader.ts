@@ -37,6 +37,49 @@ import { COMMANDS } from "@shared/constants"
 let downloaders: Record<number, Downloader> = {}
 
 const pluginFileURLRegex = /\/pluginfile\.php(\/|\?|$)/i
+// The archive of a folder is also a file that Moodle builds and sends itself
+const folderArchiveURLRegex = /\/mod\/folder\/download_folder\.php(\?|$)/i
+const webPageTypeRegex = /^\s*(text\/html|application\/xhtml\+xml)/i
+
+// Whether a request to Moodle ended on the page where Moodle asks to log in
+function isLoginPage(url: string, moodleURL: string): boolean {
+  return getOrigin(url) === getOrigin(moodleURL) && /\/(login|auth)\//i.test(new URL(url).pathname)
+}
+
+function isMoodleFileURL(url: string): boolean {
+  return pluginFileURLRegex.test(url) || folderArchiveURLRegex.test(url)
+}
+
+/**
+ * Tells why a finished download is not the file that was asked for, or undefined if it is.
+ *
+ * Moodle answers a request for a file that it does not grant (the session has ended, the file
+ * was hidden in the meantime) with a redirect to one of its pages. The browser follows the
+ * redirect and saves that page under the name of the file.
+ */
+export function getWrongContentReason(
+  requestedUrl: string,
+  // Firefox has no finalUrl
+  download: { mime?: string; finalUrl?: string }
+): string | undefined {
+  if (!webPageTypeRegex.test(download.mime ?? "")) return undefined
+  // Only files that Moodle stores are judged, because only their address says what they are
+  if (!isMoodleFileURL(requestedUrl)) return undefined
+
+  const { finalUrl } = download
+  if (!finalUrl) {
+    // Firefox does not tell where the content came from in the end. A web page can then only
+    // be told from a file when the file was not asked for as a web page.
+    const asksForWebPage = /\.x?html?$/i.test(requestedUrl.split(/[?#]/)[0])
+    return asksForWebPage ? undefined : "web page"
+  }
+
+  // A web page that Moodle stores as a file is still sent from a file address
+  if (isMoodleFileURL(finalUrl)) return undefined
+
+  if (isLoginPage(finalUrl, requestedUrl)) return "login page"
+  return getOrigin(finalUrl) === getOrigin(requestedUrl) ? "other Moodle page" : "external page"
+}
 
 interface ResolvedFile {
   url: string
@@ -107,6 +150,8 @@ export class Downloader {
   private interruptReasons: Record<string, number>
   private inProgress: Set<number>
   private finished: number[]
+  // The address each running download was started with
+  private requestedUrls: Map<number, string>
 
   private prepLimit: LimitFunction
   private downloadLimit: LimitFunction
@@ -139,6 +184,7 @@ export class Downloader {
     this.interruptReasons = {}
     this.inProgress = new Set()
     this.finished = []
+    this.requestedUrls = new Map()
 
     // Concurrent download limiting
     this.prepLimit = pLimit(this.options.maxConcurrentDownloads)
@@ -180,20 +226,56 @@ export class Downloader {
   }
 
   async onCompleted(id: number) {
+    const requestedUrl = this.requestedUrls.get(id)
+    this.requestedUrls.delete(id)
+
+    let downloadItem: chrome.downloads.DownloadItem | undefined
     try {
-      const [downloadItem] = await chrome.downloads.search({ id })
-      this.byteCount += downloadItem?.fileSize ?? 0
+      ;[downloadItem] = await chrome.downloads.search({ id })
     } catch (err) {
-      // The size is only used for statistics
+      // Without the details the download counts as it did before they were looked at
       logger.error(err)
     }
+
+    const wrongContent =
+      requestedUrl !== undefined && downloadItem !== undefined
+        ? getWrongContentReason(requestedUrl, downloadItem)
+        : undefined
+    if (requestedUrl !== undefined && wrongContent !== undefined) {
+      // Not the file: nothing is kept, and the file counts as failed. This also holds for a
+      // download that finished while the others were being cancelled.
+      this.inProgress.delete(id)
+      await this.discard(id)
+      const errorMessage = `Got a web page instead of the file: ${wrongContent}`
+      logger.error(errorMessage)
+      sendLog({ errorMessage, url: requestedUrl })
+      await this.onError()
+      return
+    }
+
+    this.byteCount += downloadItem?.fileSize ?? 0
     this.inProgress.delete(id)
     this.finished.push(id)
 
     await this.onUpdate()
   }
 
+  // Deletes what the browser saved for a download and takes it out of the download list
+  private async discard(id: number) {
+    try {
+      await chrome.downloads.removeFile(id)
+    } catch (err) {
+      logger.error(err)
+    }
+    try {
+      await chrome.downloads.erase({ id })
+    } catch (err) {
+      logger.error(err)
+    }
+  }
+
   async onInterrupted(id: number, error?: string) {
+    this.requestedUrls.delete(id)
     // Only the reason codes of the browsers (e.g. NETWORK_FAILED) are counted, never free text
     const reason = error !== undefined && /^[A-Z_]{1,40}$/.test(error) ? error : "UNKNOWN"
     this.interruptReasons[reason] = (this.interruptReasons[reason] ?? 0) + 1
@@ -287,8 +369,9 @@ export class Downloader {
     await this.onUpdate()
   }
 
-  private async onDownloadStart(id: number) {
+  private async onDownloadStart(id: number, url: string) {
     this.inProgress.add(id)
+    this.requestedUrls.set(id, url)
 
     await this.onUpdate()
   }
@@ -376,7 +459,7 @@ export class Downloader {
         try {
           const id = await this.startBrowserDownload(href, filePath)
           logger.debug(`Started download with id ${id} ${filePath}`)
-          await this.onDownloadStart(id)
+          await this.onDownloadStart(id, href)
         } catch (err) {
           await this.onFailure(err, href, filePath)
         }
@@ -593,7 +676,7 @@ export class Downloader {
     if (/^\s*(text\/html|application\/xhtml\+xml)/i.test(contentType)) {
       // A web page was returned instead of a file
       const isMoodlePage = getOrigin(url) === getOrigin(resource.href)
-      if (isMoodlePage && /\/(login|auth)\//i.test(new URL(url).pathname)) {
+      if (isLoginPage(url, resource.href)) {
         throw new UnresolvedFileError("login page")
       }
       if (resource.type === "url") {
@@ -669,6 +752,10 @@ export class Downloader {
     const res = await fetch(href)
     const body = await res.text()
     if (this.isCancelled) return
+    // The login page has no files and would pass as an empty folder
+    if (isLoginPage(res.url || href, href)) {
+      throw new UnresolvedFileError("login page")
+    }
     const { document } = parseHTML(body)
 
     const baseURL = getMoodleBaseURL(res.url)
