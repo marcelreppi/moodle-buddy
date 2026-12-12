@@ -2,9 +2,69 @@ import { parseHTML } from "linkedom"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import defaultExtensionOptions from "@shared/defaultExtensionOptions"
-import { detectPage, getSupportedPage } from "../detector"
+import { detectPage, getPageFromBodyId, getSupportedPage } from "../detector"
+
+describe("getPageFromBodyId", () => {
+  it("reads the dashboard, which is also the type of the course overview since Moodle 4.0", () => {
+    expect(getPageFromBodyId("page-my-index")).toBe("dashboard")
+  })
+
+  it("reads course pages of every format, section pages and the list of resources", () => {
+    expect(getPageFromBodyId("page-course-view-topics")).toBe("course")
+    expect(getPageFromBodyId("page-course-view-weeks")).toBe("course")
+    expect(getPageFromBodyId("page-course-view-tiles")).toBe("course")
+    expect(getPageFromBodyId("page-course-view-section-topics")).toBe("course")
+    expect(getPageFromBodyId("page-course-resources")).toBe("course")
+  })
+
+  it("reads the pages of activity modules except files and folders", () => {
+    expect(getPageFromBodyId("page-mod-assign-view")).toBe("activity")
+    expect(getPageFromBodyId("page-mod-forum-discuss")).toBe("activity")
+    expect(getPageFromBodyId("page-mod-quiz-attempt")).toBe("activity")
+    expect(getPageFromBodyId("page-mod-resource-view")).toBeUndefined()
+    expect(getPageFromBodyId("page-mod-folder-view")).toBeUndefined()
+  })
+
+  it("does not decide for any other page", () => {
+    expect(getPageFromBodyId("page-site-index")).toBeUndefined()
+    expect(getPageFromBodyId("page-user-profile")).toBeUndefined()
+    expect(getPageFromBodyId("page-course-index-category")).toBeUndefined()
+    expect(getPageFromBodyId("page-course-edit")).toBeUndefined()
+    expect(getPageFromBodyId("page-course-overview")).toBeUndefined()
+    expect(getPageFromBodyId("page-local-mycourses-index")).toBeUndefined()
+    expect(getPageFromBodyId("page-")).toBeUndefined()
+    expect(getPageFromBodyId("my-index")).toBeUndefined()
+    expect(getPageFromBodyId("")).toBeUndefined()
+  })
+})
 
 describe("getSupportedPage", () => {
+  it("trusts what the page says about itself over its address", () => {
+    const site = "https://moodle.example.edu/mymoodle"
+    expect(getSupportedPage(`${site}/course/view.php?id=7`, "page-course-view-topics")).toBe(
+      "course"
+    )
+    expect(getSupportedPage(`${site}/mod/quiz/view.php?id=7`, "page-mod-quiz-view")).toBe(
+      "activity"
+    )
+    expect(getSupportedPage(`${site}/my/`, "page-my-index")).toBe("dashboard")
+    expect(getSupportedPage(`${site}/course/view.php?name=Algebra`, "page-course-view-weeks")).toBe(
+      "course"
+    )
+  })
+
+  it("goes by the address when the page names no supported type", () => {
+    const site = "https://moodle.example.edu"
+    expect(getSupportedPage(`${site}/course/view.php?id=7`, "")).toBe("course")
+    expect(getSupportedPage(`${site}/local/mycourses/`, "page-local-mycourses-index")).toBe(
+      "dashboard"
+    )
+    expect(getSupportedPage(`${site}/user/profile.php?id=7`, "page-user-profile")).toBeUndefined()
+    expect(getSupportedPage(`${site}/mod/folder/view.php?id=7`, "page-mod-folder-view")).toBe(
+      undefined
+    )
+  })
+
   it("detects a full course", () => {
     expect(getSupportedPage("https://moodle.example.edu/course/view.php?id=4822")).toBe("course")
   })
@@ -93,9 +153,10 @@ describe("getSupportedPage", () => {
 
 describe("detectPage", () => {
   const storedURL = "https://moodle.example.edu/my"
+  let detectedPage: ReturnType<typeof detectPage>
 
   /** Opens a Moodle page at the given address and returns the default Moodle URL stored after. */
-  async function visit(href: string): Promise<string> {
+  async function visit(href: string, bodyId = ""): Promise<string> {
     const storage = {
       nUpdates: 0,
       options: { ...defaultExtensionOptions, defaultMoodleURL: storedURL },
@@ -111,11 +172,11 @@ describe("detectPage", () => {
     })
     vi.stubGlobal(
       "document",
-      parseHTML('<html><body><div id="region-main"></div></body></html>').document
+      parseHTML(`<html><body id="${bodyId}"><div id="region-main"></div></body></html>`).document
     )
     vi.stubGlobal("location", { href })
 
-    detectPage()
+    detectedPage = detectPage()
     await new Promise((resolve) => setTimeout(resolve, 0))
 
     return storage.options.defaultMoodleURL
@@ -132,6 +193,20 @@ describe("detectPage", () => {
     expect(await visit("https://mymoodle.example.edu/mod/quiz/view.php?id=7")).toBe(
       "https://mymoodle.example.edu/my"
     )
+  })
+
+  it("reads the type of the page from the body of the document", async () => {
+    await visit(
+      "https://moodle.example.edu/mymoodle/course/view.php?id=7",
+      "page-course-view-topics"
+    )
+    expect(detectedPage).toBe("course")
+
+    await visit("https://moodle.example.edu/mymoodle/course/view.php?id=7")
+    expect(detectedPage).toBe("course")
+
+    await visit("https://moodle.example.edu/local/home/index.php", "page-my-index")
+    expect(detectedPage).toBe("dashboard")
   })
 
   it("keeps the stored URL on pages that do not reveal the address of the site", async () => {

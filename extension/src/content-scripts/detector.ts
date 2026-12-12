@@ -37,10 +37,50 @@ async function setDefaultMoodleURL() {
   } satisfies Partial<ExtensionStorage>)
 }
 
-// The addresses under which Moodle itself serves the dashboard
+/**
+ * Reads the kind of page from what Moodle says about the page itself.
+ *
+ * Moodle writes the type of every page into the id of the body element: "page-" followed by
+ * the path of the script inside the Moodle folder with "-" for "/", for example
+ * "page-mod-quiz-view" for /mod/quiz/view.php (lib/pagelib.php: initialise_default_pagetype
+ * and magic_get_bodyid). Unlike the address, it does not contain the folder Moodle is
+ * installed in or anything from the query.
+ *
+ * These scripts set a type of their own. Read from the Moodle source of 3.9 to 5.3 and of the
+ * development branch:
+ *   my/index.php, my/courses.php (since 4.0)   "my-index"
+ *   course/view.php                             "course-view-<format>"
+ *   course/section.php (since 4.4)              "course-view-section-<format>"
+ *
+ * Returns undefined for every other page and for themes that do not write the id.
+ */
+export function getPageFromBodyId(bodyId: string): SupportedPage | undefined {
+  const pageType = bodyId.match(/^page-(.+)$/)?.[1]
+  if (pageType === undefined) return undefined
+
+  if (pageType === "my-index") return "dashboard"
+
+  if (/^course-(view(-.+)?|resources)$/.test(pageType)) return "course"
+
+  // Every script of an activity module except files and folders, like the address check below
+  if (/^mod-(?!resource|folder)[a-z][a-z0-9_]*-/.test(pageType)) return "activity"
+
+  return undefined
+}
+
+// The addresses under which Moodle serves the dashboard: /my/ runs my/index.php in every
+// version, my/courses.php exists since Moodle 4.0
 const dashboardPathRegex = /\/my(\/|\/index\.php|\/courses\.php)?$/i
 
-export function getSupportedPage(href = location.href): SupportedPage | undefined {
+/**
+ * Tells which kind of supported page this is. The id of the body element decides if it names
+ * one. The address is only used for pages without such an id and for pages that are not part
+ * of Moodle itself, such as the course overview of a plugin under /local/mycourses.
+ */
+export function getSupportedPage(href = location.href, bodyId = ""): SupportedPage | undefined {
+  const declaredPage = getPageFromBodyId(bodyId)
+  if (declaredPage !== undefined) return declaredPage
+
   // The dashboard pattern matches "/my" anywhere in the address
   const matchesDashboardPattern = Boolean(href.match(getURLRegex("dashboard")))
 
@@ -106,7 +146,7 @@ export function detectPage(): SupportedPage | undefined {
 
   if (isMoodlePage) {
     setDefaultMoodleURL()
-    page = getSupportedPage()
+    page = getSupportedPage(location.href, document.body?.id ?? "")
     logger.debug({ supportedPage: page })
   }
 
