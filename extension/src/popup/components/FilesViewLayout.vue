@@ -176,6 +176,8 @@
       >
         Download
       </button>
+
+      <login-required-hint v-if="loginRequired" class="w-5/6 mt-4"></login-required-hint>
     </div>
 
     <detail-overlay
@@ -189,6 +191,7 @@
 <script setup lang="ts">
 import { computed, onUpdated, ref } from "vue"
 import DetailOverlay from "./DetailOverlay.vue"
+import LoginRequiredHint from "./LoginRequiredHint.vue"
 import ProgressBar from "./ProgressBar.vue"
 import SelectionTab from "./SelectionTab.vue"
 import defaultExtensionOptions from "@shared/defaultExtensionOptions"
@@ -286,6 +289,8 @@ const toggleDetails = (onlyNew = false) => {
 
 // Download functionality
 const downloadInProgress = ref(false)
+// Stays after the download has ended, because the progress is only shown for a moment
+const loginRequired = ref(false)
 const progressBar = ref<InstanceType<typeof ProgressBar> | null>(null)
 const onDownloadFinished = () => {
   setTimeout(() => {
@@ -314,6 +319,7 @@ const disableDownload = computed(() => {
 
 const onDownload = () => {
   downloadInProgress.value = true
+  loginRequired.value = false
 
   emit("download", selectedResources.value)
 
@@ -350,9 +356,13 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
   }
 
   if (command === COMMANDS.DOWNLOAD_PROGRESS) {
-    const { completed, total, errors } = message as DownloadProgressMessage
+    const progress = message as DownloadProgressMessage
+    const { completed, total, errors } = progress
     const progressBarRef = progressBar.value as any
     progressBarRef.setProgress(total, completed, errors)
+    if (progress.loginRequired) {
+      loginRequired.value = true
+    }
   }
 })
 

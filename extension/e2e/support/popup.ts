@@ -48,6 +48,11 @@ export class PopupPage {
     return this.page.getByLabel(/\d+ file\(s\)/)
   }
 
+  /** Stays after a download in which Moodle answered a file with its login page */
+  get loginRequiredHint(): Locator {
+    return this.page.getByRole("alert").filter({ hasText: "Moodle asked you to log in again" })
+  }
+
   get foldersCheckbox(): Locator {
     return this.page.getByLabel(/\d+ folder\(s\)/)
   }

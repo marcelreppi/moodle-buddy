@@ -212,3 +212,68 @@ describe("A folder whose page is answered with the login page", () => {
     )
   })
 })
+
+describe("The progress that the popup receives", () => {
+  it("says that Moodle asked to log in when a download turned out to be the login page", async () => {
+    browserSaved({ 1: LOGIN_PAGE })
+    await startDownloadByMessage([pluginFile({ href: FILE })])
+    await waitForDownloads(1)
+    expect(lastProgress()).toMatchObject({ loginRequired: false })
+
+    await complete(1)
+
+    await vi.waitFor(() => {
+      expect(lastProgress()).toMatchObject({ isDone: true, loginRequired: true })
+    })
+  })
+
+  it("says that Moodle asked to log in when a page was answered with the login page", async () => {
+    const folder = folderResource()
+    mockFetch({ [folder.href]: { url: `${MOODLE}/login/index.php`, body: htmlPage("") } })
+
+    await startDownloadByMessage([folder])
+
+    await vi.waitFor(() => {
+      expect(lastProgress()).toMatchObject({ isDone: true, loginRequired: true })
+    })
+  })
+
+  it("keeps saying it while the other files arrive", async () => {
+    const second = `${MOODLE}/pluginfile.php/12/mod_label/intro/slides.pdf`
+    browserSaved({ 1: LOGIN_PAGE, 2: { mime: "application/pdf", finalUrl: second } })
+    await startDownloadByMessage([pluginFile({ href: FILE }), pluginFile({ href: second })])
+    await waitForDownloads(2)
+
+    await complete(1)
+    await complete(2)
+
+    await vi.waitFor(() => {
+      expect(lastProgress()).toMatchObject({ isDone: true, completed: 1, loginRequired: true })
+    })
+  })
+
+  it("does not say it when a file failed for another reason", async () => {
+    const finalUrl = `${MOODLE}/course/view.php?id=1`
+    browserSaved({ 1: { mime: "text/html", finalUrl } })
+    await startDownloadByMessage([pluginFile({ href: FILE })])
+    await waitForDownloads(1)
+
+    await complete(1)
+
+    await vi.waitFor(() => {
+      expect(lastProgress()).toMatchObject({ isDone: true, errors: 1, loginRequired: false })
+    })
+  })
+
+  it("does not say it when all files arrived", async () => {
+    browserSaved({ 1: { mime: "application/pdf", finalUrl: FILE } })
+    await startDownloadByMessage([pluginFile({ href: FILE })])
+    await waitForDownloads(1)
+
+    await complete(1)
+
+    await vi.waitFor(() => {
+      expect(lastProgress()).toMatchObject({ isDone: true, completed: 1, loginRequired: false })
+    })
+  })
+})

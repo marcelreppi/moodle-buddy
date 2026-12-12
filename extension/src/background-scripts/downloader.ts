@@ -120,8 +120,11 @@ interface ResolvedFile {
 
 // A file request did not lead to a file
 class UnresolvedFileError extends Error {
+  readonly reason: NoFileReason | `HTTP ${number}`
+
   constructor(reason: NoFileReason | `HTTP ${number}`) {
     super(`Could not resolve file: ${reason}`)
+    this.reason = reason
   }
 }
 
@@ -183,6 +186,8 @@ export class Downloader {
   // The running downloads of the browser, each with the address it was started with
   private inProgress: Map<number, string>
   private finished: number[]
+  // Moodle answered a request for a file with its login page
+  private loginRequired: boolean
 
   private prepLimit: LimitFunction
   private downloadLimit: LimitFunction
@@ -215,6 +220,7 @@ export class Downloader {
     this.interruptReasons = {}
     this.inProgress = new Map()
     this.finished = []
+    this.loginRequired = false
 
     // Concurrent download limiting
     this.prepLimit = pLimit(this.options.maxConcurrentDownloads)
@@ -292,6 +298,7 @@ export class Downloader {
     const errorMessage = `Got a web page instead of the file: ${reason}`
     logger.error(errorMessage)
     sendLog({ errorMessage, url: requestedUrl })
+    this.noteLoginPage(reason)
     await this.onError()
   }
 
@@ -306,6 +313,13 @@ export class Downloader {
       await chrome.downloads.erase({ id })
     } catch (err) {
       logger.error(err)
+    }
+  }
+
+  // Remembers that Moodle asked to log in, which the popup tells the user
+  private noteLoginPage(reason: string) {
+    if (reason === NO_FILE_REASON.LOGIN_PAGE) {
+      this.loginRequired = true
     }
   }
 
@@ -337,6 +351,9 @@ export class Downloader {
 
     const errorMessage = err instanceof Error ? err.message : String(err)
     sendLog({ errorMessage, url, fileName })
+    if (err instanceof UnresolvedFileError) {
+      this.noteLoginPage(err.reason)
+    }
     await this.onError()
   }
 
@@ -455,6 +472,7 @@ export class Downloader {
         total: this.fileCount,
         errors,
         isDone: this.isDone(),
+        loginRequired: this.loginRequired,
       } satisfies DownloadProgressMessage)
 
       // Nobody listens while the popup is closed

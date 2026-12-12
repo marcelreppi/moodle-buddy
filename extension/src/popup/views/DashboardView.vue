@@ -24,6 +24,7 @@
       >
         Download all
       </button>
+      <login-required-hint v-if="loginRequired" class="w-5/6 mt-3"></login-required-hint>
     </template>
   </div>
 </template>
@@ -40,6 +41,7 @@ import {
   ScanInProgressMessage,
 } from "@types"
 import CourseCard from "../components/CourseCard.vue"
+import LoginRequiredHint from "../components/LoginRequiredHint.vue"
 import ProgressBar from "../components/ProgressBar.vue"
 import { activeTab } from "../state"
 import logger from "@shared/logger"
@@ -50,6 +52,8 @@ const courses = ref<DashboardCourseData[]>()
 const progressBar = ref<InstanceType<typeof ProgressBar> | null>(null)
 
 const downloadAllInProgress = ref(false)
+// Stays after a download has ended, because the card of a course forgets its download
+const loginRequired = ref(false)
 let downloadState = reactive<Record<string, DownloadProgressMessage | undefined>>({})
 
 const sortCoursesByNewestResourcesAndActivities = () => {
@@ -85,6 +89,7 @@ async function onDownloadAll() {
 
   // Initialize download state
   downloadAllInProgress.value = true
+  loginRequired.value = false
   Object.keys(downloadState).forEach((key) => {
     Object.assign(downloadState, { [key]: undefined })
   })
@@ -160,6 +165,10 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
     Object.assign(downloadState, {
       [downloadProgressMessage.courseLink]: downloadProgressMessage,
     })
+
+    if (downloadProgressMessage.loginRequired) {
+      loginRequired.value = true
+    }
 
     if (downloadProgressMessage.isDone) {
       setTimeout(

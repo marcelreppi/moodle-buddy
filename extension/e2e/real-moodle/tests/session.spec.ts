@@ -1,7 +1,7 @@
 import { downloadReport } from "../support/downloads"
 import { expect, test } from "../support/realMoodle"
 
-test("saves nothing when the session has ended before the download", async ({
+test("saves nothing and tells why when the session has ended before the download", async ({
   student,
   extension,
   moodle,
@@ -21,4 +21,5 @@ test("saves nothing when the session has ended before the download", async ({
   expect(extension.downloadedFiles(), "login pages saved as files").toEqual([])
   expect(report.fileCount).toBe(0)
   expect(report.errorCount).toBe(resourceCount)
+  await expect(popup.loginRequiredHint).toBeVisible()
 })

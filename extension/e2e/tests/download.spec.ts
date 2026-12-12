@@ -183,6 +183,9 @@ test.describe("download problems", () => {
       "Marine Biology 101/field-guide.pdf",
       "Marine Biology 101/reef-dive.mp4",
     ])
+    // A missing file is no reason to send the student to the login page
+    await expect(popup.downloadButton).toBeVisible()
+    await expect(popup.loginRequiredHint).toBeHidden()
   })
 
   test("the login page is not kept in place of a file when the session has ended", async ({
@@ -213,6 +216,9 @@ test.describe("download problems", () => {
     await expect
       .poll(() => moodle.backendCalls.find((call) => call.path === "/download")?.payload)
       .toMatchObject({ fileCount: 7, errorCount: 1 })
+    // The progress disappears a moment after the download, the reason for the missing file stays
+    await expect(popup.downloadButton).toBeVisible()
+    await expect(popup.loginRequiredHint).toBeVisible()
   })
 
   test("a file link that cannot be reached does not hold up the other files", async ({
