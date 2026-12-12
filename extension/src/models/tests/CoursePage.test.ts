@@ -133,6 +133,35 @@ describe("CoursePage", () => {
       },
     ])
   })
+
+  it("only lists URL resources that point to a file", async () => {
+    const icons = "https://moodle.example.edu/theme/image.php/boost"
+    const url = (id: number, name: string, icon: string) => `
+      <li id="module-${id}" class="activity url modtype_url">
+        <a href="https://moodle.example.edu/mod/url/view.php?id=${id}">
+          <img class="activityicon" src="${icons}/${icon}" />
+          <span class="instancename">${name}</span>
+        </a>
+      </li>`
+    const document = createDocument(`
+      <main id="region-main">
+        <section id="section-1" aria-label="Week 1">
+          ${url(1, "Website on Moodle 3", "url/1/icon")}
+          ${url(2, "Paper on Moodle 3", "core/1/f/pdf-24")}
+          ${url(3, "Website on Moodle 4", "url/1/monologo?filtericon=1")}
+          ${url(4, "Paper on Moodle 4", "core/1/f/pdf?filtericon=1")}
+        </section>
+      </main>
+    `)
+    const course = new CoursePage(courseLink, document, { ...defaultExtensionOptions })
+
+    await course.scan(createMemoryPageStorage(createStorage()))
+
+    expect(course.resources.map((r) => [r.type, r.name])).toEqual([
+      ["url", "Paper on Moodle 3"],
+      ["url", "Paper on Moodle 4"],
+    ])
+  })
 })
 
 describe("CoursePage in the tiles format", () => {

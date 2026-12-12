@@ -51,23 +51,6 @@ const isCoursePage = (page: string) => /^course-(topics|weeks)$/.test(page)
 
 export const knownIssues: KnownIssue[] = [
   {
-    id: "url-website-as-file",
-    summary: "URL resources that point to a website are listed as downloadable files",
-    // Moodle 4.0 and newer, both themes.
-    applies: ({ version, page }) =>
-      versionNumber(version) >= 400 && (isCoursePage(page) || page === "section-paged-folders"),
-    checks: ["url resources"],
-    markup:
-      "MoodlePage.addURLNode tells a link to a website from a link to a file by the name of " +
-      'the activity icon: "icon" means website. Since Moodle 4.0 the URL module icon is ' +
-      '".../theme/image.php/boost/url/<rev>/monologo?filtericon=1", so the last path segment is ' +
-      'never "icon" and every URL resource counts as a file. A URL that points to a PDF still ' +
-      'gets ".../core/<rev>/f/pdf?filtericon=1".',
-    fix:
-      'Treat the icon as a file icon only when its path contains "/f/" (the file type icons), ' +
-      'instead of comparing the last segment with "icon".',
-  },
-  {
     id: "inline-folder-files-twice",
     summary: "Files of a folder shown inline on the course page are listed twice",
     // Every version, both themes.
