@@ -165,6 +165,136 @@ describe("custom selectors", () => {
   )
 })
 
+describe("course name and short name from the breadcrumb", () => {
+  function createDocument(items: string): Document {
+    return parseHTML(`
+      <html><body>
+        <div id="page-navbar"><nav><ol class="breadcrumb">${items}</ol></nav></div>
+        <div id="region-main"></div>
+      </body></html>
+    `).document as unknown as Document
+  }
+
+  const read = (document: Document) => [
+    parseCourseNameFromNavBar(document, defaultExtensionOptions),
+    parseCourseShortcutFromNavBar(document, defaultExtensionOptions),
+  ]
+
+  it("reads a trail that starts at the course", () => {
+    // Boost since Moodle 4.0
+    const document = createDocument(`
+      <li class="breadcrumb-item">
+        <a href="https://moodle.example.edu/course/view.php?id=2#section-3" title="Physics 1">PHY1</a>
+      </li>
+      <li class="breadcrumb-item"><span>Course information</span></li>
+    `)
+
+    expect(read(document)).toEqual(["Physics 1", "PHY1"])
+  })
+
+  it("finds the course in a trail that starts at the dashboard", () => {
+    // Classic, and Boost before Moodle 4.0
+    const document = createDocument(`
+      <li class="breadcrumb-item"><a href="https://moodle.example.edu/my/">Dashboard</a></li>
+      <li class="breadcrumb-item">My courses</li>
+      <li class="breadcrumb-item">
+        <a href="https://moodle.example.edu/course/view.php?id=2" title="Physics 1"> PHY1 </a>
+      </li>
+      <li class="breadcrumb-item">
+        <a href="https://moodle.example.edu/course/view.php?id=2#section-3">Week 3</a>
+      </li>
+      <li class="breadcrumb-item">
+        <a href="https://moodle.example.edu/mod/page/view.php?id=16" aria-current="page" title="Page">
+          Course information
+        </a>
+      </li>
+    `)
+
+    expect(read(document)).toEqual(["Physics 1", "PHY1"])
+  })
+
+  it("does not take a category for the course", () => {
+    const document = createDocument(`
+      <li class="breadcrumb-item"><a href="https://moodle.example.edu/my/">Dashboard</a></li>
+      <li class="breadcrumb-item">
+        <a href="https://moodle.example.edu/course/index.php?categoryid=2">Science</a>
+      </li>
+      <li class="breadcrumb-item">
+        <a href="https://moodle.example.edu/course/view.php?id=2" title="Physics 1">PHY1</a>
+      </li>
+    `)
+
+    expect(read(document)).toEqual(["Physics 1", "PHY1"])
+  })
+
+  it("keeps reading the first item of a trail without a link to the course", () => {
+    const document = createDocument(`
+      <li><a title="Physics 1">PHY1</a></li>
+      <li><a href="https://moodle.example.edu/mod/page/view.php?id=16">Course information</a></li>
+    `)
+
+    expect(read(document)).toEqual(["Physics 1", "PHY1"])
+  })
+})
+
+describe("parseSectionName", () => {
+  function sectionName(sectionAttributes: string): string {
+    const { document } = parseHTML(`
+      <html><body><div id="region-main">
+        <li id="section-1" ${sectionAttributes}>
+          <a id="file" href="https://moodle.example.edu/mod/resource/view.php?id=1">Notes</a>
+        </li>
+      </div></body></html>
+    `)
+    return parseSectionName(
+      document.getElementById("file") as unknown as HTMLElement,
+      document as unknown as Document,
+      defaultExtensionOptions
+    )
+  }
+
+  it("reads the label of a section", () => {
+    expect(sectionName('aria-label="Files &amp; Documents"')).toBe("Files & Documents")
+  })
+
+  it("reads a label that Moodle 3 escaped twice", () => {
+    expect(sectionName('aria-label="Files &amp;amp; Documents"')).toBe("Files & Documents")
+    expect(
+      sectionName('aria-label="1 &amp;lt; 2 &amp;gt; 0, &amp;quot;Q&amp;amp;A&amp;quot;"')
+    ).toBe('1 < 2 > 0, "Q&A"')
+    expect(sectionName('aria-label="Today&amp;#039;s files"')).toBe("Today's files")
+  })
+
+  it("keeps naming a section without a heading of its own after the first heading inside it", () => {
+    // Seen in courses in the tiles format with subsections. The name is not the one Moodle
+    // shows, but the page does not print the real one, and "Unknown Section" would be worse.
+    const { document } = parseHTML(`
+      <html><body><div id="region-main">
+        <li id="section-zero-container" data-sectionname="General">
+          <a id="file" href="https://moodle.example.edu/mod/resource/view.php?id=1">Notes</a>
+          <ul>
+            <li id="module-2" class="activity subsection modtype_subsection">
+              <ul>
+                <li id="section-4" class="section delegated-section" data-sectionname="Lab 1">
+                  <h3 class="sectionname">Lab 1</h3>
+                </li>
+              </ul>
+            </li>
+          </ul>
+        </li>
+      </div></body></html>
+    `)
+
+    expect(
+      parseSectionName(
+        document.getElementById("file") as unknown as HTMLElement,
+        document as unknown as Document,
+        defaultExtensionOptions
+      )
+    ).toBe("Lab 1")
+  })
+})
+
 describe("parseActivityNameFromNode", () => {
   function activity(instanceName: string): HTMLElement {
     const { document } = parseHTML(`

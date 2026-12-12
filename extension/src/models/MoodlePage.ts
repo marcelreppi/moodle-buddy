@@ -17,16 +17,6 @@ import {
   markResourcesAsSeen,
 } from "../tracking/tracking"
 
-async function getLastModifiedHeader(href: string, options: ExtensionOptions) {
-  if (!options.detectFileUpdates) return
-
-  const headResponse = await fetch(href, {
-    method: "HEAD",
-  })
-  const lastModified = headResponse.headers.get("last-modified")
-  return lastModified ?? undefined
-}
-
 const courseURLRegex = getURLRegex("course")
 
 class MoodlePage {
@@ -43,6 +33,9 @@ class MoodlePage {
   resources: Resource[]
   activities: Activity[]
   sectionIndices: Record<string, number>
+
+  /** Files whose date could not be looked up in this scan. */
+  private unknownLastModified = new Set<string>()
 
   constructor(link: string, HTMLDocument: Document, options: ExtensionOptions) {
     this.link = link
@@ -76,12 +69,35 @@ class MoodlePage {
     return parser.parseSectionName(node, this.HTMLDocument, this.options)
   }
 
-  protected getSectionIndex(section: string): number {
+  protected getSectionIndex(section: string, node: HTMLElement): number {
     if (this.sectionIndices[section] === undefined) {
       this.sectionIndices[section] = Object.keys(this.sectionIndices).length
     }
 
     return this.sectionIndices[section] + 1
+  }
+
+  /**
+   * Asks Moodle when a file was last changed. Only done when the user wants updated files to
+   * be detected.
+   *
+   * The request can fail without anything being wrong with the course: the link of a URL
+   * activity leads to another website, whose answer the browser does not let a page read, or
+   * the network drops the request. The scan goes on without the date in that case.
+   */
+  private async getLastModifiedHeader(href: string): Promise<string | undefined> {
+    if (!this.options.detectFileUpdates) return undefined
+
+    try {
+      const headResponse = await fetch(href, {
+        method: "HEAD",
+      })
+      return headResponse.headers.get("last-modified") ?? undefined
+    } catch (error) {
+      logger.debug(`Could not look up the date of ${href}`, error)
+      this.unknownLastModified.add(href)
+      return undefined
+    }
   }
 
   protected addResource(resource: Resource): void {
@@ -93,7 +109,7 @@ class MoodlePage {
     if (href === "") return
 
     const section = this.getSectionName(node)
-    const sectionIndex = this.getSectionIndex(section)
+    const sectionIndex = this.getSectionIndex(section, node)
     const resource: FileResource = {
       href,
       name: parser.parseFileNameFromNode(node),
@@ -103,7 +119,7 @@ class MoodlePage {
       isUpdated: false,
       resourceIndex: this.resources.length + 1,
       sectionIndex,
-      lastModified: await getLastModifiedHeader(href, this.options),
+      lastModified: await this.getLastModifiedHeader(href),
     }
 
     this.addResource(resource)
@@ -118,7 +134,7 @@ class MoodlePage {
     if (detectedURLs.includes(href)) return
 
     const section = this.getSectionName(node)
-    const sectionIndex = this.getSectionIndex(section)
+    const sectionIndex = this.getSectionIndex(section, node)
     const resource: FileResource = {
       href,
       name: parser.parseFileNameFromPluginFileURL(href),
@@ -129,7 +145,7 @@ class MoodlePage {
       isUpdated: false,
       resourceIndex: this.resources.length + 1,
       sectionIndex,
-      lastModified: await getLastModifiedHeader(href, this.options),
+      lastModified: await this.getLastModifiedHeader(href),
     }
 
     this.addResource(resource)
@@ -150,7 +166,7 @@ class MoodlePage {
     if (href === "") return
 
     const section = this.getSectionName(node)
-    const sectionIndex = this.getSectionIndex(section)
+    const sectionIndex = this.getSectionIndex(section, node)
     const resourceNode: FileResource = {
       href,
       name: parser.parseFileNameFromNode(node),
@@ -160,7 +176,7 @@ class MoodlePage {
       isUpdated: false,
       resourceIndex: this.resources.length + 1,
       sectionIndex,
-      lastModified: await getLastModifiedHeader(href, this.options),
+      lastModified: await this.getLastModifiedHeader(href),
     }
 
     this.addResource(resourceNode)
@@ -170,7 +186,7 @@ class MoodlePage {
     const href = parser.parseURLFromNode(node, "folder", this.options)
 
     const section = this.getSectionName(node)
-    const sectionIndex = this.getSectionIndex(section)
+    const sectionIndex = this.getSectionIndex(section, node)
     const resource: FolderResource = {
       href,
       name: parser.parseFileNameFromNode(node),
@@ -213,7 +229,7 @@ class MoodlePage {
     }
 
     if (resource.href !== "") {
-      resource.lastModified = await getLastModifiedHeader(resource.href, this.options)
+      resource.lastModified = await this.getLastModifiedHeader(resource.href)
     }
 
     this.addResource(resource)
@@ -225,7 +241,7 @@ class MoodlePage {
     }
 
     const section = this.getSectionName(node)
-    const sectionIndex = this.getSectionIndex(section)
+    const sectionIndex = this.getSectionIndex(section, node)
     const href = parser.parseURLFromNode(node, "activity", this.options)
     if (href === "") return
 
@@ -252,6 +268,7 @@ class MoodlePage {
     this.resources = []
     this.activities = []
     this.sectionIndices = {}
+    this.unknownLastModified = new Set()
 
     this.options = options
 
@@ -350,6 +367,14 @@ class MoodlePage {
     }
 
     await this.detectResourcesAndActivities(await storage.getOptions())
+
+    // A file whose date could not be looked up this time is not reported as updated: it keeps
+    // the date that is known from earlier scans.
+    for (const resource of this.resources) {
+      if (this.unknownLastModified.has(resource.href)) {
+        resource.lastModified = storedPageData?.lastModifiedHeaders?.[resource.href]
+      }
+    }
 
     const { resources, activities, data } = applyTracking(this, storedPageData, this.options)
     this.resources = resources

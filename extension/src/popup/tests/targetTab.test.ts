@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { getTargetTab, parseTargetTabId } from "../targetTab"
+import { getTargetTab, parseTargetTabId, requestTabState } from "../targetTab"
 
 describe("parseTargetTabId", () => {
   it("returns undefined without the parameter", () => {
@@ -58,5 +58,71 @@ describe("getTargetTab", () => {
     })
 
     expect(await getTargetTab("?tabId=42")).toBe(activeTab)
+  })
+})
+
+describe("requestTabState", () => {
+  const originalChrome = chrome
+  const noReceiver = new Error("Could not establish connection. Receiving end does not exist.")
+
+  function stubTabs(sendMessage: () => Promise<unknown>, statuses: string[]) {
+    const tabs = {
+      sendMessage: vi.fn(sendMessage),
+      get: vi.fn(async () => ({ id: 42, status: statuses.shift() ?? "complete" })),
+    }
+    vi.stubGlobal("chrome", { ...originalChrome, tabs })
+    return tabs
+  }
+
+  afterEach(() => {
+    vi.stubGlobal("chrome", originalChrome)
+  })
+
+  it("asks the content script of the tab for the state", async () => {
+    const tabs = stubTabs(async () => undefined, [])
+
+    expect(await requestTabState(42, 0)).toBe(true)
+    expect(tabs.sendMessage).toHaveBeenCalledTimes(1)
+    expect(tabs.sendMessage).toHaveBeenCalledWith(42, { command: "GET_STATE" })
+  })
+
+  it("reports a tab without a content script", async () => {
+    const tabs = stubTabs(async () => {
+      throw noReceiver
+    }, ["complete"])
+
+    expect(await requestTabState(42, 0)).toBe(false)
+    // Asked once more, in case the content script was just about to start
+    expect(tabs.sendMessage).toHaveBeenCalledTimes(2)
+  })
+
+  it("waits for the content script of a page that is still loading", async () => {
+    let attempts = 0
+    const tabs = stubTabs(async () => {
+      attempts += 1
+      if (attempts < 4) throw noReceiver
+    }, ["loading", "loading", "loading"])
+
+    expect(await requestTabState(42, 0)).toBe(true)
+    expect(tabs.sendMessage).toHaveBeenCalledTimes(4)
+  })
+
+  it("gives up on a page that never finishes loading", async () => {
+    const tabs = stubTabs(async () => {
+      throw noReceiver
+    }, [])
+    tabs.get.mockResolvedValue({ id: 42, status: "loading" })
+
+    expect(await requestTabState(42, 0, 5)).toBe(false)
+    expect(tabs.sendMessage).toHaveBeenCalledTimes(5)
+  })
+
+  it("reports a tab that was closed in the meantime", async () => {
+    const tabs = stubTabs(async () => {
+      throw noReceiver
+    }, [])
+    tabs.get.mockRejectedValue(new Error("No tab with id: 42."))
+
+    expect(await requestTabState(42, 0)).toBe(false)
   })
 })

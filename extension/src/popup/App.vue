@@ -33,7 +33,7 @@
 
 <script setup lang="ts">
 import { ref, computed } from "vue"
-import { Message, StateMessage, SupportedPage } from "@types"
+import { ExtensionStorage, Message, StateMessage, SupportedPage } from "@types"
 import {
   activeTab,
   options,
@@ -41,11 +41,10 @@ import {
   userHasRated,
   totalDownloadedFiles,
   rateHintLevel,
-  updateState,
 } from "./state"
 
 import { isDev, isFirefox } from "@shared/helpers"
-import { getTargetTab } from "./targetTab"
+import { getTargetTab, requestTabState } from "./targetTab"
 import DevTools from "./components/DevTools.vue"
 import CourseView from "./views/CourseView.vue"
 import VideoServiceView from "./views/VideoServiceView.vue"
@@ -91,15 +90,28 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
   showLoading.value = false
 })
 
-getTargetTab().then((tab) => {
+// A tab without a content script cannot report its state. It is shown like any other page
+// that is not a Moodle page, with what the popup can read from the storage itself.
+async function showUnsupportedPage() {
+  const storage = (await chrome.storage.local.get()) as ExtensionStorage
+  page.value = undefined
+  options.value = storage.options
+  nUpdates.value = storage.nUpdates ?? 0
+  showLoading.value = false
+}
+
+getTargetTab().then(async (tab) => {
   activeTab.value = tab
 
-  if (activeTab.value?.id) {
-    updateState()
-    chrome.tabs.sendMessage(activeTab.value.id, {
-      command: COMMANDS.TRACK_PAGE_VIEW,
-    } satisfies Message)
+  const tabId = activeTab.value?.id
+  if (tabId === undefined || !(await requestTabState(tabId))) {
+    await showUnsupportedPage()
+    return
   }
+
+  chrome.tabs.sendMessage(tabId, {
+    command: COMMANDS.TRACK_PAGE_VIEW,
+  } satisfies Message)
 })
 </script>
 

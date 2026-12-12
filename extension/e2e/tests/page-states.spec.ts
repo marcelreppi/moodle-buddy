@@ -49,15 +49,13 @@ test.describe("pages the extension has nothing to offer on", () => {
   })
 
   test("a tab that extensions cannot run in", async ({ extension }) => {
-    // BUG: on tabs without the content script (new tab page, chrome:// pages, the web store,
-    // the extension's own pages) the popup asks the tab for its state, gets no answer and shows
-    // the loading spinner forever instead of "This is an unsupported webpage".
-    test.fail()
-
+    // No content script runs on the new tab page, chrome:// pages, the web store and the
+    // extension's own pages, so the popup gets no answer from the tab.
     const page = await extension.openOptionsPage()
     const popup = await extension.openPopup(page)
 
     await expect(popup.unsupportedView).toBeVisible({ timeout: 5000 })
+    await expect(popup.loadingSpinner).toBeHidden()
   })
 })
 

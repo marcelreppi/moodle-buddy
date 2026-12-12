@@ -115,17 +115,12 @@ test.describe("on a later visit", () => {
     await expect(popup.page.getByRole("button", { name: "Download all" })).toBeEnabled()
     // Downloaded files count as seen
     await expect.poll(() => extension.badgeText(page)).toBe("")
+    await expect(popup.courseCard("Statistics Basics")).toContainText("No new updates")
   })
 
   test("stops announcing a new file once the whole course was downloaded", async ({
     extension,
   }) => {
-    // BUG: after "Download course" (and "Download all") the content script marks the files as
-    // seen and clears the number on the extension icon, but it does not tell the popup. The card
-    // keeps saying "1 new resource" and offering "Download new resources" until the popup is
-    // closed and opened again.
-    test.fail()
-
     const page = await extension.openMoodlePage(DASHBOARD)
     const popup = await extension.openPopup(page)
     await popup.waitForCourses()

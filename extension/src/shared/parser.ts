@@ -114,6 +114,19 @@ export function parseCourseNameFromCoursePage(
   return "Unknown Course"
 }
 
+/**
+ * The breadcrumb link of the course: its title is the course name, its text the short name.
+ *
+ * The course is not always the first item. The Classic theme, and Boost before Moodle 4.0,
+ * print the whole trail: "Dashboard / My courses / <course> / <section> / <activity>".
+ */
+function findCourseBreadcrumb(navbar: Element): Element | null {
+  const links = Array.from(navbar.querySelectorAll("li a"))
+  return (
+    links.find((link) => /\/course\/view\.php\?id=\d/.test(link.getAttribute("href") ?? "")) ?? null
+  )
+}
+
 export function parseCourseNameFromNavBar(document: Document, options: ExtensionOptions): string {
   if (options.customSelectorCourseName) {
     const customSelectorResult = queryCustomSelector(document, options.customSelectorCourseName)
@@ -128,7 +141,8 @@ export function parseCourseNameFromNavBar(document: Document, options: Extension
   const navbar = document.querySelector("#page-navbar")
   const breadcrumbs = navbar?.querySelectorAll("li a")
   if (navbar && breadcrumbs && breadcrumbs.length > 0) {
-    const title = breadcrumbs[0]?.getAttribute("title")?.trim()
+    const courseBreadcrumb = findCourseBreadcrumb(navbar) ?? breadcrumbs[0]
+    const title = courseBreadcrumb?.getAttribute("title")?.trim()
     if (title) {
       return title
     }
@@ -154,7 +168,8 @@ export function parseCourseShortcutFromNavBar(
   const navbar = document.querySelector("#page-navbar")
   const breadcrumbs = navbar?.querySelectorAll("li")
   if (navbar && breadcrumbs && breadcrumbs.length > 0) {
-    const textContent = breadcrumbs[0]?.textContent?.trim()
+    const courseBreadcrumb = findCourseBreadcrumb(navbar)?.closest("li") ?? breadcrumbs[0]
+    const textContent = courseBreadcrumb?.textContent?.trim()
     if (textContent) {
       return textContent
     }
@@ -461,6 +476,24 @@ export function parseActivityTypeFromNode(node: HTMLElement): string {
   return "Unkown Activity Type"
 }
 
+/**
+ * Moodle escapes some attributes twice (aria-label="Files &amp;amp; Documents"), which leaves
+ * character references in the value read from the page.
+ */
+function decodeCharacterReferences(text: string): string {
+  const named: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"' }
+
+  return text.replace(/&(amp|lt|gt|quot|#\d+);/g, (reference: string, name: string) => {
+    if (!name.startsWith("#")) return named[name]
+
+    try {
+      return String.fromCodePoint(Number(name.slice(1)))
+    } catch {
+      return reference
+    }
+  })
+}
+
 export function parseSectionName(
   node: HTMLElement,
   document: Document,
@@ -489,7 +522,8 @@ export function parseSectionName(
 
   const ariaLabel = section.attributes.getNamedItem("aria-label")?.value?.trim()
   if (ariaLabel) {
-    return ariaLabel
+    // Moodle 3 escapes the label of a collapsed section twice
+    return decodeCharacterReferences(ariaLabel)
   }
 
   const ariaLabelledBy = section.attributes.getNamedItem("aria-labelledby")
@@ -527,6 +561,33 @@ export function parseSectionName(
   }
 
   return "Unknown Section"
+}
+
+/**
+ * The name of the section an item is in, where Moodle states it apart from a heading. A page
+ * that shows a single section has no heading inside the section since Moodle 4.4:
+ * - Moodle 4.5 names the section in an attribute of the section element, which it escapes twice
+ * - Moodle 4.4 marks the elements that show the name of a section, e.g. in the breadcrumb
+ */
+export function parseDeclaredSectionName(node: HTMLElement, document: Document): string {
+  const section = node.closest("li[id^='section-']")
+  if (!section) return ""
+
+  const sectionNameAttribute = section.getAttribute("data-sectionname")?.trim()
+  if (sectionNameAttribute) {
+    return decodeCharacterReferences(sectionNameAttribute)
+  }
+
+  const sectionId = section.getAttribute("data-id")
+  if (sectionId && /^\d+$/.test(sectionId)) {
+    const label = document.querySelector(`[data-section-name-for="${sectionId}"]`)
+    const textContent = label?.textContent?.trim()
+    if (textContent) {
+      return textContent
+    }
+  }
+
+  return ""
 }
 
 export function getDownloadButton(node: HTMLElement): HTMLFormElement | null {

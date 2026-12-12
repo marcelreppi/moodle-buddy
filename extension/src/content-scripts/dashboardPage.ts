@@ -60,6 +60,17 @@ function courseToDashboardCourseData(course: CoursePage): DashboardCourseData {
   } satisfies DashboardCourseData
 }
 
+/** Tells the popup that a course was scanned again, e.g. after its files were downloaded. */
+function sendCourseUpdate(course: CoursePage) {
+  // Send request for an update only after timeout to allow the downloader to send the first progress message
+  setTimeout(() => {
+    chrome.runtime.sendMessage({
+      command: COMMANDS.DASHBOARD_UPDATE_COURSE,
+      course: courseToDashboardCourseData(course),
+    } satisfies DashboardUpdateCourseMessage)
+  }, 500)
+}
+
 function sendScanResults() {
   chrome.runtime.sendMessage({
     command: COMMANDS.SCAN_RESULT,
@@ -277,13 +288,7 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
     await course.scan()
     updateIconFromCourses(courses)
 
-    // Send request for an update only after timeout to allow the downloader to send the first progress message
-    setTimeout(() => {
-      chrome.runtime.sendMessage({
-        command: COMMANDS.DASHBOARD_UPDATE_COURSE,
-        course: courseToDashboardCourseData(course),
-      } satisfies DashboardUpdateCourseMessage)
-    }, 500)
+    sendCourseUpdate(course)
   }
 
   if (command === COMMANDS.ENSURE_CORRECT_BADGE) {
@@ -311,5 +316,8 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
     await course.updateStoredActivities()
     await course.scan()
     updateIconFromCourses(courses)
+
+    // The downloaded files are not new any more. The card of the course has to learn that too.
+    sendCourseUpdate(course)
   }
 })

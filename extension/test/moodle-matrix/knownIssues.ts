@@ -68,62 +68,22 @@ export const knownIssues: KnownIssue[] = [
   },
   {
     id: "section-page-section-name",
-    summary: "On a page that shows one section, items report the course name as their section",
-    // Every version, both themes. On course/section.php in Classic the check passes by
-    // accident when the page holds a single section: the course name is itself read wrongly
-    // there (see breadcrumb-first-item) and happens to be the section title.
-    applies: ({ version, theme, page }) => {
-      const singleSection =
-        page === "section-topics-subsection" ||
-        (page === "section-topics-nested" && versionNumber(version) < 405)
-      return page.startsWith("section-") && !(theme === "classic" && singleSection)
-    },
+    summary:
+      "On course/view.php?id=1&section=2 in Moodle 4.4, items report the course name as their section",
+    // Moodle 4.4 only, both themes. Moodle 4.4 itself links to course/section.php, which works.
+    applies: ({ version, page }) => version === "4.4" && page.startsWith("section-paged-"),
     checks: ["sections"],
     markup:
-      "SectionPage.getSectionName returns this.name, which is the course name read from the " +
-      "breadcrumb, for every resource and activity. The section title is on the page: as the " +
-      "active breadcrumb item, and since Moodle 4.4 as the page heading of course/section.php. " +
-      "Before Moodle 4.0 the general section is shown above the selected one, as the first " +
-      "li[id^='section-'], so SectionPage.getSectionIndex also returns 0 for every item.",
+      "Since Moodle 4.4 a page that shows one section has no heading inside the section " +
+      "element. course/section.php prints the title in the breadcrumb, marked with " +
+      "data-section-name-for, and Moodle 4.5 adds data-sectionname to the section element; " +
+      "parseSectionName reads both. On course/view.php?id=1&section=2 of Moodle 4.4 the title " +
+      'is only part of the document title ("Section: Files & Documents | <course> | <site>"), ' +
+      "whose wording depends on the language. SectionPage.getSectionName then falls back to " +
+      "the course name, as it did for every section page before.",
     fix:
-      "Return the section title for items on a section page, or let SectionPage use the " +
-      "default lookup of MoodlePage, which finds the enclosing [id^='section-'] element.",
-  },
-  {
-    id: "breadcrumb-first-item",
-    summary: "Course name and short name are read from the first breadcrumb item",
-    // Activity pages in Classic (shipped up to Moodle 5.2) and in Boost before 4.0, and
-    // course/section.php pages in Classic.
-    applies: ({ version, theme, page }) =>
-      (/^activity-(assign|page)$/.test(page) &&
-        (theme === "classic" || versionNumber(version) < 400)) ||
-      (theme === "classic" && page.startsWith("section-topics-")),
-    checks: ["course name", "course shortcut"],
-    markup:
-      'Classic, and Boost before 4.0, print the full trail "Dashboard / My courses / ' +
-      '<short name> / <section> / <activity>". parseCourseNameFromNavBar and ' +
-      'parseCourseShortcutFromNavBar take the first item, which is "Dashboard" and has no ' +
-      'title: the short name becomes "Dashboard" and the course name "Unknown Course" (on ' +
-      "course/section.php it falls back to the page heading, which is the section title). " +
-      "Boost since 4.0 starts the trail at the course.",
-    fix:
-      "Take the breadcrumb item that links to /course/view.php?id= instead of the first one: " +
-      "its title is the course name, its text the short name.",
-  },
-  {
-    id: "section-label-double-escaped",
-    summary: 'A section named "Files & Documents" is reported as "Files &amp; Documents"',
-    // Moodle 3.x, course page of a course with one section per page, both themes.
-    applies: ({ version, page }) => versionNumber(version) < 400 && page === "course-paged",
-    checks: ["sections"],
-    markup:
-      "On the course page of a one-section-per-page course, Moodle 3.x escapes the section " +
-      'name twice in the label of the collapsed sections: <li id="section-1" ' +
-      'aria-label="Files &amp;amp; Documents">. parseSectionName prefers aria-label and so ' +
-      'returns "Files &amp; Documents". The heading inside the element is escaped correctly.',
-    fix:
-      "Prefer the section heading (.sectionname, .section-title) over aria-label, or decode " +
-      "entities left in the label.",
+      "None without reading the translated document title. Moodle 4.4 links sections as " +
+      "course/section.php, so this address is only reached through old links and bookmarks.",
   },
 ]
 
