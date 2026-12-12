@@ -1,11 +1,7 @@
-import {
-  BackgroundCourseScanMessage,
-  BackgroundCourseScanResultMessage,
-  ExtensionStorage,
-  Message,
-} from "@types"
+import { BackgroundCourseScanMessage, BackgroundCourseScanResultMessage, Message } from "@types"
 import CoursePage from "../models/CoursePage"
 import { COMMANDS } from "@shared/constants"
+import { loadOptions } from "@shared/options"
 
 chrome.runtime.onMessage.addListener(async (message: Message) => {
   const { command } = message
@@ -13,7 +9,7 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
   if (command === COMMANDS.BG_COURSE_SCAN) {
     const { href, html } = message as BackgroundCourseScanMessage
     const document = new DOMParser().parseFromString(html, "text/html")
-    const { options } = (await chrome.storage.local.get("options")) as ExtensionStorage
+    const options = await loadOptions()
     const course = new CoursePage(href, document, options)
     await course.scan()
 

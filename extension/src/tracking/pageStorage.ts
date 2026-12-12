@@ -1,4 +1,5 @@
 import { CourseData, ExtensionOptions, ExtensionStorage, StoredCourseData } from "types"
+import { loadOptions } from "@shared/options"
 
 /**
  * Storage used while scanning a page: the current options and the tracking data stored per page
@@ -11,9 +12,8 @@ export interface PageStorage {
 }
 
 export const chromePageStorage: PageStorage = {
-  async getOptions() {
-    const { options } = (await chrome.storage.local.get("options")) as ExtensionStorage
-    return options
+  getOptions() {
+    return loadOptions()
   },
 
   async getPageData(link) {

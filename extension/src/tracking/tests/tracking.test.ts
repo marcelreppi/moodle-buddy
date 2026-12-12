@@ -81,6 +81,19 @@ describe("applyTracking", () => {
     })
   })
 
+  it("does not mark an activity as new that was seen as a resource before", () => {
+    const result = applyTracking(
+      { resources: [], activities: [activity("link"), activity("quiz")] },
+      stored({ seenResources: ["link"] }),
+      noUpdateDetection
+    )
+
+    expect(result.activities.map((a) => a.isNew)).toEqual([false, true])
+    expect(result.data.seenResources).toEqual([])
+    expect(result.data.seenActivities).toEqual(["link"])
+    expect(result.data.newActivities).toEqual(["quiz"])
+  })
+
   it("forgets resources that are no longer on the page", () => {
     const result = applyTracking(
       { resources: [resource("a.pdf")], activities: [] },

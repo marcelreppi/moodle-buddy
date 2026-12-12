@@ -11,6 +11,7 @@ import { checkForMoodle } from "@shared/parser"
 import { getMoodleBaseURL, getURLRegex } from "@shared/regexHelpers"
 import logger from "@shared/logger"
 import { COMMANDS } from "@shared/constants"
+import { loadOptions } from "@shared/options"
 
 const pageToScriptMapping: Record<NonNullable<SupportedPage>, ScriptName> = {
   course: "coursePage",
@@ -20,11 +21,14 @@ const pageToScriptMapping: Record<NonNullable<SupportedPage>, ScriptName> = {
 }
 
 async function setDefaultMoodleURL() {
-  const { options } = (await chrome.storage.local.get("options")) as ExtensionStorage
+  const options = await loadOptions()
 
   if (!options.autoSetMoodleURL) return
 
   const baseURL = getMoodleBaseURL(location.href)
+  // Keep the stored URL when the site address cannot be derived from this page
+  if (baseURL === "") return
+
   await chrome.storage.local.set({
     options: {
       ...options,
@@ -33,23 +37,77 @@ async function setDefaultMoodleURL() {
   } satisfies Partial<ExtensionStorage>)
 }
 
-export function getSupportedPage(href = location.href): SupportedPage | undefined {
-  const dashboardPageRegex = getURLRegex("dashboard")
-  const isDashboardPage = Boolean(href.match(dashboardPageRegex))
-  if (isDashboardPage) return "dashboard"
+/**
+ * Reads the kind of page from what Moodle says about the page itself.
+ *
+ * Moodle writes the type of every page into the id of the body element: "page-" followed by
+ * the path of the script inside the Moodle folder with "-" for "/", for example
+ * "page-mod-quiz-view" for /mod/quiz/view.php (lib/pagelib.php: initialise_default_pagetype
+ * and magic_get_bodyid). Unlike the address, it does not contain the folder Moodle is
+ * installed in or anything from the query.
+ *
+ * These scripts set a type of their own. Read from the Moodle source of 3.9 to 5.3 and of the
+ * development branch:
+ *   my/index.php, my/courses.php (since 4.0)   "my-index"
+ *   course/view.php                             "course-view-<format>"
+ *   course/section.php (since 4.4)              "course-view-section-<format>"
+ *
+ * Returns undefined for every other page and for themes that do not write the id.
+ */
+export function getPageFromBodyId(bodyId: string): SupportedPage | undefined {
+  const pageType = bodyId.match(/^page-(.+)$/)?.[1]
+  if (pageType === undefined) return undefined
+
+  if (pageType === "my-index") return "dashboard"
+
+  if (/^course-(view(-.+)?|resources)$/.test(pageType)) return "course"
+
+  // The video service is an activity module with a page script of its own
+  if (pageType === "mod-videoservice-view") return "videoservice"
+
+  // Every script of an activity module except files and folders, like the address check below
+  if (/^mod-(?!resource|folder)[a-z][a-z0-9_]*-/.test(pageType)) return "activity"
+
+  return undefined
+}
+
+// The addresses under which Moodle serves the dashboard: /my/ runs my/index.php in every
+// version, my/courses.php exists since Moodle 4.0
+const dashboardPathRegex = /\/my(\/|\/index\.php|\/courses\.php)?$/i
+
+/**
+ * Tells which kind of supported page this is. The id of the body element decides if it names
+ * one. The address is only used for pages without such an id and for pages that are not part
+ * of Moodle itself, such as the course overview of a plugin under /local/mycourses.
+ */
+export function getSupportedPage(href = location.href, bodyId = ""): SupportedPage | undefined {
+  const declaredPage = getPageFromBodyId(bodyId)
+  if (declaredPage !== undefined) return declaredPage
+
+  // The dashboard pattern matches "/my" anywhere in the address
+  const matchesDashboardPattern = Boolean(href.match(getURLRegex("dashboard")))
+
+  // An address of the dashboard itself is the dashboard, whatever else it contains
+  const addressWithoutQuery = href.split(/[?#]/)[0]
+  if (matchesDashboardPattern && dashboardPathRegex.test(addressWithoutQuery)) return "dashboard"
 
   const coursePageRegex = getURLRegex("course")
   const courseResourcesPageRegex = getURLRegex("courseResources")
   const isCoursePage = Boolean(href.match(coursePageRegex) || href.match(courseResourcesPageRegex))
   if (isCoursePage) return "course"
 
+  // Before the activity check, which matches the address of every activity module
+  const videoServicePageRegex = getURLRegex("videoservice")
+  const isVideoServicePage = Boolean(href.match(videoServicePageRegex))
+  if (isVideoServicePage) return "videoservice"
+
   const activityPageRegex = getURLRegex("activity")
   const isActivityPage = Boolean(href.match(activityPageRegex))
   if (isActivityPage) return "activity"
 
-  const videoServicePageRegex = getURLRegex("videoservice")
-  const isVideoServicePage = Boolean(href.match(videoServicePageRegex))
-  if (isVideoServicePage) return "videoservice"
+  // Any other address that contains "/my", such as "/local/mycourses", is the dashboard only when
+  // it is none of the pages above. A course of a Moodle installed in "/mymoodle" is a course.
+  if (matchesDashboardPattern) return "dashboard"
 
   if (isDev) {
     // Match the file name only, ignoring the query string
@@ -92,7 +150,7 @@ export function detectPage(): SupportedPage | undefined {
 
   if (isMoodlePage) {
     setDefaultMoodleURL()
-    page = getSupportedPage()
+    page = getSupportedPage(location.href, document.body?.id ?? "")
     logger.debug({ supportedPage: page })
   }
 

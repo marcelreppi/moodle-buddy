@@ -13,9 +13,21 @@ export function isCourseTilesFormat(document: Document): boolean {
   return Boolean(document.querySelector("#format-tiles-multi-section-page"))
 }
 
+/**
+ * Custom selectors are typed in by the user. An invalid selector is treated like one that
+ * matches nothing so that it cannot break the scan.
+ */
+function queryCustomSelector(root: ParentNode, selector: string): Element | null {
+  try {
+    return root.querySelector(selector)
+  } catch {
+    return null
+  }
+}
+
 export function parseCourseShortcut(document: Document, options: ExtensionOptions): string {
   if (options.customSelectorCourseShortcut) {
-    const customSelectorResult = document.querySelector(options.customSelectorCourseShortcut)
+    const customSelectorResult = queryCustomSelector(document, options.customSelectorCourseShortcut)
     if (customSelectorResult) {
       const textContent = customSelectorResult?.textContent?.trim()
       if (textContent) {
@@ -40,7 +52,7 @@ export function parseCourseNameFromCoursePage(
   options: ExtensionOptions
 ): string {
   if (options.customSelectorCourseName) {
-    const customSelectorResult = document.querySelector(options.customSelectorCourseName)
+    const customSelectorResult = queryCustomSelector(document, options.customSelectorCourseName)
     if (customSelectorResult) {
       const textContent = customSelectorResult?.textContent?.trim()
       if (textContent) {
@@ -104,7 +116,7 @@ export function parseCourseNameFromCoursePage(
 
 export function parseCourseNameFromNavBar(document: Document, options: ExtensionOptions): string {
   if (options.customSelectorCourseName) {
-    const customSelectorResult = document.querySelector(options.customSelectorCourseName)
+    const customSelectorResult = queryCustomSelector(document, options.customSelectorCourseName)
     if (customSelectorResult) {
       const textContent = customSelectorResult?.textContent?.trim()
       if (textContent) {
@@ -130,7 +142,7 @@ export function parseCourseShortcutFromNavBar(
   options: ExtensionOptions
 ): string {
   if (options.customSelectorCourseShortcut) {
-    const customSelectorResult = document.querySelector(options.customSelectorCourseShortcut)
+    const customSelectorResult = queryCustomSelector(document, options.customSelectorCourseShortcut)
     if (customSelectorResult) {
       const textContent = customSelectorResult?.textContent?.trim()
       if (textContent) {
@@ -293,6 +305,20 @@ export function parseURLFromNode(
   return ""
 }
 
+/**
+ * Moodle shows a file type icon (f/pdf, f/video, ...) for a link that points to a file and the
+ * icon of the link activity for everything else. The icon name is either the end of the image
+ * path or, on sites without slash arguments, the image parameter.
+ */
+export function isFileTypeIcon(iconURL: string | null | undefined): boolean {
+  if (!iconURL) return false
+
+  const [path, query = ""] = iconURL.split("#")[0].split("?")
+  if (/\/f\/[^/]+$/.test(path)) return true
+
+  return /(^|&)image=f(\/|%2F)[^&]+/i.test(query)
+}
+
 export function parseFileNameFromNode(node: HTMLElement): string {
   // Files or Folders
   let contentNode = node.querySelector(".instancename")
@@ -364,6 +390,13 @@ export function parseFileNameFromPluginFileURL(url: string): string {
   return fileName
 }
 
+// Values of Node.nodeType, see https://developer.mozilla.org/docs/Web/API/Node/nodeType
+const ELEMENT_NODE = 1
+const TEXT_NODE = 3
+
+// Moodle appends the activity type to the name for screen readers, e.g. "Slides <span>File</span>"
+const HIDDEN_ACTIVITY_TYPE_CLASS = "accesshide"
+
 export function parseActivityNameFromNode(node: HTMLElement): string {
   const contentNode = node.querySelector(".instancename")
   if (contentNode) {
@@ -373,6 +406,24 @@ export function parseActivityNameFromNode(node: HTMLElement): string {
       if (textContent) {
         return textContent
       }
+    }
+
+    // The name does not have to be in the first node, e.g. when it starts with a line break.
+    // Everything except the hidden activity type belongs to the name.
+    const name = Array.from(contentNode.childNodes)
+      .filter((child) => {
+        if (child.nodeType === TEXT_NODE) return true
+        return (
+          child.nodeType === ELEMENT_NODE &&
+          !(child as Element).classList.contains(HIDDEN_ACTIVITY_TYPE_CLASS)
+        )
+      })
+      .map((child) => child.textContent ?? "")
+      .join("")
+      .replace(/\s+/g, " ")
+      .trim()
+    if (name) {
+      return name
     }
   }
 
@@ -409,14 +460,19 @@ export function parseSectionName(
   document: Document,
   options: ExtensionOptions
 ): string {
-  const sectionSelector = options.customSelectorSectionElement || "[id^='section-']"
-  const section = node.closest(sectionSelector)
+  const defaultSectionSelector = "[id^='section-']"
+  let section: Element | null
+  try {
+    section = node.closest(options.customSelectorSectionElement || defaultSectionSelector)
+  } catch {
+    section = node.closest(defaultSectionSelector)
+  }
   if (!section) {
     return ""
   }
 
   if (options.customSelectorSectionName) {
-    const customSelectorResult = section.querySelector(options.customSelectorSectionName)
+    const customSelectorResult = queryCustomSelector(section, options.customSelectorSectionName)
     if (customSelectorResult) {
       const textContent = customSelectorResult?.textContent?.trim()
       if (textContent) {

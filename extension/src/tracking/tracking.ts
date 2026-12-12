@@ -35,9 +35,13 @@ export function applyTracking<R extends Resource>(
     return { ...resource, isNew, isUpdated }
   })
 
+  // An item that was seen while it was still listed as a resource is not new as an activity
   const activities = items.activities.map((activity) => ({
     ...activity,
-    isNew: stored ? !stored.seenActivities.includes(activity.href) : false,
+    isNew: stored
+      ? !stored.seenActivities.includes(activity.href) &&
+        !stored.seenResources.includes(activity.href)
+      : false,
   }))
 
   const lastModifiedHeaders =

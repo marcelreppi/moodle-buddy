@@ -1,6 +1,17 @@
+import { parseHTML } from "linkedom"
 import { describe, expect, it } from "vitest"
 
-import { parsePageLink } from "@shared/parser"
+import defaultExtensionOptions from "@shared/defaultExtensionOptions"
+import {
+  isFileTypeIcon,
+  parseActivityNameFromNode,
+  parseCourseNameFromCoursePage,
+  parseCourseNameFromNavBar,
+  parseCourseShortcut,
+  parseCourseShortcutFromNavBar,
+  parsePageLink,
+  parseSectionName,
+} from "@shared/parser"
 
 describe("parsePageLink", () => {
   it("drops anchors and parameters that do not identify the page", () => {
@@ -29,5 +40,136 @@ describe("parsePageLink", () => {
 
   it("returns input that is not a URL unchanged", () => {
     expect(parsePageLink("not a url")).toBe("not a url")
+  })
+})
+
+describe("isFileTypeIcon", () => {
+  const image = "https://moodle.example.edu/theme/image.php"
+
+  it("recognises the icons Moodle shows for file types", () => {
+    expect(isFileTypeIcon(`${image}/boost/core/1700000000/f/pdf?filtericon=1`)).toBe(true)
+    expect(isFileTypeIcon(`${image}/_s/classic/core/1700000000/f/powerpoint-24`)).toBe(true)
+    expect(isFileTypeIcon(`${image}?theme=boost&component=core&rev=1&image=f%2Fvideo`)).toBe(true)
+    expect(isFileTypeIcon(`${image}?theme=boost&component=core&image=f/archive&rev=1`)).toBe(true)
+  })
+
+  it("rejects activity icons and missing icons", () => {
+    expect(isFileTypeIcon(`${image}/boost/url/1700000000/monologo?filtericon=1`)).toBe(false)
+    expect(isFileTypeIcon(`${image}/boost/url/1700000000/icon`)).toBe(false)
+    expect(isFileTypeIcon(`${image}?theme=boost&component=url&rev=1&image=monologo`)).toBe(false)
+    expect(isFileTypeIcon(`${image}/boost/format_tiles/1700000000/play`)).toBe(false)
+    expect(isFileTypeIcon("https://moodle.example.edu/pix/f/")).toBe(false)
+    expect(isFileTypeIcon("")).toBe(false)
+    expect(isFileTypeIcon(null)).toBe(false)
+    expect(isFileTypeIcon(undefined)).toBe(false)
+  })
+})
+
+describe("custom selectors", () => {
+  // What users have typed into the selector options instead of a CSS selector
+  const invalidSelectors = [
+    "Physics 1 (2026)",
+    "https://moodle.example.edu/course/view.php?id=42",
+    "C:\\Users\\me\\Documents\\notes.pdf",
+  ]
+
+  function createDocument(): Document {
+    return parseHTML(`
+      <html><body>
+        <nav id="page-navbar"><ol>
+          <li><a href="https://moodle.example.edu/course/view.php?id=42" title="Physics 1">PHY1</a></li>
+        </ol></nav>
+        <div class="page-header-headings"><h1>Physics 1</h1></div>
+        <a aria-current="page">PHY1</a>
+        <p class="custom-name">Custom name</p>
+        <main id="region-main">
+          <li id="section-1" aria-label="Week 1">
+            <h4 class="custom-section">Custom section</h4>
+            <a id="file" href="https://moodle.example.edu/mod/resource/view.php?id=1">Notes</a>
+          </li>
+        </main>
+      </body></html>
+    `).document as unknown as Document
+  }
+
+  it("uses a valid custom selector", () => {
+    const document = createDocument()
+    const options = {
+      ...defaultExtensionOptions,
+      customSelectorCourseName: ".custom-name",
+      customSelectorCourseShortcut: ".custom-name",
+      customSelectorSectionElement: "li",
+      customSelectorSectionName: ".custom-section",
+    }
+    const file = document.getElementById("file") as HTMLElement
+
+    expect(parseCourseNameFromCoursePage(document, options)).toBe("Custom name")
+    expect(parseCourseShortcut(document, options)).toBe("Custom name")
+    expect(parseSectionName(file, document, options)).toBe("Custom section")
+  })
+
+  it.each(invalidSelectors)(
+    "falls back to the defaults for the invalid selector %s",
+    (selector) => {
+      const document = createDocument()
+      const options = {
+        ...defaultExtensionOptions,
+        customSelectorCourseName: selector,
+        customSelectorCourseShortcut: selector,
+        customSelectorSectionElement: selector,
+        customSelectorSectionName: selector,
+      }
+      const file = document.getElementById("file") as HTMLElement
+
+      expect(parseCourseNameFromCoursePage(document, options)).toBe("Physics 1")
+      expect(parseCourseShortcut(document, options)).toBe("PHY1")
+      expect(parseCourseNameFromNavBar(document, options)).toBe("Physics 1")
+      expect(parseCourseShortcutFromNavBar(document, options)).toBe("PHY1")
+      expect(parseSectionName(file, document, options)).toBe("Week 1")
+    }
+  )
+})
+
+describe("parseActivityNameFromNode", () => {
+  function activity(instanceName: string): HTMLElement {
+    const { document } = parseHTML(`
+      <html><body>
+        <li id="module-1" class="activity modtype_url">
+          <a href="https://moodle.example.edu/mod/url/view.php?id=1">${instanceName}</a>
+        </li>
+      </body></html>
+    `)
+    return document.querySelector("li") as unknown as HTMLElement
+  }
+
+  it("reads the name without the hidden activity type", () => {
+    const node = activity(
+      '<span class="instancename">Reading list<span class="accesshide"> URL</span></span>'
+    )
+
+    expect(parseActivityNameFromNode(node)).toBe("Reading list")
+  })
+
+  it("reads a name that starts with an empty text node", () => {
+    const node = activity(
+      '<span class="instancename"> <!-- --> <!-- -->Reading list<span class="accesshide"> URL</span></span>'
+    )
+
+    expect(parseActivityNameFromNode(node)).toBe("Reading list")
+  })
+
+  it("reads a name that is wrapped in an element", () => {
+    const node = activity(
+      '<span class="instancename">\n<span lang="en">Reading list</span><span class="accesshide"> URL</span></span>'
+    )
+
+    expect(parseActivityNameFromNode(node)).toBe("Reading list")
+  })
+
+  it("reports an activity without a name as unknown", () => {
+    expect(parseActivityNameFromNode(activity('<span class="instancename"></span>'))).toBe(
+      "Unknown Activity"
+    )
+    expect(parseActivityNameFromNode(activity("Reading list"))).toBe("Unknown Activity")
   })
 })
