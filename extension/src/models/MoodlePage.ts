@@ -136,15 +136,18 @@ class MoodlePage {
   }
 
   /**
-   * Adds a link activity as a resource if it links to a file.
-   * Returns false for links to websites because a website cannot be downloaded.
+   * Tells whether a link activity points to a file. Moodle shows a file type icon for those.
+   * Every other link leads to a website, which cannot be downloaded.
    */
-  private async addURLNode(node: HTMLElement): Promise<boolean> {
+  private isLinkToFile(node: HTMLElement): boolean {
     const activityIcon = node.querySelector("img.activityicon")
-    if (!parser.isFileTypeIcon(activityIcon?.getAttribute("src"))) return false
+    return parser.isFileTypeIcon(activityIcon?.getAttribute("src"))
+  }
 
+  /** Adds a link activity that points to a file as a resource. */
+  private async addURLNode(node: HTMLElement) {
     const href = parser.parseURLFromNode(node, "url", this.options)
-    if (href === "") return false
+    if (href === "") return
 
     const section = this.getSectionName(node)
     const sectionIndex = this.getSectionIndex(section)
@@ -161,7 +164,6 @@ class MoodlePage {
     }
 
     this.addResource(resourceNode)
-    return true
   }
 
   private async addFolder(node: HTMLElement) {
@@ -269,10 +271,12 @@ class MoodlePage {
         } else if (isFolder) {
           await this.addFolder(node)
         } else if (isURL) {
-          // A link to a website is not a file but still something the course offers
-          const isFileLink = await this.addURLNode(node)
-          const hasLink = parser.parseURLFromNode(node, "activity", this.options) !== ""
-          if (!isFileLink && hasLink) await this.addActivityNode(node)
+          if (this.isLinkToFile(node)) {
+            await this.addURLNode(node)
+          } else if (parser.parseURLFromNode(node, "activity", this.options) !== "") {
+            // A link to a website is not a file but still something the course offers
+            await this.addActivityNode(node)
+          }
         } else {
           await this.addActivityNode(node)
         }
@@ -301,7 +305,7 @@ class MoodlePage {
       )
       const urlFileNodes = Array.from(
         this.mainHTML.querySelectorAll<HTMLElement>(parser.getQuerySelector("url", this.options))
-      )
+      ).filter((n) => this.isLinkToFile(n))
       const mediaFileNodes = Array.from(
         this.mainHTML.querySelectorAll<HTMLElement>(parser.getQuerySelector("media", this.options))
       )
