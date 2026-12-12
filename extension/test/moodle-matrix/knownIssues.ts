@@ -65,7 +65,7 @@ export const knownIssues: KnownIssue[] = [
       'gets ".../core/<rev>/f/pdf?filtericon=1".',
     fix:
       'Treat the icon as a file icon only when its path contains "/f/" (the file type icons), ' +
-      "instead of comparing the last segment with \"icon\".",
+      'instead of comparing the last segment with "icon".',
   },
   {
     id: "inline-folder-files-twice",
@@ -76,7 +76,7 @@ export const knownIssues: KnownIssue[] = [
     markup:
       "An inline folder is added as one folder resource that downloads as an archive " +
       "(download_folder.php). Its file tree is still part of the course page, so the sweep for " +
-      'pluginfile.php links at the end of MoodlePage.detectResourcesAndActivities adds every ' +
+      "pluginfile.php links at the end of MoodlePage.detectResourcesAndActivities adds every " +
       'file again ("/pluginfile.php/<ctx>/mod_folder/content/<rev>/...?forcedownload=1"), ' +
       "without partOfFolder.",
     fix:
@@ -103,34 +103,55 @@ export const knownIssues: KnownIssue[] = [
     summary: "On a page that shows one section, items report the course name as their section",
     // Every version, both themes. On the subsection page in Classic the check passes by
     // accident: the course name is itself read wrongly there (see
-    // classic-breadcrumb-first-item) and happens to be the section name.
+    // breadcrumb-first-item) and happens to be the section name.
     applies: ({ theme, page }) =>
       page.startsWith("section-") && !(theme === "classic" && page === "section-topics-subsection"),
     checks: ["sections"],
     markup:
       "SectionPage.getSectionName returns this.name, which is the course name read from the " +
       "breadcrumb, for every resource and activity. The section title is on the page: as the " +
-      'active breadcrumb item, and since Moodle 4.4 as the page heading of course/section.php.',
+      "active breadcrumb item, and since Moodle 4.4 as the page heading of course/section.php. " +
+      "Before Moodle 4.0 the general section is shown above the selected one, as the first " +
+      "li[id^='section-'], so SectionPage.getSectionIndex also returns 0 for every item.",
     fix:
       "Return the section title for items on a section page, or let SectionPage use the " +
       "default lookup of MoodlePage, which finds the enclosing [id^='section-'] element.",
   },
   {
-    id: "classic-breadcrumb-first-item",
+    id: "breadcrumb-first-item",
     summary: "Course name and short name are read from the first breadcrumb item",
-    // Classic theme: activity pages, and course/section.php pages.
-    applies: ({ theme, page }) =>
-      theme === "classic" && (/^activity-(assign|page)$/.test(page) || page.startsWith("section-topics-")),
+    // Activity pages in Classic (every version) and in Boost before 4.0, and
+    // course/section.php pages in Classic.
+    applies: ({ version, theme, page }) =>
+      (/^activity-(assign|page)$/.test(page) &&
+        (theme === "classic" || versionNumber(version) < 400)) ||
+      (theme === "classic" && page.startsWith("section-topics-")),
     checks: ["course name", "course shortcut"],
     markup:
-      'Classic prints the full trail "Dashboard / My courses / <short name> / <section> / ' +
-      '<activity>". parseCourseNameFromNavBar and parseCourseShortcutFromNavBar take the first ' +
-      'item, which is "Dashboard" and has no title: the short name becomes "Dashboard" and ' +
-      'the course name "Unknown Course" (on course/section.php it falls back to the page ' +
-      "heading, which is the section title). Boost since 4.0 starts the trail at the course.",
+      'Classic, and Boost before 4.0, print the full trail "Dashboard / My courses / ' +
+      '<short name> / <section> / <activity>". parseCourseNameFromNavBar and ' +
+      'parseCourseShortcutFromNavBar take the first item, which is "Dashboard" and has no ' +
+      'title: the short name becomes "Dashboard" and the course name "Unknown Course" (on ' +
+      "course/section.php it falls back to the page heading, which is the section title). " +
+      "Boost since 4.0 starts the trail at the course.",
     fix:
       "Take the breadcrumb item that links to /course/view.php?id= instead of the first one: " +
       "its title is the course name, its text the short name.",
+  },
+  {
+    id: "section-label-double-escaped",
+    summary: 'A section named "Files & Documents" is reported as "Files &amp; Documents"',
+    // Moodle 3.x, course page of a course with one section per page, both themes.
+    applies: ({ version, page }) => versionNumber(version) < 400 && page === "course-paged",
+    checks: ["sections"],
+    markup:
+      "On the course page of a one-section-per-page course, Moodle 3.x escapes the section " +
+      'name twice in the label of the collapsed sections: <li id="section-1" ' +
+      'aria-label="Files &amp;amp; Documents">. parseSectionName prefers aria-label and so ' +
+      'returns "Files &amp; Documents". The heading inside the element is escaped correctly.',
+    fix:
+      "Prefer the section heading (.sectionname, .section-title) over aria-label, or decode " +
+      "entities left in the label.",
   },
 ]
 

@@ -103,7 +103,13 @@ export async function captureEnrolledCourses({ session, context, outFile }) {
   const methodname = "core_course_get_enrolled_courses_by_timeline_classification"
   const response = await session.postJson(
     `/lib/ajax/service.php?sesskey=${context.sesskey}&info=${methodname}`,
-    [{ index: 0, methodname, args: { offset: 0, limit: 0, classification: "all", sort: "fullname" } }]
+    [
+      {
+        index: 0,
+        methodname,
+        args: { offset: 0, limit: 0, classification: "all", sort: "fullname" },
+      },
+    ]
   )
   const answer = JSON.parse(response.body)
   if (!Array.isArray(answer) || answer[0].error) {

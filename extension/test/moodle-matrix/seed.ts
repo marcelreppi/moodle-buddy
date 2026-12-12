@@ -122,12 +122,14 @@ const { versions }: { versions: MatrixVersion[] } = JSON.parse(
 /** Versions that have committed fixtures, oldest first. */
 export function capturedVersions(): MatrixVersion[] {
   if (!existsSync(fixturesDir)) return []
-  const captured = readdirSync(fixturesDir)
+  // A directory without manifest is a capture that is still running or was aborted.
+  const captured = readdirSync(fixturesDir).filter((id) =>
+    existsSync(path.join(fixturesDir, id, "manifest.json"))
+  )
   const known = versions.filter((v) => captured.includes(v.id))
   // A version that was captured before it was added to versions.json still gets tested.
   const unknown = captured
     .filter((id) => !versions.some((v) => v.id === id))
-    .filter((id) => existsSync(path.join(fixturesDir, id, "manifest.json")))
     .map((id) => ({ id, branch: id }))
   return [...known, ...unknown]
 }

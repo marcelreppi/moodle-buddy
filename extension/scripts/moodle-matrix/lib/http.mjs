@@ -108,7 +108,9 @@ export async function login(session, username, password) {
   const landing = await session.postForm("/login/index.php", fields)
   const sesskey = landing.body.match(/"sesskey":"([^"]+)"/)?.[1]
   if (!sesskey || !landing.body.includes("login/logout.php")) {
-    throw new Error(`Login as ${username} failed (ended on ${landing.path}, HTTP ${landing.status})`)
+    throw new Error(
+      `Login as ${username} failed (ended on ${landing.path}, HTTP ${landing.status})`
+    )
   }
   return sesskey
 }

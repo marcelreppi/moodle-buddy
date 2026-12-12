@@ -77,7 +77,12 @@ function findVersion(id) {
   const stable = id.match(/^MOODLE_(\d)(\d{2})_STABLE$/)
   const development = versions.find((v) => v.development)
   if (stable && development) {
-    return { id: `${stable[1]}.${Number(stable[2])}`, branch: id, php: development.php, db: development.db }
+    return {
+      id: `${stable[1]}.${Number(stable[2])}`,
+      branch: id,
+      php: development.php,
+      db: development.db,
+    }
   }
   throw new Error(`Unknown version "${id}". Known: ${versions.map((v) => v.id).join(", ")}`)
 }
@@ -87,7 +92,16 @@ async function ensureSource(version, { update }) {
   const dir = path.join(cacheDir, "src", version.branch)
   if (!existsSync(path.join(dir, ".git"))) {
     await mkdir(path.dirname(dir), { recursive: true })
-    await run("git", ["clone", "--quiet", "--depth", "1", "--branch", version.branch, moodleRepo, dir])
+    await run("git", [
+      "clone",
+      "--quiet",
+      "--depth",
+      "1",
+      "--branch",
+      version.branch,
+      moodleRepo,
+      dir,
+    ])
   } else if (update) {
     await run("git", ["fetch", "--quiet", "--depth", "1", "origin", version.branch], { cwd: dir })
     await run("git", ["reset", "--quiet", "--hard", "FETCH_HEAD"], { cwd: dir })
@@ -105,7 +119,11 @@ function composeFor(version, sourceDir, port) {
     MATRIX_SRC: sourceDir,
   }
   const compose = (...args) =>
-    run("docker", ["compose", "-p", project, "-f", path.join(here, "docker-compose.yml"), ...args], { env })
+    run(
+      "docker",
+      ["compose", "-p", project, "-f", path.join(here, "docker-compose.yml"), ...args],
+      { env }
+    )
   const php = (...args) => compose("exec", "-T", "-u", "www-data", "web", "php", ...args)
   return { compose, php }
 }
@@ -233,9 +251,98 @@ async function latestStableBranch() {
     .split("\n")
     .map((line) => line.match(/refs\/heads\/(MOODLE_(\d+)_STABLE)$/))
     .filter(Boolean)
-    .map(([, branch, number]) => ({ branch, number: Number(number.length === 2 ? `${number[0]}0${number[1]}` : number) }))
+    .map(([, branch, number]) => ({
+      branch,
+      number: Number(number.length === 2 ? `${number[0]}0${number[1]}` : number),
+    }))
     .sort((a, b) => b.number - a.number)
   return branches[0].branch
+}
+
+const docsFile = path.resolve(extensionDir, "../docs/moodle-compatibility.md")
+
+const PAGE_GROUPS = [
+  { title: "Dashboard", match: /^(dashboard|my-courses)$/ },
+  { title: "Course page", match: /^course-/ },
+  { title: "Section page", match: /^section-/ },
+  { title: "Activity page", match: /^activity-(assign|page)$/ },
+  { title: "Folder page", match: /^activity-folder$/ },
+  { title: "Resources overview", match: /^resources-index$/ },
+]
+
+/**
+ * Runs the fixture suite and rewrites the generated part of docs/moodle-compatibility.md
+ * from its results.
+ */
+async function writeDocs() {
+  const tmp = await mkdtemp(path.join(os.tmpdir(), "moodle-matrix-"))
+  const reportFile = path.join(tmp, "results.json")
+  try {
+    await run("npx", ["vitest", "run", "test/moodle-matrix"], {
+      cwd: extensionDir,
+      env: { MOODLE_MATRIX_REPORT: reportFile },
+    })
+    const results = JSON.parse(await readFile(reportFile, "utf8"))
+
+    const lines = [
+      "| Moodle | Captured build | Theme | " + PAGE_GROUPS.map((g) => g.title).join(" | ") + " |",
+      "| --- | --- | --- | " + PAGE_GROUPS.map(() => "---").join(" | ") + " |",
+    ]
+    const ids = [...new Set(results.map((r) => r.version))]
+    for (const id of ids) {
+      const version = versions.find((v) => v.id === id)
+      const source = JSON.parse(await readFile(path.join(fixturesDir, id, "source.json"), "utf8"))
+      const label = `${id}${version?.lts ? " LTS" : ""}${version?.development ? " (development)" : ""}`
+      for (const theme of THEMES) {
+        const cells = PAGE_GROUPS.map((group) => {
+          const rows = results.filter(
+            (r) => r.version === id && r.theme === theme && group.match.test(r.page)
+          )
+          if (rows.length === 0) return "not in this version"
+          const issues = [...new Set(rows.filter((r) => r.issue).map((r) => r.issue))]
+          return issues.length === 0
+            ? "pass"
+            : `known issues: ${issues.map((i) => `\`${i}\``).join(", ")}`
+        })
+        lines.push(`| ${label} | ${source.release} | ${theme} | ${cells.join(" | ")} |`)
+      }
+    }
+
+    const issueIds = [...new Set(results.filter((r) => r.issue).map((r) => r.issue))]
+    const issueLines = issueIds.map((issue) => {
+      const rows = results.filter((r) => r.issue === issue)
+      const affected = [...new Set(rows.map((r) => r.version))].join(", ")
+      const themes = [...new Set(rows.map((r) => r.theme))].join(", ")
+      return `- \`${issue}\`: ${rows[0].summary}. Versions: ${affected}. Themes: ${themes}.`
+    })
+
+    const total = results.length
+    const expected = results.filter((r) => r.status !== "pass").length
+    const generated = [
+      "<!-- matrix:start (generated by `npm run moodle-matrix docs`, do not edit) -->",
+      "",
+      ...lines,
+      "",
+      `${total} assertions over ${ids.length} Moodle versions: ${total - expected} pass, ${expected} are expected failures.`,
+      "",
+      "Known issues (details, markup and likely fix in `extension/test/moodle-matrix/knownIssues.ts`):",
+      "",
+      ...(issueLines.length ? issueLines : ["- none"]),
+      "",
+      "<!-- matrix:end -->",
+    ].join("\n")
+
+    const doc = await readFile(docsFile, "utf8")
+    const updated = doc.replace(/<!-- matrix:start[\s\S]*<!-- matrix:end -->/, generated)
+    if (updated === doc && !doc.includes(generated)) {
+      throw new Error(`${docsFile} has no matrix:start / matrix:end markers`)
+    }
+    await writeFile(docsFile, updated)
+    await run("npx", ["prettier", "--write", docsFile], { cwd: extensionDir })
+    log(`Updated ${path.relative(process.cwd(), docsFile)}`)
+  } finally {
+    await rm(tmp, { recursive: true, force: true })
+  }
 }
 
 function parseArgs(argv) {
@@ -263,6 +370,8 @@ Commands
                        committed fixtures
   latest-stable        Print the newest stable branch that exists upstream and whether
                        the matrix knows it
+  docs                 Run the fixture suite and regenerate the table in
+                       docs/moodle-compatibility.md from its results
 
 Options
   --port <n>           Host port for the site (default 18080)
@@ -275,14 +384,16 @@ async function main() {
   const [command, ...rest] = process.argv.slice(2)
   const { options, positional } = parseArgs(rest)
   const selected = () => {
-    if (positional.length === 0) throw new Error("Name at least one version, or \"all\"")
+    if (positional.length === 0) throw new Error('Name at least one version, or "all"')
     return positional.includes("all") ? versions : positional.map(findVersion)
   }
 
   switch (command) {
     case "list":
       for (const v of versions) {
-        const notes = [v.lts ? "LTS" : "", v.development ? "development" : ""].filter(Boolean).join(", ")
+        const notes = [v.lts ? "LTS" : "", v.development ? "development" : ""]
+          .filter(Boolean)
+          .join(", ")
         log(`${v.id.padEnd(5)} ${v.branch.padEnd(18)} PHP ${v.php}  ${v.db}  ${notes}`)
       }
       break
@@ -291,8 +402,15 @@ async function main() {
       const summary = []
       for (const version of selected()) {
         const outDir = path.join(options.out ?? fixturesDir, version.id)
-        const { timings, release } = await captureVersion(version, { ...options, outDir })
-        summary.push({ version: version.id, release, ...timings })
+        try {
+          const { timings, release } = await captureVersion(version, { ...options, outDir })
+          summary.push({ version: version.id, release, ...timings })
+        } catch (error) {
+          // One version that does not install must not stop the others.
+          console.error(`Moodle ${version.id} failed: ${error.message}`)
+          summary.push({ version: version.id, release: "FAILED" })
+          process.exitCode = 1
+        }
       }
       console.table(summary)
       break
@@ -304,7 +422,10 @@ async function main() {
         const tmp = await mkdtemp(path.join(os.tmpdir(), "moodle-matrix-"))
         try {
           await captureVersion(version, { ...options, outDir: path.join(tmp, version.id) })
-          const diff = await diffFixtures(path.join(fixturesDir, version.id), path.join(tmp, version.id))
+          const diff = await diffFixtures(
+            path.join(fixturesDir, version.id),
+            path.join(tmp, version.id)
+          )
           if (diff) {
             failed = true
             log(`Moodle ${version.id}: capture differs from the committed fixtures\n${diff}`)
@@ -325,6 +446,10 @@ async function main() {
       log(JSON.stringify({ branch, id: known?.id ?? null, known: Boolean(known) }))
       break
     }
+
+    case "docs":
+      await writeDocs()
+      break
 
     default:
       log(usage)

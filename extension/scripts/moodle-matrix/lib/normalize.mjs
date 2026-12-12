@@ -23,11 +23,14 @@ function escapeRegExp(value) {
  * that defines it, only that assignment is kept.
  */
 function trimInlineScripts(html) {
-  return html.replace(/(<script\b(?![^>]*\bsrc=)[^>]*>)([\s\S]*?)(<\/script>)/gi, (match, open, content, close) => {
-    if (content.trim() === "") return match
-    const config = content.match(/\bM\.cfg\s*=\s*\{.*?\};/)
-    return `${open}${TRIMMED_SCRIPT}${config ? `\nvar M = {}; ${config[0]}\n` : ""}${close}`
-  })
+  return html.replace(
+    /(<script\b(?![^>]*\bsrc=)[^>]*>)([\s\S]*?)(<\/script>)/gi,
+    (match, open, content, close) => {
+      if (content.trim() === "") return match
+      const config = content.match(/\bM\.cfg\s*=\s*\{.*?\};/)
+      return `${open}${TRIMMED_SCRIPT}${config ? `\nvar M = {}; ${config[0]}\n` : ""}${close}`
+    }
+  )
 }
 
 /**

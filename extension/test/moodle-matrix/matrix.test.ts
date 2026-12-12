@@ -50,6 +50,7 @@ interface ResultRow {
   check: Check
   status: "pass" | "expected failure"
   issue?: string
+  summary?: string
 }
 
 const results: ResultRow[] = []
@@ -133,6 +134,7 @@ for (const version of capturedVersions()) {
             check: name,
             status: issue ? "expected failure" : "pass",
             issue: issue?.id,
+            summary: issue?.summary,
           })
           if (issue) {
             it.fails(`${name} (known issue: ${issue.id})`, assertion)
@@ -192,7 +194,12 @@ for (const version of capturedVersions()) {
 
         const visible = (course: SeedCourse["key"]) => visibleSectionKeys(manifest, course)
         const courseCases: CoursePageCase[] = [
-          { page: "course-topics", course: "topics", sections: visible("topics"), isSection: false },
+          {
+            page: "course-topics",
+            course: "topics",
+            sections: visible("topics"),
+            isSection: false,
+          },
           { page: "course-weeks", course: "weeks", sections: visible("weeks"), isSection: false },
           {
             // One section per page: the course page shows the general section in full and
@@ -229,7 +236,15 @@ for (const version of capturedVersions()) {
 
           describe(page, () => {
             const html = loadPage(version.id, theme, page)
-            const expected = expectedContent(manifest, course, testCase.sections, testCase.summaries)
+            // Before Moodle 4.0 the general section stays on top of every single-section page.
+            const showsGeneral = testCase.isSection && html.includes('id="section-0"')
+            const sections = showsGeneral ? ["general", ...testCase.sections] : testCase.sections
+            const expected = expectedContent(
+              manifest,
+              course,
+              sections,
+              testCase.summaries ?? sections
+            )
             const model = () =>
               scan(createCourseModel(urlOf(page), parse(html), { ...defaultExtensionOptions }), {
                 ...defaultExtensionOptions,
@@ -262,7 +277,9 @@ for (const version of capturedVersions()) {
             check(page, "images", async () => {
               // Images in text are only offered when the user turned the option on.
               const hrefs = async (options: ExtensionOptions) =>
-                (await scan(createCourseModel(urlOf(page), parse(html), options), options)).resources
+                (
+                  await scan(createCourseModel(urlOf(page), parse(html), options), options)
+                ).resources
                   .filter((r) => r.type === "pluginfile")
                   .map((r) => withoutQuery(r.href))
               const off = await hrefs({ ...defaultExtensionOptions })
@@ -300,7 +317,10 @@ for (const version of capturedVersions()) {
               for (const e of seeded) {
                 const item = find(e)
                 if (!item) continue
-                numbers.set(e.sectionNum, (numbers.get(e.sectionNum) ?? new Set()).add(item.sectionIndex))
+                numbers.set(
+                  e.sectionNum,
+                  (numbers.get(e.sectionNum) ?? new Set()).add(item.sectionIndex)
+                )
               }
               const ordered = Array.from(numbers.entries()).sort(([a], [b]) => a - b)
               for (const [, indices] of ordered) expect(indices.size).toBe(1)
@@ -346,7 +366,8 @@ for (const version of capturedVersions()) {
 
           check(page, "embedded files", async () => {
             const found = (await model()).resources.filter((r) => r.type === "pluginfile")
-            const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name)
+            const byName = (a: { name: string }, b: { name: string }) =>
+              a.name.localeCompare(b.name)
             expect(
               found.map((r) => ({ name: r.name, href: withoutQuery(r.href) })).sort(byName)
             ).toEqual(expected.embedded.map((e) => ({ name: e.name, href: e.href })).sort(byName))
@@ -370,14 +391,19 @@ for (const version of capturedVersions()) {
             const all = [...scanned.resources, ...scanned.activities]
             for (const item of expected.inaccessible) {
               expect(all.map((r) => r.name)).not.toContain(item.name)
-              expect(all.filter((r) => r.href.match(new RegExp(`[?&]id=${item.cmid}\\b`)))).toEqual([])
+              expect(all.filter((r) => r.href.match(new RegExp(`[?&]id=${item.cmid}\\b`)))).toEqual(
+                []
+              )
             }
           })
         }
 
         // --- Resources overview ------------------------------------------------------
 
-        if (captured("resources-index") && pages["resources-index"].path.includes("/course/resources.php")) {
+        if (
+          captured("resources-index") &&
+          pages["resources-index"].path.includes("/course/resources.php")
+        ) {
           describe("resources-index", () => {
             const page = "resources-index"
             const html = loadPage(version.id, theme, page)
@@ -493,11 +519,14 @@ for (const version of capturedVersions()) {
 
             check(page, "embedded files", async () => {
               const scanned = await model()
-              const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name)
+              const byName = (a: { name: string }, b: { name: string }) =>
+                a.name.localeCompare(b.name)
 
               expect(scanned.resources.every((r) => r.type === "pluginfile")).toBe(true)
               expect(
-                scanned.resources.map((r) => ({ name: r.name, href: withoutQuery(r.href) })).sort(byName)
+                scanned.resources
+                  .map((r) => ({ name: r.name, href: withoutQuery(r.href) }))
+                  .sort(byName)
               ).toEqual(expectedFiles.map((e) => ({ name: e.name, href: e.href })).sort(byName))
             })
 
