@@ -91,6 +91,23 @@ test.describe("on a later visit", () => {
     expect(extension.downloadedFiles()).toEqual([])
   })
 
+  test("keeps failed files on the affected course after Download all", async ({
+    extension,
+    moodle,
+  }) => {
+    const page = await extension.openMoodlePage(DASHBOARD)
+    const popup = await extension.openPopup(page)
+    await popup.waitForCourses()
+    moodle.override("/mod/resource/view.php?id=1010", { status: 404 })
+    const downloadAll = popup.page.getByRole("button", { name: "Download all" })
+    await downloadAll.click()
+    const biology = popup.courseCard("Marine Biology 101")
+    await biology.locator("summary").click()
+    await expect(downloadAll).toBeEnabled()
+    await expect(biology.locator("details li")).toHaveText("Lecture 2 slides")
+    await expect(popup.courseCard("Statistics Basics").locator("summary")).toHaveCount(0)
+  })
+
   test("downloads all courses with one click", async ({ extension }) => {
     const page = await extension.openMoodlePage(DASHBOARD)
     const popup = await extension.openPopup(page)

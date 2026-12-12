@@ -88,6 +88,7 @@
       </div>
       <div v-else>No new updates</div>
     </div>
+    <download-failures v-if="failures" :failures="failures"></download-failures>
   </div>
 </template>
 
@@ -107,6 +108,8 @@ import useNavigation from "../composables/useNavigation"
 import { activeTab, options } from "../state"
 import ArrowTopRightOnSquareIcon from "@heroicons/vue/24/outline/ArrowTopRightOnSquareIcon"
 import CheckIcon from "@heroicons/vue/24/outline/CheckIcon"
+import type { DownloadFailure } from "@shared/downloadFailure"
+import DownloadFailures from "./DownloadFailures.vue"
 import ProgressBar from "./ProgressBar.vue"
 import { COMMANDS } from "@shared/constants"
 import { ArrowDownTrayIcon } from "@heroicons/vue/24/outline"
@@ -123,6 +126,7 @@ useTippy(openCourseButton, { content: "Open course" })
 const props = defineProps<{
   course: DashboardCourseData
   downloadState?: DownloadProgressMessage
+  failures?: DownloadFailure[]
 }>()
 
 const emit = defineEmits<{

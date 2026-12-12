@@ -1,3 +1,5 @@
+import { DOWNLOAD_FAILURE, DownloadFailure, DownloadFailureReason } from "@shared/downloadFailure"
+import { interruptionReason, requestFailureReason } from "./downloadFailure"
 import pLimit, { LimitFunction } from "p-limit"
 import { parseHTML } from "linkedom"
 
@@ -113,6 +115,26 @@ export function getWrongContentReason(
   return getWebPageKind(finalUrl, requestedUrl)
 }
 
+interface RunningDownload {
+  url: string
+  name: string
+}
+
+function resolutionFailureReason(reason: UnresolvedFileError["reason"]): DownloadFailureReason {
+  switch (reason) {
+    case NO_FILE_REASON.LOGIN_PAGE:
+      return DOWNLOAD_FAILURE.LOGIN_REQUIRED
+    case "HTTP 404":
+    case "HTTP 410":
+      return DOWNLOAD_FAILURE.NOT_FOUND
+    case "HTTP 401":
+    case "HTTP 403":
+      return DOWNLOAD_FAILURE.ACCESS_DENIED
+  }
+  if (reason.startsWith("HTTP ")) return DOWNLOAD_FAILURE.SERVER
+  return DOWNLOAD_FAILURE.WEB_PAGE
+}
+
 interface ResolvedFile {
   url: string
   fileName: string
@@ -184,7 +206,7 @@ export class Downloader {
   private interruptCount: number
   private interruptReasons: Record<string, number>
   // The running downloads of the browser, each with the address it was started with
-  private inProgress: Map<number, string>
+  private inProgress: Map<number, RunningDownload>
   private finished: number[]
   // Moodle answered a request for a file with its login page
   private loginRequired: boolean
@@ -262,15 +284,15 @@ export class Downloader {
   }
 
   async onCompleted(id: number) {
-    const requestedUrl = this.inProgress.get(id)
+    const file = this.inProgress.get(id)
     // Not a download of this downloader
-    if (requestedUrl === undefined) return
+    if (!file) return
     this.inProgress.delete(id)
 
     const details = await this.getDownloadDetails(id)
-    const wrongContent = getWrongContentReason(requestedUrl, details)
+    const wrongContent = getWrongContentReason(file.url, details)
     if (wrongContent !== undefined) {
-      await this.onWrongContent(id, requestedUrl, wrongContent)
+      await this.onWrongContent(id, file, wrongContent)
       return
     }
 
@@ -293,13 +315,12 @@ export class Downloader {
 
   // The browser saved a web page under the name of a file: nothing is kept, and the file counts
   // as failed. This also holds for a download that finished while the others were cancelled.
-  private async onWrongContent(id: number, requestedUrl: string, reason: NoFileReason) {
+  private async onWrongContent(id: number, file: RunningDownload, reason: NoFileReason) {
     await this.discard(id)
     const errorMessage = `Got a web page instead of the file: ${reason}`
     logger.error(errorMessage)
-    sendLog({ errorMessage, url: requestedUrl })
-    this.noteLoginPage(reason)
-    await this.onError()
+    sendLog({ errorMessage, url: file.url })
+    await this.onError({ name: file.name, reason: resolutionFailureReason(reason) })
   }
 
   // Deletes what the browser saved for a download and takes it out of the download list
@@ -316,14 +337,9 @@ export class Downloader {
     }
   }
 
-  // Remembers that Moodle asked to log in, which the popup tells the user
-  private noteLoginPage(reason: string) {
-    if (reason === NO_FILE_REASON.LOGIN_PAGE) {
-      this.loginRequired = true
-    }
-  }
-
   async onInterrupted(id: number, error?: string) {
+    const file = this.inProgress.get(id)
+    if (!file) return
     // Only the reason codes of the browsers (e.g. NETWORK_FAILED) are counted, never free text
     const reason = error !== undefined && /^[A-Z_]{1,40}$/.test(error) ? error : "UNKNOWN"
     this.interruptReasons[reason] = (this.interruptReasons[reason] ?? 0) + 1
@@ -331,19 +347,20 @@ export class Downloader {
     this.fileCount--
     this.inProgress.delete(id)
 
-    await this.onUpdate()
+    if (this.isCancelled) return this.onUpdate()
+    await this.onUpdate({ name: file.name, reason: interruptionReason(reason) })
   }
 
-  private async onError() {
+  private async onError(failure: DownloadFailure) {
+    if (failure.reason === DOWNLOAD_FAILURE.LOGIN_REQUIRED) this.loginRequired = true
     this.errorCount++
     this.fileCount--
-
-    await this.onUpdate()
+    await this.onUpdate(failure)
   }
 
   // Counts a file as failed. A file that is neither saved nor counted keeps the download from
   // ever finishing, so everything that can go wrong for a file has to end up here.
-  private async onFailure(err: unknown, url: string, fileName?: string) {
+  private async onFailure(err: unknown, url: string, name: string, fileName?: string) {
     logger.error(err)
 
     // A cancelled download has already written off all of its remaining files
@@ -352,9 +369,12 @@ export class Downloader {
     const errorMessage = err instanceof Error ? err.message : String(err)
     sendLog({ errorMessage, url, fileName })
     if (err instanceof UnresolvedFileError) {
-      this.noteLoginPage(err.reason)
+      return this.onError({ name, reason: resolutionFailureReason(err.reason) })
     }
-    await this.onError()
+    if (fileName && isFileNameError(err)) {
+      return this.onError({ name, reason: DOWNLOAD_FAILURE.SAVE_FAILED })
+    }
+    await this.onError({ name, reason: requestFailureReason(errorMessage) })
   }
 
   private async start() {
@@ -392,7 +412,7 @@ export class Downloader {
           break
       }
     } catch (err) {
-      await this.onFailure(err, r.href)
+      await this.onFailure(err, r.href, r.name)
     }
   }
 
@@ -420,13 +440,13 @@ export class Downloader {
     await this.onUpdate()
   }
 
-  private async onDownloadStart(id: number, url: string) {
-    this.inProgress.set(id, url)
+  private async onDownloadStart(id: number, file: RunningDownload) {
+    this.inProgress.set(id, file)
 
     await this.onUpdate()
   }
 
-  private async onUpdate() {
+  private async onUpdate(failure?: DownloadFailure) {
     // Check if all downloads have completed
     if (this.isDone() && !this.sentData) {
       // All downloads have finished
@@ -454,10 +474,12 @@ export class Downloader {
       }
     }
 
-    this.sendProgress()
+    // A batch can end before any browser download starts, e.g. when every link is missing.
+    if (this.isDone() && downloaders[this.id] === this) delete downloaders[this.id]
+    this.sendProgress(failure)
   }
 
-  private sendProgress() {
+  private sendProgress(failure?: DownloadFailure) {
     // Files that the browser failed to save are failed files for the user.
     // Cancelling interrupts the running downloads on purpose.
     const errors = this.isCancelled ? this.errorCount : this.errorCount + this.interruptCount
@@ -473,6 +495,7 @@ export class Downloader {
         errors,
         isDone: this.isDone(),
         loginRequired: this.loginRequired,
+        failure,
       } satisfies DownloadProgressMessage)
 
       // Nobody listens while the popup is closed
@@ -487,11 +510,12 @@ export class Downloader {
   private async download(href: string, fileName: string, resource: FileResource | FolderResource) {
     if (this.isCancelled) return
 
+    const name = fileName.split("{slash}").pop() || resource.name
     let filePath: string
     try {
       filePath = this.buildFilePath(fileName, resource)
     } catch (err) {
-      await this.onFailure(err, href, fileName)
+      await this.onFailure(err, href, name, fileName)
       return
     }
 
@@ -510,9 +534,9 @@ export class Downloader {
         try {
           const id = await this.startBrowserDownload(href, filePath)
           logger.debug(`Started download with id ${id} ${filePath}`)
-          await this.onDownloadStart(id, href)
+          await this.onDownloadStart(id, { url: href, name })
         } catch (err) {
-          await this.onFailure(err, href, filePath)
+          await this.onFailure(err, href, name, filePath)
         }
       } else {
         setTimeout(() => {
@@ -855,7 +879,7 @@ export class Downloader {
           const fileName = `${cleanFolderName}{slash}${URLFileName}`
           await this.download(fileURL, fileName, resource)
         } catch (err) {
-          await this.onFailure(err, fileURL)
+          await this.onFailure(err, fileURL, fileNode.textContent?.trim() || resource.name)
         }
       }
     }
@@ -931,10 +955,6 @@ chrome.downloads.onChanged.addListener(async (downloadDelta) => {
 
   if (state.current === "complete") {
     await downloader.onCompleted(id)
-  }
-
-  if (downloader.isDone()) {
-    delete downloaders[downloader.id]
   }
 })
 
