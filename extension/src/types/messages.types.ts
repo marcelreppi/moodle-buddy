@@ -141,6 +141,8 @@ export interface DownloadProgressMessage extends Message {
   total: number
   errors: number
   isPending?: boolean
+  // Moodle answered a request for a file with its login page
+  loginRequired?: boolean
 }
 
 export interface VideoDownloadProgressMessage extends Message {

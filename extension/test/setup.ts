@@ -29,6 +29,8 @@ vi.stubGlobal("chrome", {
     download: vi.fn().mockResolvedValue(1),
     search: vi.fn().mockResolvedValue([{ fileSize: 0 }]),
     cancel: vi.fn().mockResolvedValue(undefined),
+    removeFile: vi.fn().mockResolvedValue(undefined),
+    erase: vi.fn().mockResolvedValue([]),
     onChanged: {
       addListener: vi.fn(),
     },
@@ -60,6 +62,8 @@ beforeEach(() => {
   vi.mocked(chrome.downloads.search).mockImplementation(async () => [
     { fileSize: 0 } as chrome.downloads.DownloadItem,
   ])
+  vi.mocked(chrome.downloads.removeFile).mockImplementation(async () => undefined)
+  vi.mocked(chrome.downloads.erase).mockImplementation(async () => [])
   vi.mocked(chrome.storage.local.get).mockImplementation(async () => ({}))
   vi.mocked(chrome.storage.local.set).mockImplementation(async () => undefined)
   vi.mocked(fetch).mockImplementation(async (input) => {
