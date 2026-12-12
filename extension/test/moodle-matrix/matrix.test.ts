@@ -41,8 +41,6 @@ import {
   visibleSectionKeys,
 } from "./seed"
 
-const THEMES = ["boost", "classic"]
-
 interface ResultRow {
   version: string
   theme: string
@@ -132,7 +130,8 @@ for (const version of capturedVersions()) {
       }
     })
 
-    for (const theme of THEMES) {
+    // Boost everywhere; Classic where the version still ships it (up to 5.2).
+    for (const theme of Object.keys(manifest.pages)) {
       describe(theme, () => {
         const pages = manifest.pages[theme]
 

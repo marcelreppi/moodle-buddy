@@ -329,6 +329,12 @@ if ($features['subsection']) {
     $DB->set_field('modules', 'visible', 1, ['name' => 'subsection']);
 }
 
+// The calendar block prints the current month and marks today, so a dashboard with it
+// would differ from one day to the next. It is removed before any user gets a dashboard.
+foreach ($DB->get_records('block_instances', ['blockname' => 'calendar_month']) as $instance) {
+    blocks_delete_instance($instance);
+}
+
 $users = [];
 foreach ($content['users'] as $role => $def) {
     $users[$role] = $generator->create_user([

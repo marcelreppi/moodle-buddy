@@ -56,7 +56,8 @@ turns red when the issue is fixed or changes.
   that is not met, one whose restriction is met and one that is hidden while restricted
 - a subsection with a file and a page inside, where the version has subsections (4.5 and newer)
 
-Captured for the Boost and Classic themes: dashboard, "My courses", the three course pages,
+Captured for the Boost theme and for the Classic theme where Moodle still ships it (Classic was
+removed from core in Moodle 5.3): dashboard, "My courses", the three course pages,
 three single-section pages, `course/section.php` pages where they exist (4.4 and newer), the
 assignment page, a folder page, a page activity and the resources overview. The dashboard loads
 its course cards with JavaScript, so those are not in the saved HTML; the answer of the web

@@ -82,6 +82,14 @@ function replaceTimestamps(html, capturedAt) {
 }
 
 /**
+ * The footer links to the mobile app with the exact Moodle version, which changes with every
+ * weekly build of a branch. The version of a capture is recorded in source.json instead.
+ */
+function replaceMoodleVersion(html) {
+  return html.replace(/(?<=download\.moodle\.org\/mobile\?version=)\d+/g, "0")
+}
+
+/**
  * Moodle's templates indent deeply: more than half of a course page is leading whitespace.
  * Indentation and empty lines are dropped. This only shortens whitespace between tags and
  * at the start of text lines, which the parser trims anyway.
@@ -101,6 +109,7 @@ export function normalizePage(html, { sesskey, capturedAt }) {
   result = result.replace(new RegExp(`\\b${escapeRegExp(sesskey)}\\b`, "g"), FIXED_SESSKEY)
   result = replaceUniqueIds(result, capturedAt)
   result = replaceTimestamps(result, capturedAt)
+  result = replaceMoodleVersion(result)
   result = stripIndentation(result)
   return result
 }

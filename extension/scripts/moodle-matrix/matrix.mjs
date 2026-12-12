@@ -169,8 +169,14 @@ async function captureVersion(version, { outDir, port, update, keep }) {
     await rm(outDir, { recursive: true, force: true })
     await mkdir(outDir, { recursive: true })
 
+    // Classic was removed from core in Moodle 5.3. Asking for a missing theme would silently
+    // capture the default theme a second time.
+    const themes = THEMES.filter((theme) =>
+      ["theme", "public/theme"].some((dir) => existsSync(path.join(source.dir, dir, theme)))
+    )
+
     const pages = {}
-    for (const theme of THEMES) {
+    for (const theme of themes) {
       await timed(`capture ${theme}`, timings, async () => {
         await php("/var/www/html/admin/cli/cfg.php", "--name=theme", `--set=${theme}`)
         const result = await capturePages({
@@ -181,7 +187,7 @@ async function captureVersion(version, { outDir, port, update, keep }) {
           log,
         })
         pages[theme] = result.captured
-        if (theme === THEMES[0]) {
+        if (theme === themes[0]) {
           await captureEnrolledCourses({
             session: result.session,
             context: result.context,
@@ -293,7 +299,9 @@ async function writeDocs() {
       const version = versions.find((v) => v.id === id)
       const source = JSON.parse(await readFile(path.join(fixturesDir, id, "source.json"), "utf8"))
       const label = `${id}${version?.lts ? " LTS" : ""}${version?.development ? " (development)" : ""}`
-      for (const theme of THEMES) {
+      for (const theme of THEMES.filter((t) =>
+        results.some((r) => r.version === id && r.theme === t)
+      )) {
         const cells = PAGE_GROUPS.map((group) => {
           const rows = results.filter(
             (r) => r.version === id && r.theme === theme && group.match.test(r.page)
