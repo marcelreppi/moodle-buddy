@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest"
 
-import { getWrongContentReason } from "../src/background-scripts/downloader"
+import { NO_FILE_REASON, getWrongContentReason } from "../src/background-scripts/downloader"
 import { sendDownloadData, sendLog } from "../src/background-scripts/tracker"
 import { COMMANDS } from "../src/shared/constants"
 import defaultExtensionOptions from "../src/shared/defaultExtensionOptions"
@@ -57,28 +57,32 @@ describe("Telling a web page from the file that was asked for", () => {
   })
 
   it("recognises the login page of Moodle", () => {
-    expect(getWrongContentReason(FILE, LOGIN_PAGE)).toBe("login page")
+    expect(getWrongContentReason(FILE, LOGIN_PAGE)).toBe(NO_FILE_REASON.LOGIN_PAGE)
   })
 
   it("recognises a single sign-on page of Moodle", () => {
     const finalUrl = `${MOODLE}/auth/shibboleth/index.php`
-    expect(getWrongContentReason(FILE, { mime: "text/html", finalUrl })).toBe("login page")
+    expect(getWrongContentReason(FILE, { mime: "text/html", finalUrl })).toBe(
+      NO_FILE_REASON.LOGIN_PAGE
+    )
   })
 
   it("recognises a single sign-on page of another site", () => {
     const finalUrl = "https://idp.example.edu/idp/profile/SAML2/Redirect/SSO"
-    expect(getWrongContentReason(FILE, { mime: "text/html", finalUrl })).toBe("external page")
+    expect(getWrongContentReason(FILE, { mime: "text/html", finalUrl })).toBe(
+      NO_FILE_REASON.EXTERNAL_PAGE
+    )
   })
 
   it("recognises another Moodle page, for example an error page", () => {
     const finalUrl = `${MOODLE}/course/view.php?id=1`
     expect(getWrongContentReason(FILE, { mime: "text/html; charset=utf-8", finalUrl })).toBe(
-      "other Moodle page"
+      NO_FILE_REASON.OTHER_MOODLE_PAGE
     )
   })
 
   it("recognises the login page in place of the archive of a folder", () => {
-    expect(getWrongContentReason(ARCHIVE, LOGIN_PAGE)).toBe("login page")
+    expect(getWrongContentReason(ARCHIVE, LOGIN_PAGE)).toBe(NO_FILE_REASON.LOGIN_PAGE)
   })
 
   it("accepts a web page that Moodle stores as a file", () => {
@@ -97,8 +101,12 @@ describe("Telling a web page from the file that was asked for", () => {
 
   describe("when the browser does not tell where the content came from", () => {
     it("recognises a web page in place of a file of another type", () => {
-      expect(getWrongContentReason(FILE, { mime: "text/html" })).toBe("web page")
-      expect(getWrongContentReason(ARCHIVE, { mime: "text/html" })).toBe("web page")
+      expect(getWrongContentReason(FILE, { mime: "text/html" })).toBe(
+        NO_FILE_REASON.UNKNOWN_WEB_PAGE
+      )
+      expect(getWrongContentReason(ARCHIVE, { mime: "text/html" })).toBe(
+        NO_FILE_REASON.UNKNOWN_WEB_PAGE
+      )
     })
 
     it("accepts a web page that was asked for as one", () => {
