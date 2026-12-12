@@ -20,7 +20,7 @@ function tracker() {
   }
 }
 
-async function setup(page, { delayed = false } = {}) {
+async function setup(page, { delayed = false, failing = [] } = {}) {
   const requests = []
   const gate = Promise.withResolvers()
   const requested = Promise.withResolvers()
@@ -38,7 +38,8 @@ async function setup(page, { delayed = false } = {}) {
     }
     if (url.origin === "https://api.moodlebuddy.com" && request.method() === "POST") {
       requests.push({ path: url.pathname, body: request.postDataJSON() })
-      return route.fulfill({ json: {}, headers: { "Access-Control-Allow-Origin": "*" } })
+      const status = failing.includes(url.pathname) ? 500 : 200
+      return route.fulfill({ status, json: {}, headers: { "Access-Control-Allow-Origin": "*" } })
     }
     if (url.origin !== origin || url.pathname.startsWith("/api/")) return route.abort()
     const path = request.isNavigationRequest() ? url.pathname + "/index.html" : url.pathname
@@ -106,7 +107,7 @@ test("uninstall and feedback preserve the browser and ID", async ({ page, browse
   await page.locator("textarea").fill("Test feedback")
   await page.locator('[data-umami-event="uninstall-feedback"]').click()
   await expect(page.getByText("Success!", { exact: false })).toBeVisible()
-  expect(requests).toHaveLength(3)
+  await expect.poll(() => requests.length).toBe(3)
   expect(requests).toEqual(
     expect.arrayContaining([
       uninstall,
@@ -116,6 +117,33 @@ test("uninstall and feedback preserve the browser and ID", async ({ page, browse
   )
   await expect.poll(() => page.evaluate(() => window.events.length)).toBeGreaterThan(0)
   await checkPageview(page, "/uninstall", { browserId })
+})
+
+test("failed feedback keeps the text and can be sent again", async ({ page }) => {
+  const failing = ["/feedback"]
+  const { requests } = await setup(page, { failing })
+  await page.goto(origin + "/uninstall?browserId=" + browserId)
+  await page.locator("textarea").fill("Test feedback")
+  await page.locator('[data-umami-event="uninstall-feedback"]').click()
+  await expect(page.getByRole("alert")).toContainText("could not be sent")
+  await expect(page.getByText("Success!", { exact: false })).toBeHidden()
+  await expect(page.locator("textarea")).toHaveValue("Test feedback")
+  expect(requests.filter((r) => r.body.event === "feedback")).toEqual([])
+
+  failing.length = 0
+  await page.locator('[data-umami-event="uninstall-feedback"]').click()
+  await expect(page.getByText("Success!", { exact: false })).toBeVisible()
+  const feedback = requests.filter((r) => r.path === "/feedback")
+  expect(feedback.map((r) => r.body.content)).toEqual(["Test feedback", "Test feedback"])
+})
+
+test("feedback succeeds even if the analytics event fails", async ({ page }) => {
+  const { requests } = await setup(page, { failing: ["/event"] })
+  await page.goto(origin + "/uninstall?browserId=" + browserId)
+  await page.locator("textarea").fill("Test feedback")
+  await page.locator('[data-umami-event="uninstall-feedback"]').click()
+  await expect(page.getByText("Success!", { exact: false })).toBeVisible()
+  await expect.poll(() => requests.filter((r) => r.body.event === "feedback").length).toBe(1)
 })
 
 test("existing homepage click targets keep their event names", async ({ page }) => {
