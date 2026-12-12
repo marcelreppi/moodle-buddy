@@ -100,6 +100,13 @@ npm install
 
 Run `npm run verify` before you open a pull request. It runs the type check, the formatting check, the unit tests, the production builds for both browsers and the checks on these builds. CI runs the same command.
 
+## Tests
+
+- `npm test` runs the unit tests.
+- `npm run test:e2e` builds the extension and runs the end-to-end tests in Chromium. They load the
+  built extension, open pages of a fake Moodle and check the popup and the downloaded files. Run
+  `npx playwright install chromium` once before. See [extension/e2e/README.md](extension/e2e/README.md).
+
 ## Build
 
 Requirements: Node.js 24 with npm 11. Other current versions usually work too, CI and the release builds use these.

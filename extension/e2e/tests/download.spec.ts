@@ -1,0 +1,211 @@
+import { expect, test } from "../support/fixtures"
+import type { FolderStructure } from "../../src/types"
+
+const COURSE = "/course/view.php?id=101"
+
+test.describe("download all", () => {
+  test("saves every file of the course into a folder named after the course", async ({
+    extension,
+    moodle,
+  }) => {
+    const page = await extension.openMoodlePage(COURSE)
+    const popup = await extension.openPopup(page)
+    await popup.waitForScan()
+
+    await popup.download()
+
+    await extension.expectDownloads([
+      "Marine Biology 101/Course syllabus.pdf",
+      "Marine Biology 101/Lecture 1 slides.pdf",
+      "Marine Biology 101/Lecture 2 slides.pdf",
+      "Marine Biology 101/Plankton diagram.png",
+      "Marine Biology 101/Reading pack.zip",
+      "Marine Biology 101/Tide table.pdf",
+      "Marine Biology 101/field-guide.pdf",
+      "Marine Biology 101/reef-dive.mp4",
+    ])
+
+    // Every dummy file names the URL it came from: check that names and contents belong together
+    const source = (file: string) => extension.readDownload(`Marine Biology 101/${file}`)
+    expect(source("Course syllabus.pdf")).toContain(
+      "source: http://moodle.test/pluginfile.php/6002/mod_resource/content/1/syllabus.pdf"
+    )
+    expect(source("Lecture 2 slides.pdf")).toContain("/mod_resource/content/1/lecture-02.pdf")
+    // A file that Moodle shows embedded in a page instead of redirecting to it
+    expect(source("Plankton diagram.png")).toContain(
+      "source: http://moodle.test/pluginfile.php/6004/mod_resource/content/2/plankton-diagram.png"
+    )
+    // A URL activity that links to a file on another website
+    expect(source("Tide table.pdf")).toContain("source: http://external.test/files/tide-table.pdf")
+    expect(source("field-guide.pdf")).toContain("/mod_label/intro/field-guide.pdf")
+    expect(source("Reading pack.zip").startsWith("PK")).toBe(true)
+    expect(moodle.requestsTo("/mod/folder/download_folder.php?id=1005")).toHaveLength(1)
+
+    await expect.poll(async () => (await extension.storage()).totalDownloadedFiles).toBe(8)
+  })
+
+  test("sorts files into section folders inside a Moodle folder", async ({ extension }) => {
+    await extension.setOptions({
+      folderStructure: "CourseSectionFile",
+      saveToMoodleFolder: true,
+      prependSectionIndexToFolderName: true,
+    })
+    const page = await extension.openMoodlePage(COURSE)
+    const popup = await extension.openPopup(page)
+    await popup.waitForScan()
+
+    await popup.download()
+
+    await extension.expectDownloads([
+      "Moodle/Marine Biology 101/01_General/Course syllabus.pdf",
+      "Moodle/Marine Biology 101/02_Week 1 Plankton/Lecture 1 slides.pdf",
+      "Moodle/Marine Biology 101/02_Week 1 Plankton/Plankton diagram.png",
+      "Moodle/Marine Biology 101/02_Week 1 Plankton/Reading pack.zip",
+      "Moodle/Marine Biology 101/02_Week 1 Plankton/Tide table.pdf",
+      "Moodle/Marine Biology 101/02_Week 1 Plankton/field-guide.pdf",
+      "Moodle/Marine Biology 101/03_Week 2 Coral reefs/Lecture 2 slides.pdf",
+      "Moodle/Marine Biology 101/03_Week 2 Coral reefs/reef-dive.mp4",
+    ])
+  })
+
+  test("keeps the original file names, without subfolders and with folders unpacked", async ({
+    extension,
+    moodle,
+  }) => {
+    await extension.setOptions({
+      useMoodleFileName: false,
+      // "No subfolders" on the options page
+      folderStructure: "None" as FolderStructure,
+      downloadFolderAsZip: false,
+    })
+    const page = await extension.openMoodlePage(COURSE)
+    const popup = await extension.openPopup(page)
+    await popup.waitForScan()
+
+    await popup.download()
+
+    await extension.expectDownloads([
+      "Reading pack/Tidal zones overview.docx",
+      "Reading pack/chapter-1.pdf",
+      "field-guide.pdf",
+      "lecture-01.pdf",
+      "lecture-02.pdf",
+      "plankton-diagram.png",
+      "reef-dive.mp4",
+      "syllabus.pdf",
+      "tide-table.pdf",
+    ])
+    expect(extension.readDownload("Reading pack/Tidal zones overview.docx")).toContain(
+      "/pluginfile.php/6005/mod_folder/content/0/Tidal%20zones%20overview.docx"
+    )
+    expect(moodle.requestsTo("/mod/folder/download_folder.php")).toEqual([])
+  })
+})
+
+test.describe("download a selection", () => {
+  test("saves only the resources ticked on the detailed tab", async ({ extension }) => {
+    const page = await extension.openMoodlePage(COURSE)
+    const popup = await extension.openPopup(page)
+    await popup.waitForScan()
+    await popup.openDetailedSelection()
+    await expect(popup.downloadButton).toBeDisabled()
+
+    await popup.selectResource("Lecture 2 slides")
+    await popup.selectResource("field-guide.pdf")
+    await popup.download()
+
+    await extension.expectDownloads([
+      "Marine Biology 101/Lecture 2 slides.pdf",
+      "Marine Biology 101/field-guide.pdf",
+    ])
+  })
+
+  test("saves only files when folders are unticked on the simple tab", async ({ extension }) => {
+    const page = await extension.openMoodlePage(COURSE)
+    const popup = await extension.openPopup(page)
+    await popup.waitForScan()
+
+    await popup.foldersCheckbox.uncheck()
+    await popup.download()
+
+    await extension.expectDownloads([
+      "Marine Biology 101/Course syllabus.pdf",
+      "Marine Biology 101/Lecture 1 slides.pdf",
+      "Marine Biology 101/Lecture 2 slides.pdf",
+      "Marine Biology 101/Plankton diagram.png",
+      "Marine Biology 101/Tide table.pdf",
+      "Marine Biology 101/field-guide.pdf",
+      "Marine Biology 101/reef-dive.mp4",
+    ])
+  })
+
+  test("applies the file name options chosen in the popup", async ({ extension }) => {
+    await extension.setOptions({ showDownloadOptions: true })
+    const page = await extension.openMoodlePage(COURSE)
+    const popup = await extension.openPopup(page)
+    await popup.waitForScan()
+
+    await popup.page.getByLabel("Prepend course name to each file name").check()
+    await popup.page.getByLabel(/Prepend section index to each file name/).check()
+    await popup.page.getByLabel(/Prepend file index to each file name/).check()
+    await popup.openDetailedSelection()
+    await popup.selectResource("Lecture 1 slides")
+    await popup.selectResource("Reading pack")
+    await popup.download()
+
+    // <course>_<section index>_<file index>_<name>
+    await extension.expectDownloads([
+      "Marine Biology 101/Marine Biology 101_02_002_Lecture 1 slides.pdf",
+      "Marine Biology 101/Marine Biology 101_02_004_Reading pack.zip",
+    ])
+  })
+})
+
+test.describe("download problems", () => {
+  test("a file that Moodle no longer has does not hold up the other files", async ({
+    extension,
+    moodle,
+  }) => {
+    moodle.override("/pluginfile.php/6010/mod_resource/content/1/lecture-02.pdf", { status: 404 })
+    const page = await extension.openMoodlePage(COURSE)
+    const popup = await extension.openPopup(page)
+    await popup.waitForScan()
+
+    await popup.download()
+
+    await extension.expectDownloads([
+      "Marine Biology 101/Course syllabus.pdf",
+      "Marine Biology 101/Lecture 1 slides.pdf",
+      "Marine Biology 101/Plankton diagram.png",
+      "Marine Biology 101/Reading pack.zip",
+      "Marine Biology 101/Tide table.pdf",
+      "Marine Biology 101/field-guide.pdf",
+      "Marine Biology 101/reef-dive.mp4",
+    ])
+  })
+
+  test("a file link that cannot be reached does not hold up the other files", async ({
+    extension,
+    moodle,
+  }) => {
+    // Before a file is downloaded the service worker fetches its Moodle link to find the real
+    // file URL. When that request fails (connection lost, Moodle down for a moment) the file
+    // counts as failed and the download still ends.
+    moodle.override("/mod/resource/view.php?id=1010", { networkError: true })
+    const page = await extension.openMoodlePage(COURSE)
+    const popup = await extension.openPopup(page)
+    await popup.waitForScan()
+
+    await popup.downloadButton.click()
+    await extension.expectDownloads([
+      "Marine Biology 101/Course syllabus.pdf",
+      "Marine Biology 101/Lecture 1 slides.pdf",
+      "Marine Biology 101/Plankton diagram.png",
+      "Marine Biology 101/Reading pack.zip",
+      "Marine Biology 101/Tide table.pdf",
+      "Marine Biology 101/field-guide.pdf",
+      "Marine Biology 101/reef-dive.mp4",
+    ])
+    await expect(popup.page.getByText("Done!")).toBeVisible({ timeout: 10_000 })
+  })
+})

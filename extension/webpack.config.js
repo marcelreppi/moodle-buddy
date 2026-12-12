@@ -12,7 +12,17 @@ const { IS_PROD } = require("./scripts/utils")
 const getManifest = require("./src/manifest")
 const path = require("path")
 
-const BUILD_DIR = join(__dirname, "build")
+// The end-to-end test build is a production build written to its own directory. It reads
+// .env.e2e instead of .env, so it cannot pick up the real backend URL; tracking goes to a host
+// that only exists inside the test browser (see e2e/README.md).
+const IS_E2E = process.env.E2E === "true"
+
+function getEnvFile() {
+  if (IS_E2E) return ".env.e2e"
+  return IS_PROD ? ".env" : ".env.dev"
+}
+
+const BUILD_DIR = join(__dirname, IS_E2E ? "build-e2e" : "build")
 
 console.log(`Webpack is in ${process.env.NODE_ENV || "development"} mode`)
 
@@ -108,7 +118,7 @@ module.exports = {
       ],
     }),
     new Dotenv({
-      path: IS_PROD ? ".env" : ".env.dev",
+      path: getEnvFile(),
     }),
     new webpack.EnvironmentPlugin({
       NODE_ENV: "development",

@@ -1,0 +1,98 @@
+import { expect, test } from "../support/fixtures"
+import { MOODLE_ORIGIN } from "../support/site"
+
+test("shows the default settings after installation", async ({ extension }) => {
+  const options = await extension.openOptionsPage()
+
+  await expect(options.locator("#autoSetMoodleURL")).toBeChecked()
+  await expect(options.locator("#enableBackgroundScanning")).toBeChecked()
+  await expect(options.locator("#backgroundScanInterval")).toHaveValue("30")
+  await expect(options.locator("#downloadFolderAsZip")).toBeChecked()
+  await expect(options.locator("#useMoodleFileName")).toBeChecked()
+  await expect(options.getByLabel("Course name / File")).toBeChecked()
+  await expect(options.locator("#saveToMoodleFolder")).not.toBeChecked()
+  await expect(options.locator("#disableInteractionTracking")).not.toBeChecked()
+  await expect(options.locator("#defaultMoodleURL")).toHaveValue("")
+  await expect(options.locator("#invalid-url")).toBeHidden()
+})
+
+test("keeps changed settings and uses them for the next download", async ({ extension }) => {
+  const before = (await extension.storage()).options
+  const options = await extension.openOptionsPage()
+
+  await options.locator("#saveToMoodleFolder").check()
+  await options.getByLabel("Course name / Section name / File").check()
+  await options.locator("#maxConcurrentDownloads").fill("3")
+  await expect
+    .poll(async () => (await extension.storage()).options)
+    .toEqual({
+      ...before,
+      saveToMoodleFolder: true,
+      folderStructure: "CourseSectionFile",
+      maxConcurrentDownloads: 3,
+    })
+
+  // The settings are still there when the page is opened again
+  await options.reload()
+  await expect(options.locator("#saveToMoodleFolder")).toBeChecked()
+  await expect(options.getByLabel("Course name / Section name / File")).toBeChecked()
+  await expect(options.getByLabel("Course name / File")).not.toBeChecked()
+  await expect(options.locator("#maxConcurrentDownloads")).toHaveValue("3")
+  await options.close()
+
+  const page = await extension.openMoodlePage("/course/view.php?id=102")
+  const popup = await extension.openPopup(page)
+  await popup.waitForScan()
+  await popup.download()
+  await extension.expectDownloads([
+    "Moodle/Statistics Basics/Descriptive statistics/Dataset description.xlsx",
+    "Moodle/Statistics Basics/Descriptive statistics/Formula sheet.pdf",
+  ])
+})
+
+test("warns about a Moodle address that is not a URL", async ({ extension }) => {
+  const options = await extension.openOptionsPage()
+
+  await options.locator("#defaultMoodleURL").fill("not a url")
+  await expect(options.locator("#invalid-url")).toBeVisible()
+
+  await options.locator("#defaultMoodleURL").fill("https://moodle.example.edu/my")
+  await expect(options.locator("#invalid-url")).toBeHidden()
+  await expect
+    .poll(async () => (await extension.storage()).options.defaultMoodleURL)
+    .toBe("https://moodle.example.edu/my")
+})
+
+test("clears the remembered courses on request", async ({ extension, moodle }) => {
+  const COURSE = "/course/view.php?id=101"
+  const page = await extension.openMoodlePage(COURSE)
+  await expect.poll(() => extension.messages("SCAN_RESULT")).toHaveLength(1)
+  expect(Object.keys((await extension.storage()).courseData)).toEqual([`${MOODLE_ORIGIN}${COURSE}`])
+
+  const options = await extension.openOptionsPage()
+  await options.getByRole("button", { name: "Clear stored course data" }).click()
+  await expect(options.getByRole("button", { name: "Clear stored course data" })).toBeDisabled()
+  await expect.poll(async () => (await extension.storage()).courseData).toEqual({})
+  await options.close()
+
+  // Without remembered data the changed course is a first visit again: nothing is new
+  moodle.override(COURSE, { file: "course-101.update.html" })
+  await extension.reload(page)
+  const popup = await extension.openPopup(page)
+  expect(await popup.waitForScan()).toBe(9)
+  await expect(popup.page.getByText("Since last visit")).toBeHidden()
+})
+
+test("opens the options page from the popup", async ({ extension }) => {
+  const page = await extension.openMoodlePage("/course/view.php?id=103")
+  const popup = await extension.openPopup(page)
+  await popup.waitForScan()
+
+  const [options] = await Promise.all([
+    extension.context.waitForEvent("page"),
+    popup.page.getByText("Options", { exact: true }).click(),
+  ])
+
+  await expect(options).toHaveURL(extension.url("pages/options/options.html"))
+  await expect(options.getByText("Your personal Moodle URL")).toBeVisible()
+})

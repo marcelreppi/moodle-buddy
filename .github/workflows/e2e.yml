@@ -1,0 +1,78 @@
+name: E2E
+
+# End-to-end tests of the built extension in Chromium, see extension/e2e/README.md.
+#
+# Runs for every pull request, including pull requests from forks, and for every push to main.
+# It needs no secrets and only reads the repository. The job always runs, so it can be set as a
+# required status check: a check that is skipped by a path filter would block the merge.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  chromium:
+    name: Extension in Chromium
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: extension
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: extension/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Read the Playwright version
+        id: playwright
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Cache the Playwright browser
+        id: browser-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium
+
+      # Extensions need the full browser, the headless shell is not used
+      - name: Install Chromium
+        if: steps.browser-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps --no-shell chromium
+
+      - name: Install the system packages Chromium needs
+        if: steps.browser-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
+
+      - name: Type check the tests
+        run: npm run lint:e2e
+
+      - name: Build the extension and run the end-to-end tests
+        run: npm run test:e2e
+
+      - name: Upload traces and report
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-traces
+          path: |
+            extension/e2e/test-results/
+            extension/e2e/playwright-report/
+          if-no-files-found: ignore
+          retention-days: 14
