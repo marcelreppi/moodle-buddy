@@ -390,6 +390,13 @@ export function parseFileNameFromPluginFileURL(url: string): string {
   return fileName
 }
 
+// Values of Node.nodeType, see https://developer.mozilla.org/docs/Web/API/Node/nodeType
+const ELEMENT_NODE = 1
+const TEXT_NODE = 3
+
+// Moodle appends the activity type to the name for screen readers, e.g. "Slides <span>File</span>"
+const HIDDEN_ACTIVITY_TYPE_CLASS = "accesshide"
+
 export function parseActivityNameFromNode(node: HTMLElement): string {
   const contentNode = node.querySelector(".instancename")
   if (contentNode) {
@@ -405,8 +412,11 @@ export function parseActivityNameFromNode(node: HTMLElement): string {
     // Everything except the hidden activity type belongs to the name.
     const name = Array.from(contentNode.childNodes)
       .filter((child) => {
-        if (child.nodeType === 3) return true
-        return child.nodeType === 1 && !(child as Element).classList.contains("accesshide")
+        if (child.nodeType === TEXT_NODE) return true
+        return (
+          child.nodeType === ELEMENT_NODE &&
+          !(child as Element).classList.contains(HIDDEN_ACTIVITY_TYPE_CLASS)
+        )
       })
       .map((child) => child.textContent ?? "")
       .join("")
