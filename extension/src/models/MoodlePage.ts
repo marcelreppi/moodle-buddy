@@ -265,6 +265,12 @@ class MoodlePage {
         const isFile = node.classList.contains("resource")
         const isFolder = node.classList.contains("folder")
         const isURL = node.classList.contains("url")
+        const isSubsection = node.classList.contains("modtype_subsection")
+
+        if (isSubsection) {
+          // A subsection (Moodle 4.5) only groups other modules, which are in this list too
+          continue
+        }
 
         if (isFile) {
           await this.addFile(node)

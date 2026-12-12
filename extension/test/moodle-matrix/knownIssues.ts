@@ -67,21 +67,6 @@ export const knownIssues: KnownIssue[] = [
       "when that folder was already added as an archive.",
   },
   {
-    id: "subsection-as-activity",
-    summary: "A subsection is listed as an activity with the link of an activity inside it",
-    // Moodle 4.5 and newer (subsections), both themes.
-    applies: ({ version, page }) =>
-      versionNumber(version) >= 405 && (isCoursePage(page) || page === "section-topics-nested"),
-    checks: ["activities"],
-    markup:
-      'A subsection is rendered as <li id="module-N" class="activity subsection ' +
-      'modtype_subsection"> that contains the <li id="module-..."> elements of its own ' +
-      "activities. MoodlePage treats it as an activity and takes the first /mod/ link and the " +
-      "first .instancename inside it, which belong to nested activities. The nested activities " +
-      "are found on their own as well.",
-    fix: "Skip li.modtype_subsection in the module loop; its children are separate modules.",
-  },
-  {
     id: "section-page-section-name",
     summary: "On a page that shows one section, items report the course name as their section",
     // Every version, both themes. On course/section.php in Classic the check passes by

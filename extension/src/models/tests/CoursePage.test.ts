@@ -162,6 +162,46 @@ describe("CoursePage", () => {
       ["url", "Paper on Moodle 4"],
     ])
   })
+
+  it("does not list a subsection as an activity", async () => {
+    const fileLink = "https://moodle.example.edu/mod/resource/view.php?id=36"
+    const pageLink = "https://moodle.example.edu/mod/page/view.php?id=37"
+    const document = createDocument(`
+      <main id="region-main">
+        <ul>
+          <li id="section-7" aria-label="Nested content">
+            <ul>
+              <li id="module-35" class="activity subsection modtype_subsection">
+                <a href="https://moodle.example.edu/course/section.php?id=9">Nested materials</a>
+                <ul>
+                  <li id="section-8" aria-label="Nested materials">
+                    <ul>
+                      <li id="module-36" class="activity resource modtype_resource">
+                        <a href="${fileLink}"><span class="instancename">Nested file</span></a>
+                      </li>
+                      <li id="module-37" class="activity modtype_page">
+                        <a href="${pageLink}"><span class="instancename">Nested page</span></a>
+                      </li>
+                    </ul>
+                  </li>
+                </ul>
+              </li>
+            </ul>
+          </li>
+        </ul>
+      </main>
+    `)
+    const course = new CoursePage(courseLink, document, { ...defaultExtensionOptions })
+
+    await course.scan(createMemoryPageStorage(createStorage()))
+
+    expect(course.resources.map((r) => [r.name, r.href, r.section])).toEqual([
+      ["Nested file", fileLink, "Nested materials"],
+    ])
+    expect(course.activities.map((a) => [a.name, a.href, a.section])).toEqual([
+      ["Nested page", pageLink, "Nested materials"],
+    ])
+  })
 })
 
 describe("CoursePage in the tiles format", () => {
