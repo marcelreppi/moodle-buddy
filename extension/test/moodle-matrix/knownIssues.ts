@@ -108,7 +108,8 @@ export const knownIssues: KnownIssue[] = [
       const singleSection =
         page === "section-topics-subsection" ||
         (page === "section-topics-nested" && versionNumber(version) < 405)
-      return page.startsWith("section-") && !(theme === "classic" && singleSection)
+      const classicReadsSectionTitle = theme === "classic" && versionNumber(version) < 503
+      return page.startsWith("section-") && !(classicReadsSectionTitle && singleSection)
     },
     checks: ["sections"],
     markup:
@@ -124,20 +125,23 @@ export const knownIssues: KnownIssue[] = [
   {
     id: "breadcrumb-first-item",
     summary: "Course name and short name are read from the first breadcrumb item",
-    // Activity pages in Classic (every version) and in Boost before 4.0, and
-    // course/section.php pages in Classic.
-    applies: ({ version, theme, page }) =>
-      (/^activity-(assign|page)$/.test(page) &&
-        (theme === "classic" || versionNumber(version) < 400)) ||
-      (theme === "classic" && page.startsWith("section-topics-")),
+    // Classic up to 5.2 and Boost before 4.0: activity pages. Classic up to 5.2:
+    // course/section.php pages.
+    applies: ({ version, theme, page }) => {
+      const fullTrail =
+        (theme === "classic" && versionNumber(version) < 503) || versionNumber(version) < 400
+      const classicSectionPage =
+        theme === "classic" && versionNumber(version) < 503 && page.startsWith("section-topics-")
+      return (fullTrail && /^activity-(assign|page)$/.test(page)) || classicSectionPage
+    },
     checks: ["course name", "course shortcut"],
     markup:
-      'Classic, and Boost before 4.0, print the full trail "Dashboard / My courses / ' +
+      'Classic up to 5.2, and Boost before 4.0, print the full trail "Dashboard / My courses / ' +
       '<short name> / <section> / <activity>". parseCourseNameFromNavBar and ' +
       'parseCourseShortcutFromNavBar take the first item, which is "Dashboard" and has no ' +
       'title: the short name becomes "Dashboard" and the course name "Unknown Course" (on ' +
       "course/section.php it falls back to the page heading, which is the section title). " +
-      "Boost since 4.0 starts the trail at the course.",
+      "Boost since 4.0 and Classic since 5.3 start the trail at the course.",
     fix:
       "Take the breadcrumb item that links to /course/view.php?id= instead of the first one: " +
       "its title is the course name, its text the short name.",

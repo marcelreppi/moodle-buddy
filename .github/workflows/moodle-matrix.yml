@@ -59,6 +59,7 @@ jobs:
         version: ${{ fromJson(needs.select.outputs.versions) }}
     defaults:
       run:
+        shell: bash
         working-directory: extension
     steps:
       - uses: actions/checkout@v4
@@ -78,9 +79,7 @@ jobs:
       - name: Run the fixture suite against the fresh capture
         id: suite
         continue-on-error: true
-        run: |
-          set -o pipefail
-          npx vitest run test/moodle-matrix 2>&1 | tee suite.log
+        run: npx vitest run test/moodle-matrix 2>&1 | tee suite.log
 
       - name: Compare with the committed fixtures
         id: compare
@@ -118,7 +117,7 @@ jobs:
               echo "**Parser:** assertions fail on the fresh capture. The parser no longer finds what was seeded, or a known issue no longer applies."
               echo
               echo '```'
-              grep -E '^\s*(×|FAIL|AssertionError|Error:|[-+] )' suite.log | head -n 80
+              grep -E '^\s*(×|FAIL|AssertionError|Error:|[-+] )' suite.log | head -n 80 || true
               echo '```'
             fi
             echo
@@ -130,8 +129,8 @@ jobs:
               echo "**Fixtures:** $CHANGED files differ from the committed pages. Moodle changed its markup; review the diff and commit the new capture (attached as artifact)."
               echo
               echo '```'
-              git diff --stat=120 -- "$dir" | tail -n 40
-              cat changed.txt | grep '^??' || true
+              git diff --stat=120 -- "$dir" | tail -n 40 || true
+              grep '^??' changed.txt || true
               echo '```'
             fi
           } >> "$GITHUB_STEP_SUMMARY"
