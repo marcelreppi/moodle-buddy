@@ -1,8 +1,8 @@
 <template>
   <section class="border-line bg-surface border-y">
     <div class="page-container py-20 sm:py-24">
-      <p class="eyebrow">Privacy and open source</p>
-      <h2 class="section-heading mt-4 max-w-2xl">Nothing to hide</h2>
+      <p class="eyebrow">Free and open source</p>
+      <h2 class="section-heading mt-4 max-w-2xl">Made by a student, free for everyone</h2>
 
       <div class="mt-12 grid max-w-2xl gap-x-10 gap-y-12 lg:max-w-none lg:grid-cols-3">
         <div>
@@ -15,15 +15,12 @@
         </div>
 
         <div>
-          <AppIcon name="shield" class="text-accent size-7" />
-          <h3 class="mt-4 text-xl font-extrabold tracking-[-0.02em]">Anonymous usage data only</h3>
+          <AppIcon name="cap" class="text-accent size-7" />
+          <h3 class="mt-4 text-xl font-extrabold tracking-[-0.02em]">Free for everyone</h3>
           <p class="text-muted mt-2.5">
-            To find errors and improve features, Moodle Buddy collects anonymous usage data. It is
-            not shared, sold or leased, and you can switch it off in the options.
+            Moodle Buddy started as a student's side project and has stayed free ever since, for
+            students and teachers alike.
           </p>
-          <NuxtLink to="/privacy" class="text-link mt-4 inline-block">
-            Read the privacy statement
-          </NuxtLink>
         </div>
 
         <div>

@@ -31,9 +31,6 @@
           </summary>
           <p class="text-muted -mt-1 max-w-2xl pr-10 pb-6">
             {{ item.answer }}
-            <NuxtLink v-if="item.privacyLink" to="/privacy" class="text-link">
-              Privacy statement
-            </NuxtLink>
           </p>
         </details>
       </div>
@@ -48,12 +45,12 @@ const FAQ = [
   {
     question: "Is Moodle Buddy free?",
     answer:
-      "Yes. Moodle Buddy is free and open source. If it saves you time, a rating in the Chrome Web Store or on Firefox Add-ons is very welcome.",
+      "Yes. Moodle Buddy is free and open source, for students and teachers. If it saves you time, a rating in the Chrome Web Store or on Firefox Add-ons is very welcome.",
   },
   {
     question: "Does it work with my university's Moodle?",
     answer:
-      "Moodle Buddy recognises Moodle pages on its own and works with most Moodle installations: on the dashboard, on course pages, on activity pages such as assignments and on Moodle video pages. If it picks up the wrong course or section names on your Moodle, you can adjust the detection in the options.",
+      "Moodle Buddy recognises Moodle pages on its own and works with most Moodle installations: on the dashboard, on course pages and on activity pages such as assignments. If it picks up the wrong course or section names on your Moodle, you can adjust the detection in the options.",
   },
   {
     question: "Where do my files end up?",
@@ -64,12 +61,6 @@ const FAQ = [
     question: "How does it notice new files?",
     answer:
       "Every time Moodle Buddy scans a course, it compares the files and activities with what it found the last time. The first scan only records the current state, so updates show up from your next visit on. With background scanning switched on, it also checks the courses on your dashboard regularly while you are logged in.",
-  },
-  {
-    question: "What data does Moodle Buddy collect?",
-    answer:
-      "Anonymous usage data: the name of an event such as a click on “Download”, its date and time, the browser type, a random browser ID and the Moodle URL. It is used to monitor usage, find errors and improve features, and you can switch it off in the options.",
-    privacyLink: true,
   },
   {
     question: "Is this an official Moodle product?",
