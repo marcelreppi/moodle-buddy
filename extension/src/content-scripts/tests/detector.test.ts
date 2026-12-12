@@ -76,6 +76,19 @@ describe("getSupportedPage", () => {
       "dashboard"
     )
   })
+
+  it("keeps the dashboard when its address also looks like a course or an activity", () => {
+    expect(getSupportedPage("https://moodle.example.edu/mod/moodle/my/")).toBe("dashboard")
+    expect(getSupportedPage("https://moodle.example.edu/mod/moodle/my/courses.php")).toBe(
+      "dashboard"
+    )
+    expect(getSupportedPage("https://moodle.example.edu/my/?returnurl=/course/view.php?id=7")).toBe(
+      "dashboard"
+    )
+    expect(
+      getSupportedPage("https://moodle.example.edu/my/index.php#/mod/quiz/view.php?id=7")
+    ).toBe("dashboard")
+  })
 })
 
 describe("detectPage", () => {

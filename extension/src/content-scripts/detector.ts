@@ -37,7 +37,17 @@ async function setDefaultMoodleURL() {
   } satisfies Partial<ExtensionStorage>)
 }
 
+// The addresses under which Moodle itself serves the dashboard
+const dashboardPathRegex = /\/my(\/|\/index\.php|\/courses\.php)?$/i
+
 export function getSupportedPage(href = location.href): SupportedPage | undefined {
+  // The dashboard pattern matches "/my" anywhere in the address
+  const matchesDashboardPattern = Boolean(href.match(getURLRegex("dashboard")))
+
+  // An address of the dashboard itself is the dashboard, whatever else it contains
+  const addressWithoutQuery = href.split(/[?#]/)[0]
+  if (matchesDashboardPattern && dashboardPathRegex.test(addressWithoutQuery)) return "dashboard"
+
   const coursePageRegex = getURLRegex("course")
   const courseResourcesPageRegex = getURLRegex("courseResources")
   const isCoursePage = Boolean(href.match(coursePageRegex) || href.match(courseResourcesPageRegex))
@@ -51,10 +61,9 @@ export function getSupportedPage(href = location.href): SupportedPage | undefine
   const isVideoServicePage = Boolean(href.match(videoServicePageRegex))
   if (isVideoServicePage) return "videoservice"
 
-  // Checked last because the dashboard pattern also matches folders like "/mymoodle"
-  const dashboardPageRegex = getURLRegex("dashboard")
-  const isDashboardPage = Boolean(href.match(dashboardPageRegex))
-  if (isDashboardPage) return "dashboard"
+  // Any other address that contains "/my", such as "/local/mycourses", is the dashboard only when
+  // it is none of the pages above. A course of a Moodle installed in "/mymoodle" is a course.
+  if (matchesDashboardPattern) return "dashboard"
 
   if (isDev) {
     // Match the file name only, ignoring the query string
