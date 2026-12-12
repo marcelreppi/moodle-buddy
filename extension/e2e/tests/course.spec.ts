@@ -45,6 +45,7 @@ test.describe("course page", () => {
       ["Field trip info", "page", "Week 2: Coral reefs", moodle("/mod/page/view.php?id=1013")],
     ])
     expect(resources.map((r) => [r.name, r.type, r.section, r.sectionIndex])).toEqual([
+      // The number Moodle gives the section plus one: the general section is section 1
       ["Course syllabus", "file", "General", 1],
       ["Lecture 1 slides", "file", "Week 1: Plankton", 2],
       ["Plankton diagram", "file", "Week 1: Plankton", 2],

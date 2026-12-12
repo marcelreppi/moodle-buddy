@@ -12,6 +12,7 @@ import {
   parseFileNameFromNode,
   parsePageLink,
   parseSectionName,
+  parseSectionNumber,
 } from "@shared/parser"
 
 describe("parseFileNameFromNode", () => {
@@ -336,5 +337,35 @@ describe("parseActivityNameFromNode", () => {
       "Unknown Activity"
     )
     expect(parseActivityNameFromNode(activity("Reading list"))).toBe("Unknown Activity")
+  })
+})
+
+describe("parseSectionNumber", () => {
+  function nodeIn(html: string): HTMLElement {
+    const { document } = parseHTML(`<html><body>${html}</body></html>`)
+    return document.querySelector("a") as unknown as HTMLElement
+  }
+
+  it("reads the number from the id of the section element", () => {
+    expect(parseSectionNumber(nodeIn('<ul><li id="section-0"><a></a></li></ul>'))).toBe(0)
+    expect(
+      parseSectionNumber(nodeIn('<ul><li id="section-12"><ul><li><a></a></li></ul></li></ul>'))
+    ).toBe(12)
+  })
+
+  it("takes the innermost section, which is the subsection an item is in", () => {
+    expect(
+      parseSectionNumber(
+        nodeIn('<ul><li id="section-7"><ul><li id="section-8"><a></a></li></ul></li></ul>')
+      )
+    ).toBe(8)
+  })
+
+  it("is undefined where no section element states a number", () => {
+    expect(parseSectionNumber(nodeIn("<div><a></a></div>"))).toBeUndefined()
+    expect(parseSectionNumber(nodeIn('<div id="section-48231"><a></a></div>'))).toBeUndefined()
+    expect(
+      parseSectionNumber(nodeIn('<ul><li id="section-summary"><a></a></li></ul>'))
+    ).toBeUndefined()
   })
 })

@@ -21,7 +21,7 @@ import {
   parseCourseLink,
   parsePageLink,
 } from "@shared/parser"
-import { ExtensionOptions, FolderResource } from "types"
+import { ExtensionOptions, FolderResource, SectionNumbering } from "types"
 
 import { Check, findKnownIssue } from "./knownIssues"
 import {
@@ -101,8 +101,12 @@ function createCourseModel(href: string, document: Document, options: ExtensionO
     : new CoursePage(parseCourseLink(href), document, options)
 }
 
-async function scan<T extends MoodlePage>(page: T, options: ExtensionOptions): Promise<T> {
-  await page.scan(createMemoryPageStorage({ options }))
+async function scan<T extends MoodlePage>(
+  page: T,
+  options: ExtensionOptions,
+  sectionNumbering?: SectionNumbering
+): Promise<T> {
+  await page.scan(createMemoryPageStorage({ options, sectionNumbering }))
   return page
 }
 
@@ -328,11 +332,26 @@ for (const version of capturedVersions()) {
                 Object.fromEntries(seeded.map((e) => [e.key, e.section]))
               )
 
-              // Section numbers: items of one section share a number, and the numbers follow
-              // the order of the sections in the course.
+              // Section numbers: every item carries the number Moodle gives its section,
+              // counted from 1.
+              expect(Object.fromEntries(seeded.map((e) => [e.key, find(e)?.sectionIndex]))).toEqual(
+                Object.fromEntries(seeded.map((e) => [e.key, e.sectionNum + 1]))
+              )
+
+              // In the numbering of the course page, which users of version 1.59 keep, items
+              // of one section share a number, and the numbers follow the order of the
+              // sections in the course.
+              const counted = await scan(
+                createCourseModel(urlOf(page), parse(html), { ...defaultExtensionOptions }),
+                { ...defaultExtensionOptions },
+                "course"
+              )
+              const countedItems = [...counted.resources, ...counted.activities]
               const numbers = new Map<number, Set<number>>()
               for (const e of seeded) {
-                const item = find(e)
+                const item = countedItems.find(
+                  (r) => withoutQuery(r.href) === e.href && r.name === e.name
+                )
                 if (!item) continue
                 numbers.set(
                   e.sectionNum,
@@ -344,6 +363,7 @@ for (const version of capturedVersions()) {
               const sequence = ordered.map(([, indices]) => Array.from(indices)[0])
               expect(sequence).toEqual([...sequence].sort((a, b) => a - b))
               expect(new Set(sequence).size).toBe(sequence.length)
+              expect(sequence.every((number) => number >= 1)).toBe(true)
             })
           })
         }

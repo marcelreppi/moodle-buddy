@@ -50,6 +50,34 @@ test("keeps changed settings and uses them for the next download", async ({ exte
   ])
 })
 
+test("keeps the old section numbering only as long as section numbers are in use", async ({
+  extension,
+}) => {
+  // A new installation numbers sections like Moodle does
+  expect((await extension.storage()).sectionNumbering).toBe("moodle")
+
+  // A user of version 1.59 with section numbers in the folder names, after the update
+  await extension.setOptions({ prependSectionIndexToFolderName: true })
+  await extension.setStorage({ sectionNumbering: "course" })
+
+  // Changing anything else leaves the numbering alone
+  const options = await extension.openOptionsPage()
+  await options.locator("#saveToMoodleFolder").check()
+  await expect.poll(async () => (await extension.storage()).options.saveToMoodleFolder).toBe(true)
+  expect((await extension.storage()).sectionNumbering).toBe("course")
+
+  // Turning the section numbers off ends the old numbering ...
+  await options.locator("#prependSectionIndexToFolderName").uncheck()
+  await expect.poll(async () => (await extension.storage()).sectionNumbering).toBe("moodle")
+
+  // ... and turning them on again does not bring it back
+  await options.locator("#prependSectionIndexToFolderName").check()
+  await expect
+    .poll(async () => (await extension.storage()).options.prependSectionIndexToFolderName)
+    .toBe(true)
+  expect((await extension.storage()).sectionNumbering).toBe("moodle")
+})
+
 test("warns about a Moodle address that is not a URL", async ({ extension }) => {
   const options = await extension.openOptionsPage()
 

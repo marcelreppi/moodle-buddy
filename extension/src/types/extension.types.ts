@@ -37,6 +37,15 @@ export interface ExtensionOptions {
   customSelectorSectionName: string
 }
 
+/**
+ * How sections are numbered in the names of downloads:
+ * - "moodle": the number Moodle gives the section plus one, so that the general section,
+ *   which Moodle numbers 0, is section 1
+ * - "course": the position among the sections of the course page that have content,
+ *   starting at 1. This is the numbering of version 1.59 and before.
+ */
+export type SectionNumbering = "course" | "moodle"
+
 export type StoredCourseData = Record<string, CourseData>
 
 export interface ExtensionStorage {
@@ -48,6 +57,8 @@ export interface ExtensionStorage {
   totalDownloadedFiles: number
   rateHintLevel: number
   courseData: StoredCourseData
+  /** Missing in storages written by version 1.59 and before, see `resolveSectionNumbering`. */
+  sectionNumbering?: SectionNumbering
   /**
    * Timestamp of last background scan in milliseconds
    */

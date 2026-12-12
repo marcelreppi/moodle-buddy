@@ -38,22 +38,25 @@ class SectionPage extends CoursePage {
   }
 
   /**
-   * The number Moodle gives the section an item is in.
+   * The number of the section an item is in.
    *
    * A section page can show more than one section: the general section above the selected one
-   * (before Moodle 4.4) and the subsections inside the selected one (since Moodle 4.5).
+   * (before Moodle 4.4) and the subsections inside the selected one (since Moodle 4.5). A page
+   * that does not put its items into a section element still has one for the selected section.
+   *
+   * The number is the one Moodle gives the section plus one, in both numberings. With the
+   * numbering "course" it stands in for the position the section has on the course page, which
+   * this page does not know: the two are the same whenever all sections before this one have
+   * content, because the course page counts from 1, starting with the general section.
    */
   protected getSectionIndex(section: string, node: HTMLElement): number {
     const sectionSelector = "li[id^='section-']"
     const sectionNode =
       node.closest<HTMLElement>(sectionSelector) ??
       this.HTMLDocument.querySelector<HTMLElement>(sectionSelector)
-    if (!sectionNode) return -1
+    const moodleNumber = sectionNode ? parser.parseSectionNumber(sectionNode) : undefined
 
-    const sectionId = sectionNode.id.split("-").pop()
-    if (!sectionId) return -1
-
-    return parseInt(sectionId, 10)
+    return moodleNumber === undefined ? this.getSectionPosition(section) : moodleNumber + 1
   }
 }
 

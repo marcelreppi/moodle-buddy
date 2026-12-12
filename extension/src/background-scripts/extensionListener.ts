@@ -12,6 +12,10 @@ import {
 } from "types"
 import defaultExtensionOptions from "@shared/defaultExtensionOptions"
 import { isDev } from "@shared/helpers"
+import {
+  initialSectionNumbering,
+  sectionNumberingAfterOptionsChange,
+} from "@shared/sectionNumbering"
 import { uuidv4, setIcon, setBadgeText } from "./helpers"
 import { sendEvent, sendPageData, sendFeedback, sendLog } from "./tracker"
 import logger from "@shared/logger"
@@ -31,6 +35,7 @@ const initialStorage: ExtensionStorage = {
   totalDownloadedFiles: 0,
   rateHintLevel: 1,
   courseData: {},
+  sectionNumbering: "moodle",
   lastBackgroundScanMillis: Date.now(),
 }
 
@@ -91,6 +96,8 @@ async function onUpdate() {
     ...localStorage,
     courseData: updatedCourseData,
     options: updatedOptions,
+    // Decided once, on the first update to a version that knows two numberings
+    sectionNumbering: localStorage.sectionNumbering ?? initialSectionNumbering(localOptions),
   } satisfies ExtensionStorage)
 
   if (isDev) {
@@ -124,6 +131,22 @@ chrome.runtime.onInstalled.addListener(async (details) => {
 
   const { browserId } = await chrome.storage.local.get("browserId")
   chrome.runtime.setUninstallURL(`https://moodlebuddy.com/uninstall?browserId=${browserId}`)
+})
+
+// The options are written by the options page. Whoever turns off the section numbers there
+// leaves the old numbering for good.
+chrome.storage.onChanged.addListener(async (changes, areaName) => {
+  if (areaName !== "local" || !changes.options) return
+
+  const { sectionNumbering } = (await chrome.storage.local.get(
+    "sectionNumbering"
+  )) as Partial<ExtensionStorage>
+  const updated = sectionNumberingAfterOptionsChange(sectionNumbering, changes.options.newValue)
+  if (updated !== sectionNumbering) {
+    await chrome.storage.local.set({
+      sectionNumbering: updated,
+    } satisfies Partial<ExtensionStorage>)
+  }
 })
 
 chrome.runtime.onMessage.addListener(

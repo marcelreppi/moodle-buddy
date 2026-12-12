@@ -590,6 +590,19 @@ export function parseDeclaredSectionName(node: HTMLElement, document: Document):
   return ""
 }
 
+/**
+ * The number Moodle gives the section an item is in, 0 for the general section. Moodle writes
+ * it into the id of the section element ("section-3") in every version.
+ *
+ * Returns undefined where the page does not state it, e.g. for the sections of the tiles
+ * format that are loaded one by one.
+ */
+export function parseSectionNumber(node: HTMLElement): number | undefined {
+  const section = node.closest("li[id^='section-']")
+  const number = section?.id.match(/^section-(\d+)$/)?.[1]
+  return number === undefined ? undefined : parseInt(number, 10)
+}
+
 export function getDownloadButton(node: HTMLElement): HTMLFormElement | null {
   return node.querySelector<HTMLFormElement>(`form[action$="/mod/folder/download_folder.php"]`)
 }

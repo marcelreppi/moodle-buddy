@@ -68,6 +68,34 @@ test.describe("download all", () => {
     ])
   })
 
+  test("keeps the section numbers of version 1.59 for a user who had them in folder names", async ({
+    extension,
+  }) => {
+    await extension.setOptions({
+      folderStructure: "CourseSectionFile",
+      saveToMoodleFolder: true,
+      prependSectionIndexToFolderName: true,
+    })
+    // What the update stores for a user who had this option turned on
+    await extension.setStorage({ sectionNumbering: "course" })
+    const page = await extension.openMoodlePage(COURSE)
+    const popup = await extension.openPopup(page)
+    await popup.waitForScan()
+
+    await popup.download()
+
+    await extension.expectDownloads([
+      "Moodle/Marine Biology 101/01_General/Course syllabus.pdf",
+      "Moodle/Marine Biology 101/02_Week 1 Plankton/Lecture 1 slides.pdf",
+      "Moodle/Marine Biology 101/02_Week 1 Plankton/Plankton diagram.png",
+      "Moodle/Marine Biology 101/02_Week 1 Plankton/Reading pack.zip",
+      "Moodle/Marine Biology 101/02_Week 1 Plankton/Tide table.pdf",
+      "Moodle/Marine Biology 101/02_Week 1 Plankton/field-guide.pdf",
+      "Moodle/Marine Biology 101/03_Week 2 Coral reefs/Lecture 2 slides.pdf",
+      "Moodle/Marine Biology 101/03_Week 2 Coral reefs/reef-dive.mp4",
+    ])
+  })
+
   test("keeps the original file names, without subfolders and with folders unpacked", async ({
     extension,
     moodle,
