@@ -43,14 +43,14 @@ const webPageTypeRegex = /^\s*(text\/html|application\/xhtml\+xml)/i
 const webPageExtensionRegex = /\.x?html?$/i
 const loginPathRegex = /\/(login|auth)\//i
 
-// Why a request for a file did not lead to the file. The texts are part of the error logs.
+// Why a request for a file did not lead to the file. The names are part of the error logs.
 export const NO_FILE_REASON = {
-  LOGIN_PAGE: "login page",
-  OTHER_MOODLE_PAGE: "other Moodle page",
-  EXTERNAL_PAGE: "external page",
+  LOGIN_PAGE: "LOGIN_PAGE",
+  OTHER_MOODLE_PAGE: "OTHER_MOODLE_PAGE",
+  EXTERNAL_PAGE: "EXTERNAL_PAGE",
   // A web page of which the browser does not tell the address
-  UNKNOWN_WEB_PAGE: "web page",
-  MOODLE_PAGE_WITHOUT_FILE: "Moodle page without file",
+  UNKNOWN_WEB_PAGE: "UNKNOWN_WEB_PAGE",
+  MOODLE_PAGE_WITHOUT_FILE: "MOODLE_PAGE_WITHOUT_FILE",
 } as const
 export type NoFileReason = (typeof NO_FILE_REASON)[keyof typeof NO_FILE_REASON]
 

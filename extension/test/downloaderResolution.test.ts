@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest"
 
+import { NO_FILE_REASON } from "../src/background-scripts/downloader"
 import { sendLog } from "../src/background-scripts/tracker"
 import type { ExtensionOptions, FileResource } from "../src/types"
 import {
@@ -70,7 +71,7 @@ describe("A file request that is answered with a web page", () => {
           body: htmlPage(`<form id="login"><input type="password" name="password" /></form>`),
         },
       },
-      { errors: 1, reason: "login page" }
+      { errors: 1, reason: NO_FILE_REASON.LOGIN_PAGE }
     )
   })
 
@@ -83,7 +84,7 @@ describe("A file request that is answered with a web page", () => {
           body: htmlPage(""),
         },
       },
-      { errors: 1, reason: "login page" }
+      { errors: 1, reason: NO_FILE_REASON.LOGIN_PAGE }
     )
   })
 
@@ -96,7 +97,7 @@ describe("A file request that is answered with a web page", () => {
           body: "<html><body><form></form></body></html>",
         },
       },
-      { errors: 1, reason: "external page" }
+      { errors: 1, reason: NO_FILE_REASON.EXTERNAL_PAGE }
     )
   })
 
@@ -108,7 +109,7 @@ describe("A file request that is answered with a web page", () => {
           body: htmlPage(`<div class="alert">This file is not available yet.</div>`),
         },
       },
-      { errors: 1, reason: "Moodle page without file" }
+      { errors: 1, reason: NO_FILE_REASON.MOODLE_PAGE_WITHOUT_FILE }
     )
   })
 
@@ -121,7 +122,7 @@ describe("A file request that is answered with a web page", () => {
           body: htmlPage(`<h2>Please agree to the site policy</h2>`),
         },
       },
-      { errors: 1, reason: "other Moodle page" }
+      { errors: 1, reason: NO_FILE_REASON.OTHER_MOODLE_PAGE }
     )
   })
 
@@ -146,7 +147,7 @@ describe("A file request that is answered with a web page", () => {
           `),
         },
       },
-      { errors: 1, reason: "Moodle page without file" }
+      { errors: 1, reason: NO_FILE_REASON.MOODLE_PAGE_WITHOUT_FILE }
     )
   })
 })
@@ -184,7 +185,7 @@ describe("A link activity", () => {
       {
         [urlResource().href]: { url: `${MOODLE}/login/index.php`, body: htmlPage("") },
       },
-      { errors: 1, reason: "login page" }
+      { errors: 1, reason: NO_FILE_REASON.LOGIN_PAGE }
     )
   })
 

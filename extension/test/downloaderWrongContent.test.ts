@@ -134,7 +134,7 @@ describe("A download that turns out to be a web page", () => {
     expect(chrome.downloads.removeFile).toHaveBeenCalledWith(1)
     expect(chrome.downloads.erase).toHaveBeenCalledWith({ id: 1 })
     expect(sendLog).toHaveBeenCalledWith({
-      errorMessage: "Got a web page instead of the file: login page",
+      errorMessage: "Got a web page instead of the file: LOGIN_PAGE",
       url: FILE,
     })
     expect(sendDownloadData).toHaveBeenCalledWith(
@@ -206,7 +206,7 @@ describe("A folder whose page is answered with the login page", () => {
     expect(chromeDownloadMock).not.toHaveBeenCalled()
     expect(sendLog).toHaveBeenCalledWith(
       expect.objectContaining({
-        errorMessage: "Could not resolve file: login page",
+        errorMessage: "Could not resolve file: LOGIN_PAGE",
         url: folder.href,
       })
     )
