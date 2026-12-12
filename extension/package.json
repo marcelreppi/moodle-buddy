@@ -28,6 +28,7 @@
     "test": "vitest run",
     "test:e2e": "npm run build:test && npm run test:e2e:run --",
     "test:e2e:run": "playwright test --config e2e/playwright.config.ts",
+    "test:e2e:moodle": "npm run build:test && node scripts/moodle-matrix/matrix.mjs e2e",
     "moodle-matrix": "node scripts/moodle-matrix/matrix.mjs",
     "lint": "tsc --noEmit",
     "lint:e2e": "tsc --noEmit --project e2e",

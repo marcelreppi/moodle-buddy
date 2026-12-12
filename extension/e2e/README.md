@@ -6,7 +6,16 @@ directory. They cover what the unit tests cannot see: content script injection, 
 the messages between content scripts, service worker and popup, the popup itself, the options
 page and real downloads.
 
-No real Moodle is involved and nothing leaves the machine.
+There are two sets of tests:
+
+- `tests/` runs against a fake Moodle that serves hand-written pages. It is fast, needs nothing
+  but Chromium and can stage any situation, including broken ones. It is the set that
+  `npm run test:e2e` and CI run.
+- `real-moodle/` runs against a real Moodle that is installed for the run, see
+  [Against a real Moodle](#against-a-real-moodle). It shows whether the extension copes with
+  what Moodle really sends.
+
+Nothing leaves the machine in either case.
 
 ## Running
 
@@ -122,6 +131,50 @@ files, so nothing but the HTML is needed.
 Supported pages without any course, file or activity fail the check. Set `MB_E2E_ALLOW_EMPTY=1` if
 the collection contains such pages on purpose, for example a dashboard that was saved before its
 course cards were rendered.
+
+## Against a real Moodle
+
+The pages of `fixtures/moodle` were written by hand, so the tests in `tests/` can only be as
+right as the idea of Moodle behind those pages. The tests in `real-moodle/` do not share that
+weakness:
+
+- Moodle is installed from Moodle's own source code in Docker, in the version you name. It is
+  the setup of the [version matrix](../../docs/moodle-compatibility.md).
+- The content is created through Moodle's own generators from
+  `scripts/moodle-matrix/seed/content.json`: three courses with files, folders, links,
+  activities, hidden and restricted items, and a student who is enrolled in them.
+- The built extension runs in Chromium. The student logs in through Moodle's login form, opens
+  pages, opens the popup and clicks "Download".
+- What is right is never taken from the extension. The expected lists come from the seed
+  definition and from the ids and file addresses Moodle reported while seeding. Every saved file
+  is compared byte by byte with what was uploaded.
+
+```bash
+npm run test:e2e:moodle -- 4.5             # build, install Moodle 4.5, seed, test, remove
+npm run test:e2e:moodle -- 3.9 4.5 5.3     # several versions, one after the other
+npm run moodle-matrix list                 # the versions that can be named
+```
+
+This needs Docker. The first run of a version downloads its container images and the Moodle
+source; after that a version takes a few minutes. Every run starts from an empty site: the
+database and the uploaded files of the site only exist in memory, and no test changes them.
+
+While working on these tests, keep the site and run the tests alone:
+
+```bash
+npm run test:e2e:moodle -- 4.5 --keep      # prints the path of the site description
+MB_REAL_MOODLE=<that path> npx playwright test --config e2e/real-moodle/playwright.config.ts
+npm run moodle-matrix e2e 4.5 -- -g "section page"   # arguments after "--" go to Playwright
+```
+
+A site that was kept is removed by the next run on the same port, or with
+`docker compose -p mbmatrix-<version without dots>-<port> down --volumes`.
+
+The fake backend of the other tests is still in place, so the statistics the extension reports
+can be read. Websites outside of Moodle cannot be reached: a link activity that points to a file
+elsewhere fails, which the tests expect.
+
+These tests are not part of `npm run verify` and do not run in CI.
 
 ## Known bugs
 
