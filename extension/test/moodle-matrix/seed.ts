@@ -209,7 +209,10 @@ function placeModules(manifest: Manifest): PlacedModule[] {
   return placed
 }
 
-/** A URL resource only counts as a file when it points to one. */
+/**
+ * A URL resource only counts as a file when it points to one. Moodle shows a file type icon for
+ * it then, which is what the parser goes by. A link to a website is listed as an activity.
+ */
 function pointsToFile(url: string): boolean {
   return /\.[a-z0-9]{2,5}$/i.test(new URL(url).pathname)
 }
@@ -310,6 +313,8 @@ export function expectedContent(
       case "url":
         if (pointsToFile((def as SeedModule & { externalurl: string }).externalurl)) {
           expected.urls.push(item)
+        } else {
+          expected.activities.push({ ...item, activityType: "url" })
         }
         break
       case "label":
