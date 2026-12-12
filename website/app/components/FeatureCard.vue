@@ -1,5 +1,5 @@
 <template>
-  <article class="card" :class="{ 'card--wide': wide }">
+  <article class="card" :class="{ 'card--wide': wide, 'card--flip': flip }">
     <div class="card-text">
       <span class="bg-sunken text-accent grid size-10 place-items-center rounded-lg">
         <AppIcon :name="icon" class="size-5" />
@@ -24,6 +24,8 @@ defineProps<{
   icon: IconName
   /** Puts the text next to the visual on large screens instead of above it. */
   wide?: boolean
+  /** Puts the visual of a wide card on the left. */
+  flip?: boolean
 }>()
 </script>
 
@@ -93,6 +95,15 @@ defineProps<{
     border-top: 0;
     border-left: 1px solid var(--line);
     --mock-size: 13.5px;
+  }
+
+  .card--wide.card--flip {
+    flex-direction: row-reverse;
+  }
+
+  .card--wide.card--flip .card-visual {
+    border-right: 1px solid var(--line);
+    border-left: 0;
   }
 }
 </style>

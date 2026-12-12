@@ -4,8 +4,8 @@
       <p class="eyebrow">Features</p>
       <h2 class="section-heading mt-4 max-w-2xl">Less clicking, nothing missed</h2>
       <p class="text-muted mt-5 max-w-2xl text-lg">
-        Moodle Buddy does two things well: it downloads your course material in bulk and it keeps
-        track of what your lecturers add.
+        Moodle Buddy downloads your course material in bulk, keeps track of what your lecturers add
+        and can be adjusted to your Moodle and to the way you work.
       </p>
 
       <div class="mt-12 grid gap-5 md:grid-cols-6">
@@ -21,21 +21,7 @@
             named.
           </template>
           <template #extra>
-            <dl class="mt-7 space-y-5">
-              <div
-                v-for="control in CONTROLS"
-                :key="control.title"
-                class="flex items-start gap-3.5"
-              >
-                <AppIcon :name="control.icon" class="text-accent mt-0.5 size-5 shrink-0" />
-                <div>
-                  <dt class="font-display text-[1.05rem] leading-tight font-extrabold">
-                    {{ control.title }}
-                  </dt>
-                  <dd class="text-muted mt-1 text-[0.95rem] leading-snug">{{ control.text }}</dd>
-                </div>
-              </div>
-            </dl>
+            <FeaturePoints :points="CONTROLS" />
           </template>
           <FolderDemo />
         </FeatureCard>
@@ -75,14 +61,33 @@
           </template>
           <MockPopupCourse view="detailed" excerpt />
         </FeatureCard>
+
+        <FeatureCard
+          class="md:col-span-6"
+          wide
+          flip
+          icon="sliders"
+          title="Options for every Moodle and every habit"
+        >
+          <template #text>
+            Every university sets up Moodle a little differently, and everyone studies and teaches
+            differently. Moodle Buddy comes with a long list of options to fit both.
+          </template>
+          <template #extra>
+            <FeaturePoints :points="ADJUSTMENTS" />
+          </template>
+          <MockOptions />
+        </FeatureCard>
       </div>
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
+type Point = { icon: IconName; title: string; text: string }
+
 // What can be set in the popup and in the options of the extension.
-const CONTROLS: { icon: IconName; title: string; text: string }[] = [
+const CONTROLS: Point[] = [
   {
     icon: "folder",
     title: "Folders",
@@ -97,6 +102,20 @@ const CONTROLS: { icon: IconName; title: string; text: string }[] = [
     icon: "filter",
     title: "What gets downloaded",
     text: "Everything, only what is new, or only the files you tick. Moodle folders as one ZIP file or unpacked.",
+  },
+]
+
+// What the options page of the extension offers beyond the download options.
+const ADJUSTMENTS: Point[] = [
+  {
+    icon: "globe",
+    title: "For your Moodle",
+    text: "Set the address of your Moodle yourself, and tell Moodle Buddy where to find course and section names if your Moodle shows them in an unusual place.",
+  },
+  {
+    icon: "user",
+    title: "For you",
+    text: "How often it checks for updates, whether embedded videos, audio and images count as files, how many downloads run at once and what is selected by default.",
   },
 ]
 </script>
