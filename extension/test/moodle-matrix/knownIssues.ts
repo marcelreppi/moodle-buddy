@@ -86,27 +86,6 @@ export const knownIssues: KnownIssue[] = [
       "course/section.php, so this address is only reached through old links and bookmarks.",
   },
   {
-    id: "breadcrumb-first-item",
-    summary: "Course name and short name are read from the first breadcrumb item",
-    // Activity pages in Classic (shipped up to Moodle 5.2) and in Boost before 4.0, and
-    // course/section.php pages in Classic.
-    applies: ({ version, theme, page }) =>
-      (/^activity-(assign|page)$/.test(page) &&
-        (theme === "classic" || versionNumber(version) < 400)) ||
-      (theme === "classic" && page.startsWith("section-topics-")),
-    checks: ["course name", "course shortcut"],
-    markup:
-      'Classic, and Boost before 4.0, print the full trail "Dashboard / My courses / ' +
-      '<short name> / <section> / <activity>". parseCourseNameFromNavBar and ' +
-      'parseCourseShortcutFromNavBar take the first item, which is "Dashboard" and has no ' +
-      'title: the short name becomes "Dashboard" and the course name "Unknown Course" (on ' +
-      "course/section.php it falls back to the page heading, which is the section title). " +
-      "Boost since 4.0 starts the trail at the course.",
-    fix:
-      "Take the breadcrumb item that links to /course/view.php?id= instead of the first one: " +
-      "its title is the course name, its text the short name.",
-  },
-  {
     id: "section-label-double-escaped",
     summary: 'A section named "Files & Documents" is reported as "Files &amp; Documents"',
     // Moodle 3.x, course page of a course with one section per page, both themes.

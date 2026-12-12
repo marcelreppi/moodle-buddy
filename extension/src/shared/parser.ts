@@ -114,6 +114,19 @@ export function parseCourseNameFromCoursePage(
   return "Unknown Course"
 }
 
+/**
+ * The breadcrumb link of the course: its title is the course name, its text the short name.
+ *
+ * The course is not always the first item. The Classic theme, and Boost before Moodle 4.0,
+ * print the whole trail: "Dashboard / My courses / <course> / <section> / <activity>".
+ */
+function findCourseBreadcrumb(navbar: Element): Element | null {
+  const links = Array.from(navbar.querySelectorAll("li a"))
+  return (
+    links.find((link) => /\/course\/view\.php\?id=\d/.test(link.getAttribute("href") ?? "")) ?? null
+  )
+}
+
 export function parseCourseNameFromNavBar(document: Document, options: ExtensionOptions): string {
   if (options.customSelectorCourseName) {
     const customSelectorResult = queryCustomSelector(document, options.customSelectorCourseName)
@@ -128,7 +141,8 @@ export function parseCourseNameFromNavBar(document: Document, options: Extension
   const navbar = document.querySelector("#page-navbar")
   const breadcrumbs = navbar?.querySelectorAll("li a")
   if (navbar && breadcrumbs && breadcrumbs.length > 0) {
-    const title = breadcrumbs[0]?.getAttribute("title")?.trim()
+    const courseBreadcrumb = findCourseBreadcrumb(navbar) ?? breadcrumbs[0]
+    const title = courseBreadcrumb?.getAttribute("title")?.trim()
     if (title) {
       return title
     }
@@ -154,7 +168,8 @@ export function parseCourseShortcutFromNavBar(
   const navbar = document.querySelector("#page-navbar")
   const breadcrumbs = navbar?.querySelectorAll("li")
   if (navbar && breadcrumbs && breadcrumbs.length > 0) {
-    const textContent = breadcrumbs[0]?.textContent?.trim()
+    const courseBreadcrumb = findCourseBreadcrumb(navbar)?.closest("li") ?? breadcrumbs[0]
+    const textContent = courseBreadcrumb?.textContent?.trim()
     if (textContent) {
       return textContent
     }

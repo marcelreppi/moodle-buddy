@@ -165,6 +165,78 @@ describe("custom selectors", () => {
   )
 })
 
+describe("course name and short name from the breadcrumb", () => {
+  function createDocument(items: string): Document {
+    return parseHTML(`
+      <html><body>
+        <div id="page-navbar"><nav><ol class="breadcrumb">${items}</ol></nav></div>
+        <div id="region-main"></div>
+      </body></html>
+    `).document as unknown as Document
+  }
+
+  const read = (document: Document) => [
+    parseCourseNameFromNavBar(document, defaultExtensionOptions),
+    parseCourseShortcutFromNavBar(document, defaultExtensionOptions),
+  ]
+
+  it("reads a trail that starts at the course", () => {
+    // Boost since Moodle 4.0
+    const document = createDocument(`
+      <li class="breadcrumb-item">
+        <a href="https://moodle.example.edu/course/view.php?id=2#section-3" title="Physics 1">PHY1</a>
+      </li>
+      <li class="breadcrumb-item"><span>Course information</span></li>
+    `)
+
+    expect(read(document)).toEqual(["Physics 1", "PHY1"])
+  })
+
+  it("finds the course in a trail that starts at the dashboard", () => {
+    // Classic, and Boost before Moodle 4.0
+    const document = createDocument(`
+      <li class="breadcrumb-item"><a href="https://moodle.example.edu/my/">Dashboard</a></li>
+      <li class="breadcrumb-item">My courses</li>
+      <li class="breadcrumb-item">
+        <a href="https://moodle.example.edu/course/view.php?id=2" title="Physics 1"> PHY1 </a>
+      </li>
+      <li class="breadcrumb-item">
+        <a href="https://moodle.example.edu/course/view.php?id=2#section-3">Week 3</a>
+      </li>
+      <li class="breadcrumb-item">
+        <a href="https://moodle.example.edu/mod/page/view.php?id=16" aria-current="page" title="Page">
+          Course information
+        </a>
+      </li>
+    `)
+
+    expect(read(document)).toEqual(["Physics 1", "PHY1"])
+  })
+
+  it("does not take a category for the course", () => {
+    const document = createDocument(`
+      <li class="breadcrumb-item"><a href="https://moodle.example.edu/my/">Dashboard</a></li>
+      <li class="breadcrumb-item">
+        <a href="https://moodle.example.edu/course/index.php?categoryid=2">Science</a>
+      </li>
+      <li class="breadcrumb-item">
+        <a href="https://moodle.example.edu/course/view.php?id=2" title="Physics 1">PHY1</a>
+      </li>
+    `)
+
+    expect(read(document)).toEqual(["Physics 1", "PHY1"])
+  })
+
+  it("keeps reading the first item of a trail without a link to the course", () => {
+    const document = createDocument(`
+      <li><a title="Physics 1">PHY1</a></li>
+      <li><a href="https://moodle.example.edu/mod/page/view.php?id=16">Course information</a></li>
+    `)
+
+    expect(read(document)).toEqual(["Physics 1", "PHY1"])
+  })
+})
+
 describe("parseActivityNameFromNode", () => {
   function activity(instanceName: string): HTMLElement {
     const { document } = parseHTML(`
