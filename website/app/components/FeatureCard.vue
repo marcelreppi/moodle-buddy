@@ -62,6 +62,12 @@ defineProps<{
   box-shadow: 0 18px 40px -16px hsl(var(--shadow-color) / 0.45);
 }
 
+/* The wide card shows its visual in full instead of cropping it. */
+.card--wide .card-visual {
+  height: auto;
+  padding: 1.5rem 1.25rem;
+}
+
 @media (min-width: 26rem) {
   .card-visual {
     --mock-size: 13px;
