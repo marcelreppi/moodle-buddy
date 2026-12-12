@@ -7,7 +7,7 @@ import { writeFileSync } from "node:fs"
 import { parseHTML } from "linkedom"
 import { afterAll, describe, expect, it } from "vitest"
 
-import { getSupportedPage } from "@/content-scripts/detector"
+import { getPageFromBodyId, getSupportedPage } from "@/content-scripts/detector"
 import ActivityPage from "@/models/ActivityPage"
 import CoursePage from "@/models/CoursePage"
 import MoodlePage from "@/models/MoodlePage"
@@ -174,6 +174,7 @@ for (const version of capturedVersions()) {
             check(page, "page type", () => {
               expect(document.querySelector("#region-main")).not.toBeNull()
               expect(getSupportedPage(urlOf(page))).toBe("dashboard")
+              expect(getPageFromBodyId(document.body.id)).toBe("dashboard")
             })
 
             // The course cards are loaded by JavaScript into this block. Before Moodle 4.0
@@ -265,6 +266,7 @@ for (const version of capturedVersions()) {
             check(page, "page type", () => {
               expect(parse(html).querySelector("#region-main")).not.toBeNull()
               expect(getSupportedPage(urlOf(page))).toBe("course")
+              expect(getPageFromBodyId(parse(html).body.id)).toBe("course")
               const created = createCourseModel(urlOf(page), parse(html), defaultExtensionOptions)
               expect(created instanceof SectionPage).toBe(testCase.isSection)
             })
@@ -428,6 +430,7 @@ for (const version of capturedVersions()) {
 
             check(page, "page type", () => {
               expect(getSupportedPage(urlOf(page))).toBe("course")
+              expect(getPageFromBodyId(parse(html).body.id)).toBe("course")
             })
 
             // The overview is a flat table of resources: every file and folder is linked
@@ -516,6 +519,7 @@ for (const version of capturedVersions()) {
             check(page, "page type", () => {
               expect(parse(html).querySelector("#region-main")).not.toBeNull()
               expect(getSupportedPage(urlOf(page))).toBe("activity")
+              expect(getPageFromBodyId(parse(html).body.id)).toBe("activity")
               expect(urlOf(page)).toBe(
                 `${SITE_ORIGIN}/mod/${seededModule(manifest, "topics", module).def.type}/view.php?id=${
                   seededModule(manifest, "topics", module).module.cmid
