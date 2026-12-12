@@ -9,9 +9,9 @@
   --font-ui:
     -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 
-  /* The red of the Moodle Buddy logo. */
-  --color-brand: #c50e20;
-  --color-brand-strong: #a50b1a;
+  /* A warm red, close to the red of the Moodle Buddy logo but without its pink tint. */
+  --color-brand: #c7200f;
+  --color-brand-strong: #a51a0c;
 
   --breakpoint-xs: 26rem;
 }
@@ -38,9 +38,9 @@
   --muted: #625c5b;
   --line: #e5e0d9;
   /* Brand-coloured text and icons that stay readable on the canvas. */
-  --accent: #c50e20;
+  --accent: #c7200f;
   /* The same for large display type, which can be a deeper red on dark backgrounds. */
-  --accent-display: #c50e20;
+  --accent-display: #c7200f;
   --shadow-color: 24 10% 20%;
 }
 
@@ -52,8 +52,8 @@
     --ink: #f5f2ee;
     --muted: #aaa3a0;
     --line: #2f2a2b;
-    --accent: #ff6b76;
-    --accent-display: #f5384a;
+    --accent: #f4472f;
+    --accent-display: #e8331c;
     --shadow-color: 0 0% 0%;
   }
 }
@@ -149,7 +149,7 @@
     @apply bg-brand hover:bg-brand-strong border-transparent text-white;
     box-shadow:
       0 1px 0 0 rgb(255 255 255 / 0.18) inset,
-      0 8px 20px -8px rgb(197 14 32 / 0.55);
+      0 8px 18px -10px rgb(60 12 4 / 0.6);
   }
 
   html:not([data-browser="firefox"]) [data-store="chrome"],

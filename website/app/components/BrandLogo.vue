@@ -1,6 +1,6 @@
 <template>
   <svg viewBox="0 0 128 128" aria-hidden="true" focusable="false">
-    <path fill="#c50e20" d="M0 0h128v128H0z" />
+    <path fill="var(--color-brand)" d="M0 0h128v128H0z" />
     <path
       fill="#fff"
       fill-rule="evenodd"

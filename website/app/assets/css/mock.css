@@ -1,12 +1,13 @@
 /*
  * HTML replicas of the Moodle Buddy popup, used instead of bitmap screenshots.
  *
- * They mirror the markup and colours of the extension's popup (extension/src/popup). The real
+ * They mirror the markup and colours of the extension's popup (extension/src/popup), except
+ * for the red, which follows the website. The real
  * popup is 400px wide at a 16px font size, so everything here is sized in em: set `--mock-size`
  * to scale a replica without distorting it.
  */
 .mb-popup {
-  --mb-red: #c50e20;
+  --mb-red: var(--color-brand);
   --mb-text: #1e2734;
   --mb-gray-200: #e5e7eb;
   --mb-gray-300: #d1d5db;
