@@ -162,14 +162,10 @@ test.describe("update detection for known files", () => {
   })
 
   test("scans a course that links to a file on another website", async ({ extension }) => {
-    // BUG: with "Detect updates for previously scanned files" switched on, the content script
-    // sends a HEAD request for every file. For a URL activity Moodle redirects that request to
-    // the other website, where the browser blocks it (a content script may not read another
-    // origin). The error is not caught, so the whole scan fails. A popup that is open at that
-    // moment shows "Oops... something went wrong!"; a popup opened afterwards never gets an
-    // answer and shows "Scanning course..." forever.
-    test.fail()
-
+    // With "Detect updates for previously scanned files" switched on, the content script sends
+    // a HEAD request for every file. For a URL activity Moodle redirects that request to the
+    // other website, where the browser blocks it (a content script may not read another
+    // origin). The scan goes on without the date of that file.
     await extension.setOptions({ detectFileUpdates: true })
     const page = await extension.openMoodlePage(COURSE)
     const popup = await extension.openPopup(page)

@@ -1,5 +1,5 @@
 import { parseHTML } from "linkedom"
-import { describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 import defaultExtensionOptions from "@shared/defaultExtensionOptions"
 import { ExtensionStorage } from "types"
@@ -159,6 +159,90 @@ describe("MoodlePage", () => {
       expect(page.resources).toEqual([])
       expect(page.activities.map((activity) => activity.href)).toEqual([
         `${origin}/mod/url/view.php?id=1`,
+      ])
+    })
+  })
+
+  describe("update detection", () => {
+    const origin = "https://moodle.example.edu"
+    const notes = `${origin}/mod/resource/view.php?id=1`
+    const paper = `${origin}/mod/url/view.php?id=2`
+    const options = { ...defaultExtensionOptions, detectFileUpdates: true }
+
+    function createPage(): MoodlePage {
+      const { document } = parseHTML(`
+        <html><body><main id="region-main">
+          <li id="module-1" class="activity resource modtype_resource">
+            <a href="${notes}"><span class="instancename">Notes</span></a>
+          </li>
+          <li id="module-2" class="activity url modtype_url">
+            <a href="${paper}">
+              <img class="activityicon" src="${origin}/theme/image.php/boost/core/1/f/pdf" alt="">
+              <span class="instancename">Paper</span>
+            </a>
+          </li>
+        </main></body></html>
+      `)
+      return new MoodlePage(`${origin}/course/view.php?id=42`, document as unknown as Document, {
+        ...options,
+      })
+    }
+
+    /** Answers the request for the date of a file, or fails it like the browser does. */
+    function stubDates(dates: Record<string, string | Error>) {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (href: string) => {
+          const date = dates[href]
+          if (date instanceof Error) throw date
+          return { headers: new Headers({ "last-modified": date }) }
+        })
+      )
+    }
+
+    const blocked = new TypeError("Failed to fetch")
+    const monday = "Mon, 02 Nov 2026 10:00:00 GMT"
+    const tuesday = "Tue, 03 Nov 2026 10:00:00 GMT"
+
+    afterEach(() => {
+      vi.unstubAllGlobals()
+    })
+
+    it("scans a course when the date of a file cannot be looked up", async () => {
+      // The link leads to another website, whose answer the browser does not let the page read
+      stubDates({ [notes]: monday, [paper]: blocked })
+      const page = createPage()
+
+      await page.scan(createMemoryPageStorage({ options }))
+
+      expect(page.resources.map((r) => [r.name, r.lastModified])).toEqual([
+        ["Notes", monday],
+        ["Paper", undefined],
+      ])
+    })
+
+    it("does not report a file as updated when its date cannot be looked up", async () => {
+      const storage = createMemoryPageStorage({ options })
+      const scan = async () => {
+        const page = createPage()
+        await page.scan(storage)
+        return page.resources.map((r) => [r.name, r.isUpdated, r.lastModified])
+      }
+
+      stubDates({ [notes]: monday, [paper]: blocked })
+      await scan()
+
+      // The request for a file fails once, e.g. because the connection dropped
+      stubDates({ [notes]: blocked, [paper]: blocked })
+      expect(await scan()).toEqual([
+        ["Notes", false, monday],
+        ["Paper", false, undefined],
+      ])
+
+      stubDates({ [notes]: tuesday, [paper]: blocked })
+      expect(await scan()).toEqual([
+        ["Notes", true, tuesday],
+        ["Paper", false, undefined],
       ])
     })
   })
