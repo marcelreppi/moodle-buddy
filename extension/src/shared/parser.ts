@@ -461,21 +461,48 @@ export function parseActivityTypeFromNode(node: HTMLElement): string {
   return "Unkown Activity Type"
 }
 
+/**
+ * Moodle escapes some attributes twice (data-sectionname="Files &amp;amp; Documents"), which
+ * leaves character references in the value read from the page.
+ */
+function decodeCharacterReferences(text: string): string {
+  const named: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"' }
+
+  return text.replace(/&(amp|lt|gt|quot|#\d+);/g, (reference: string, name: string) => {
+    if (!name.startsWith("#")) return named[name]
+
+    try {
+      return String.fromCodePoint(Number(name.slice(1)))
+    } catch {
+      return reference
+    }
+  })
+}
+
 export function parseSectionName(
   node: HTMLElement,
   document: Document,
   options: ExtensionOptions
 ): string {
   const defaultSectionSelector = "[id^='section-']"
+  let sectionSelector = options.customSelectorSectionElement || defaultSectionSelector
   let section: Element | null
   try {
-    section = node.closest(options.customSelectorSectionElement || defaultSectionSelector)
+    section = node.closest(sectionSelector)
   } catch {
-    section = node.closest(defaultSectionSelector)
+    sectionSelector = defaultSectionSelector
+    section = node.closest(sectionSelector)
   }
   if (!section) {
     return ""
   }
+
+  // A section can contain other sections (subsections since Moodle 4.5). Their headings are
+  // not the heading of this section.
+  const ownHeading = (selector: string) =>
+    Array.from(section.querySelectorAll(selector)).find(
+      (heading) => heading.parentElement?.closest(sectionSelector) === section
+    )
 
   if (options.customSelectorSectionName) {
     const customSelectorResult = queryCustomSelector(section, options.customSelectorSectionName)
@@ -503,7 +530,7 @@ export function parseSectionName(
     }
   }
 
-  const sectionNameElement = section.querySelector(".sectionname")
+  const sectionNameElement = ownHeading(".sectionname")
   if (sectionNameElement) {
     const textContent = sectionNameElement?.textContent?.trim()
     if (textContent) {
@@ -512,7 +539,7 @@ export function parseSectionName(
   }
 
   // Tiles format section title
-  const tileTitle = section.querySelector("h3")
+  const tileTitle = ownHeading("h3")
   if (tileTitle) {
     const textContent = tileTitle?.textContent?.trim()
     if (textContent) {
@@ -524,6 +551,23 @@ export function parseSectionName(
     // Make an exception for section 0
     // Often courses contain general info in there without a section title
     return ""
+  }
+
+  // A page that shows a single section has no heading inside the section since Moodle 4.4.
+  // Moodle 4.5 names the section in an attribute, which it escapes twice.
+  const sectionNameAttribute = section.getAttribute("data-sectionname")?.trim()
+  if (sectionNameAttribute) {
+    return decodeCharacterReferences(sectionNameAttribute)
+  }
+
+  // Moodle 4.4 marks the elements that show the name of a section, e.g. in the breadcrumb
+  const sectionId = section.getAttribute("data-id")
+  if (sectionId && /^\d+$/.test(sectionId)) {
+    const label = document.querySelector(`[data-section-name-for="${sectionId}"]`)
+    const textContent = label?.textContent?.trim()
+    if (textContent) {
+      return textContent
+    }
   }
 
   return "Unknown Section"

@@ -68,26 +68,22 @@ export const knownIssues: KnownIssue[] = [
   },
   {
     id: "section-page-section-name",
-    summary: "On a page that shows one section, items report the course name as their section",
-    // Every version, both themes. On course/section.php in Classic the check passes by
-    // accident when the page holds a single section: the course name is itself read wrongly
-    // there (see breadcrumb-first-item) and happens to be the section title.
-    applies: ({ version, theme, page }) => {
-      const singleSection =
-        page === "section-topics-subsection" ||
-        (page === "section-topics-nested" && versionNumber(version) < 405)
-      return page.startsWith("section-") && !(theme === "classic" && singleSection)
-    },
+    summary:
+      "On course/view.php?id=1&section=2 in Moodle 4.4, items report the course name as their section",
+    // Moodle 4.4 only, both themes. Moodle 4.4 itself links to course/section.php, which works.
+    applies: ({ version, page }) => version === "4.4" && page.startsWith("section-paged-"),
     checks: ["sections"],
     markup:
-      "SectionPage.getSectionName returns this.name, which is the course name read from the " +
-      "breadcrumb, for every resource and activity. The section title is on the page: as the " +
-      "active breadcrumb item, and since Moodle 4.4 as the page heading of course/section.php. " +
-      "Before Moodle 4.0 the general section is shown above the selected one, as the first " +
-      "li[id^='section-'], so SectionPage.getSectionIndex also returns 0 for every item.",
+      "Since Moodle 4.4 a page that shows one section has no heading inside the section " +
+      "element. course/section.php prints the title in the breadcrumb, marked with " +
+      "data-section-name-for, and Moodle 4.5 adds data-sectionname to the section element; " +
+      "parseSectionName reads both. On course/view.php?id=1&section=2 of Moodle 4.4 the title " +
+      'is only part of the document title ("Section: Files & Documents | <course> | <site>"), ' +
+      "whose wording depends on the language. SectionPage.getSectionName then falls back to " +
+      "the course name, as it did for every section page before.",
     fix:
-      "Return the section title for items on a section page, or let SectionPage use the " +
-      "default lookup of MoodlePage, which finds the enclosing [id^='section-'] element.",
+      "None without reading the translated document title. Moodle 4.4 links sections as " +
+      "course/section.php, so this address is only reached through old links and bookmarks.",
   },
   {
     id: "breadcrumb-first-item",

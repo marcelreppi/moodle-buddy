@@ -109,4 +109,121 @@ describe("SectionPage", () => {
     expect(section.resources[0]).toMatchObject({ href: resourceLink, isNew: false })
     expect(section.activities[0]).toMatchObject({ href: activityLink, isNew: true })
   })
+
+  describe("sections of the listed items", () => {
+    const courseLink = "https://moodle.example.edu/course/view.php?id=42"
+
+    function file(id: number, name: string): string {
+      return `
+        <li id="module-${id}" class="activity resource modtype_resource">
+          <a href="https://moodle.example.edu/mod/resource/view.php?id=${id}">
+            <span class="instancename">${name}</span>
+          </a>
+        </li>`
+    }
+
+    async function scanSections(link: string, body: string) {
+      const { document } = parseHTML(`<html><body>${body}</body></html>`)
+      const section = new SectionPage(link, document as unknown as Document, {
+        ...defaultExtensionOptions,
+      })
+      await section.scan(createMemoryPageStorage({ options: defaultExtensionOptions }))
+
+      return section.resources.map((r) => [r.name, r.section, r.sectionIndex])
+    }
+
+    const breadcrumb = (items: string) => `
+      <div id="page-navbar"><ol class="breadcrumb">
+        <li class="breadcrumb-item">
+          <a href="${courseLink}" title="Mathematical Foundations">MF-101</a>
+        </li>
+        ${items}
+      </ol></div>`
+
+    it("reports the general section that older versions show above the selected one", async () => {
+      // Markup of Moodle 3.9 to 4.3
+      const sections = await scanSections(
+        `${courseLink}&section=3`,
+        `${breadcrumb(`<li class="breadcrumb-item"><a href="${courseLink}&section=3" aria-current="page">Week 3</a></li>`)}
+        <div id="region-main"><ul class="topics">
+          <li id="section-0" class="section main" aria-labelledby="sectionid-10-title">
+            <h3 id="sectionid-10-title" class="sectionname">General</h3>
+            <ul>${file(1, "Syllabus")}</ul>
+          </li>
+          <li id="section-3" class="section main" aria-labelledby="sectionid-13-title">
+            <h3 id="sectionid-13-title" class="sectionname">Week 3</h3>
+            <ul>${file(2, "Lecture notes")}</ul>
+          </li>
+        </ul></div>`
+      )
+
+      expect(sections).toEqual([
+        ["Syllabus", "General", 0],
+        ["Lecture notes", "Week 3", 3],
+      ])
+    })
+
+    it("reads the section title from the breadcrumb of Moodle 4.4", async () => {
+      const sections = await scanSections(
+        "https://moodle.example.edu/course/section.php?id=13",
+        `${breadcrumb('<li class="breadcrumb-item"><span data-section-name-for="13"> Week 3 </span></li>')}
+        <div id="region-main"><ul class="topics">
+          <li id="section-3" class="section course-section main" data-id="13" data-number="3">
+            <div class="course-section-header" data-for="section_title"></div>
+            <ul>${file(2, "Lecture notes")}</ul>
+          </li>
+        </ul></div>`
+      )
+
+      expect(sections).toEqual([["Lecture notes", "Week 3", 3]])
+    })
+
+    it("reads the section title that Moodle 4.5 puts on the section and tells subsections apart", async () => {
+      const sections = await scanSections(
+        "https://moodle.example.edu/course/section.php?id=13",
+        `${breadcrumb('<li class="breadcrumb-item"><span data-section-name-for="13">Theory &amp; Practice</span></li>')}
+        <div id="region-main"><ul class="topics">
+          <li id="section-3" class="section course-section main" data-id="13" data-number="3"
+              data-sectionname="Theory &amp;amp; Practice">
+            <div class="course-section-header" data-for="section_title"></div>
+            <ul>
+              ${file(2, "Lecture notes")}
+              <li id="module-3" class="activity subsection modtype_subsection">
+                <ul>
+                  <li id="section-9" class="section course-section main delegated-section"
+                      data-id="19" data-number="9" data-sectionname="Exercises">
+                    <h3 class="sectionname">
+                      <a href="https://moodle.example.edu/course/section.php?id=19">Exercises</a>
+                    </h3>
+                    <ul>${file(4, "Exercise sheet")}</ul>
+                  </li>
+                </ul>
+              </li>
+            </ul>
+          </li>
+        </ul></div>`
+      )
+
+      expect(sections).toEqual([
+        ["Lecture notes", "Theory & Practice", 3],
+        ["Exercise sheet", "Exercises", 9],
+      ])
+    })
+
+    it("keeps the course name where the page does not print the section title", async () => {
+      // course/view.php?id=42&section=3 in Moodle 4.4
+      const sections = await scanSections(
+        `${courseLink}&section=3`,
+        `${breadcrumb("")}
+        <div id="region-main"><ul class="topics">
+          <li id="section-3" class="section course-section main" data-id="13" data-number="3">
+            <div class="course-section-header" data-for="section_title"></div>
+            <ul>${file(2, "Lecture notes")}</ul>
+          </li>
+        </ul></div>`
+      )
+
+      expect(sections).toEqual([["Lecture notes", "Mathematical Foundations", 3]])
+    })
+  })
 })

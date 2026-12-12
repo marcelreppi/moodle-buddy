@@ -76,7 +76,7 @@ class MoodlePage {
     return parser.parseSectionName(node, this.HTMLDocument, this.options)
   }
 
-  protected getSectionIndex(section: string): number {
+  protected getSectionIndex(section: string, node: HTMLElement): number {
     if (this.sectionIndices[section] === undefined) {
       this.sectionIndices[section] = Object.keys(this.sectionIndices).length
     }
@@ -93,7 +93,7 @@ class MoodlePage {
     if (href === "") return
 
     const section = this.getSectionName(node)
-    const sectionIndex = this.getSectionIndex(section)
+    const sectionIndex = this.getSectionIndex(section, node)
     const resource: FileResource = {
       href,
       name: parser.parseFileNameFromNode(node),
@@ -118,7 +118,7 @@ class MoodlePage {
     if (detectedURLs.includes(href)) return
 
     const section = this.getSectionName(node)
-    const sectionIndex = this.getSectionIndex(section)
+    const sectionIndex = this.getSectionIndex(section, node)
     const resource: FileResource = {
       href,
       name: parser.parseFileNameFromPluginFileURL(href),
@@ -150,7 +150,7 @@ class MoodlePage {
     if (href === "") return
 
     const section = this.getSectionName(node)
-    const sectionIndex = this.getSectionIndex(section)
+    const sectionIndex = this.getSectionIndex(section, node)
     const resourceNode: FileResource = {
       href,
       name: parser.parseFileNameFromNode(node),
@@ -170,7 +170,7 @@ class MoodlePage {
     const href = parser.parseURLFromNode(node, "folder", this.options)
 
     const section = this.getSectionName(node)
-    const sectionIndex = this.getSectionIndex(section)
+    const sectionIndex = this.getSectionIndex(section, node)
     const resource: FolderResource = {
       href,
       name: parser.parseFileNameFromNode(node),
@@ -225,7 +225,7 @@ class MoodlePage {
     }
 
     const section = this.getSectionName(node)
-    const sectionIndex = this.getSectionIndex(section)
+    const sectionIndex = this.getSectionIndex(section, node)
     const href = parser.parseURLFromNode(node, "activity", this.options)
     if (href === "") return
 

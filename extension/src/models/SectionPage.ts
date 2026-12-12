@@ -24,11 +24,24 @@ class SectionPage extends CoursePage {
   }
 
   protected getSectionName(node: HTMLElement): string {
-    return this.name
+    const sectionName = super.getSectionName(node)
+
+    // Moodle 4.4 does not print the section title on course/view.php?id=1&section=2. Items
+    // keep the course name there, which is what every section page reported before.
+    return sectionName === "Unknown Section" ? this.name : sectionName
   }
 
-  protected getSectionIndex(section: string): number {
-    const sectionNode = this.HTMLDocument.querySelector<HTMLElement>("li[id^='section-']")
+  /**
+   * The number Moodle gives the section an item is in.
+   *
+   * A section page can show more than one section: the general section above the selected one
+   * (before Moodle 4.4) and the subsections inside the selected one (since Moodle 4.5).
+   */
+  protected getSectionIndex(section: string, node: HTMLElement): number {
+    const sectionSelector = "li[id^='section-']"
+    const sectionNode =
+      node.closest<HTMLElement>(sectionSelector) ??
+      this.HTMLDocument.querySelector<HTMLElement>(sectionSelector)
     if (!sectionNode) return -1
 
     const sectionId = sectionNode.id.split("-").pop()
