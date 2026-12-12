@@ -55,5 +55,6 @@
 <script setup lang="ts">
 import { GITHUB_URL } from "~~/constants"
 
-const { stars } = useStoreStats().github
+const stats = useStoreStats()
+const stars = computed(() => stats.value.github.stars)
 </script>

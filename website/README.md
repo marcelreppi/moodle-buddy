@@ -1,7 +1,8 @@
 # Moodle Buddy Website
 
 The website of Moodle Buddy at [moodlebuddy.com](https://moodlebuddy.com), built with
-[Nuxt](https://nuxt.com) and [Tailwind CSS](https://tailwindcss.com) and generated as a static site.
+[Nuxt](https://nuxt.com) and [Tailwind CSS](https://tailwindcss.com). The pages are prerendered; the
+only server route is `/api/store-stats`.
 
 ## Pages
 
@@ -29,9 +30,12 @@ npm run typecheck  # Type check with vue-tsc
 
 ## Good to know
 
-- **Store numbers.** Ratings, user counts and GitHub stars are fetched once per build by
-  `modules/store-stats.ts`. A number that cannot be fetched is left out of the page. Set
-  `STORE_STATS=off` to build without network access.
+- **Store numbers.** Ratings, user counts and GitHub stars are fetched by
+  `server/utils/storeStats.ts`. Every build takes a snapshot (`modules/store-stats.ts`), so the
+  pages are rendered with numbers. In the browser, `useStoreStats` then replaces them with the
+  current ones from `/api/store-stats`, which asks the stores at most once per hour. A number
+  that cannot be fetched is left out of the page, and without the API route the numbers of the
+  build stay. Set `STORE_STATS=off` to build without network access.
 - **Browser detection.** A tiny inline script sets `data-browser` on `<html>` before the first
   paint. CSS then leads with the store button of the visitor's browser (see `main.css`).
 - **Product visuals.** The popups shown on the site are HTML replicas of the extension's popup
