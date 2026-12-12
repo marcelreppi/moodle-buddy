@@ -53,19 +53,10 @@ export default defineNuxtConfig({
         { name: "twitter:card", content: "summary_large_image" },
         { name: "twitter:creator", content: "@marcelreppi" },
       ],
-      script: [
-        { innerHTML: DETECT_BROWSER_SCRIPT },
-        { innerHTML: THEME_SCRIPT },
-        {
-          src: TRACKER_CONFIG.scriptSrc,
-          async: true,
-          defer: true,
-          "data-website-id": TRACKER_CONFIG.websiteId,
-          "data-domains": TRACKER_CONFIG.domain,
-        },
-      ],
+      script: [{ innerHTML: DETECT_BROWSER_SCRIPT }, { innerHTML: THEME_SCRIPT }],
     },
   },
+  appConfig: { umami: TRACKER_CONFIG },
   css: ["~/assets/css/main.css"],
   vite: {
     plugins: [tailwindcss()],

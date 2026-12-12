@@ -13,12 +13,14 @@
     "preview": "nuxt preview",
     "postinstall": "nuxt prepare",
     "lint": "eslint .",
-    "typecheck": "nuxt typecheck"
+    "typecheck": "nuxt typecheck",
+    "test": "playwright test"
   },
   "devDependencies": {
     "@fontsource-variable/red-hat-display": "^5.3.1",
     "@fontsource-variable/red-hat-text": "^5.3.1",
     "@nuxt/eslint": "^1.17.0",
+    "@playwright/test": "^1.66.0",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.12",
     "eslint": "^10.17.0",

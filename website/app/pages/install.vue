@@ -99,14 +99,6 @@
 </template>
 
 <script lang="ts" setup>
-type UmamiTracker = {
-  track: (eventName: string, eventData?: Record<string, string>) => void
-}
-
-type WindowWithUmami = Window & {
-  umami?: UmamiTracker
-}
-
 const INSTALL_REF_QUERY_PARAM = "ref"
 const DEFAULT_INSTALL_REF = "moodle-buddy-extension"
 const BROWSER_ID_QUERY_PARAM = "browserId"
@@ -129,8 +121,7 @@ useSeoMeta({
 
 const route = useRoute()
 
-const installRef = ref(DEFAULT_INSTALL_REF)
-const browserId = ref("unknown")
+const { $umamiReady } = useNuxtApp()
 const version = ref("")
 const informationUrl = ref("")
 
@@ -145,39 +136,17 @@ function getTrustedExtensionUrl(value: string): string {
   return ""
 }
 
-function getUmami(): UmamiTracker | undefined {
-  return (window as WindowWithUmami).umami
-}
-
-function trackInstallEvent(remainingRetries = 10) {
-  const umami = getUmami()
-
-  if (umami) {
-    umami.track(INSTALL_EVENT_NAME, {
-      ref: installRef.value,
-      browserId: browserId.value,
-      version: version.value,
-    })
-    return
-  }
-
-  if (remainingRetries === 0) {
-    return
-  }
-
-  window.setTimeout(() => trackInstallEvent(remainingRetries - 1), 300)
-}
-
 onMounted(() => {
-  installRef.value =
+  const installRef =
     getSingleQueryValue(route.query, INSTALL_REF_QUERY_PARAM) || DEFAULT_INSTALL_REF
-  browserId.value = getSingleQueryValue(route.query, BROWSER_ID_QUERY_PARAM) || "unknown"
+  const browserId = getSingleQueryValue(route.query, BROWSER_ID_QUERY_PARAM) || "unknown"
   version.value = getSingleQueryValue(route.query, VERSION_QUERY_PARAM)
   informationUrl.value = getTrustedExtensionUrl(
     getSingleQueryValue(route.query, INFORMATION_URL_QUERY_PARAM)
   )
 
-  trackInstallEvent()
+  const data = { ref: installRef, browserId, version: version.value }
+  $umamiReady.then((umami) => umami?.track(INSTALL_EVENT_NAME, data))
 })
 </script>
 

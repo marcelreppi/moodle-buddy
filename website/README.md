@@ -23,6 +23,8 @@ All commands need to be run in the `website` directory. Node.js 22.22 or newer i
 npm install        # Install dependencies
 npm run dev        # Start the dev server on http://localhost:3000
 npm run generate   # Generate the static site into .output/public
+npx playwright install chromium firefox --only-shell  # Once for browser tests
+npm test           # Test the generated site after npm run generate
 npm run preview    # Serve the generated site locally
 npm run lint       # ESLint
 npm run typecheck  # Type check with vue-tsc
@@ -42,5 +44,8 @@ npm run typecheck  # Type check with vue-tsc
   (`app/components/mock`, `app/assets/css/mock.css`), not screenshots. Update them when the
   popup changes.
 - **Analytics.** Clicks are tracked with Umami through `data-umami-event` attributes. Keep the
-  existing event names so the statistics stay comparable.
+  existing event names so the statistics stay comparable. The client plugin starts Umami once
+  Nuxt has restored the query string to avoid counting temporary URLs as pageviews.
+  Playwright tests intercept all requests and use a local tracker stub so test visits and
+  feedback never reach production.
 - **Open Graph image.** `public/og.png` is a 1200x630 rendering of the hero section.
