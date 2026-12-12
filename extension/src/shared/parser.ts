@@ -500,24 +500,15 @@ export function parseSectionName(
   options: ExtensionOptions
 ): string {
   const defaultSectionSelector = "[id^='section-']"
-  let sectionSelector = options.customSelectorSectionElement || defaultSectionSelector
   let section: Element | null
   try {
-    section = node.closest(sectionSelector)
+    section = node.closest(options.customSelectorSectionElement || defaultSectionSelector)
   } catch {
-    sectionSelector = defaultSectionSelector
-    section = node.closest(sectionSelector)
+    section = node.closest(defaultSectionSelector)
   }
   if (!section) {
     return ""
   }
-
-  // A section can contain other sections (subsections since Moodle 4.5). Their headings are
-  // not the heading of this section.
-  const ownHeading = (selector: string) =>
-    Array.from(section.querySelectorAll(selector)).find(
-      (heading) => heading.parentElement?.closest(sectionSelector) === section
-    )
 
   if (options.customSelectorSectionName) {
     const customSelectorResult = queryCustomSelector(section, options.customSelectorSectionName)
@@ -546,7 +537,7 @@ export function parseSectionName(
     }
   }
 
-  const sectionNameElement = ownHeading(".sectionname")
+  const sectionNameElement = section.querySelector(".sectionname")
   if (sectionNameElement) {
     const textContent = sectionNameElement?.textContent?.trim()
     if (textContent) {
@@ -555,7 +546,7 @@ export function parseSectionName(
   }
 
   // Tiles format section title
-  const tileTitle = ownHeading("h3")
+  const tileTitle = section.querySelector("h3")
   if (tileTitle) {
     const textContent = tileTitle?.textContent?.trim()
     if (textContent) {
@@ -569,14 +560,24 @@ export function parseSectionName(
     return ""
   }
 
-  // A page that shows a single section has no heading inside the section since Moodle 4.4.
-  // Moodle 4.5 names the section in an attribute, which it escapes twice.
+  return "Unknown Section"
+}
+
+/**
+ * The name of the section an item is in, where Moodle states it apart from a heading. A page
+ * that shows a single section has no heading inside the section since Moodle 4.4:
+ * - Moodle 4.5 names the section in an attribute of the section element, which it escapes twice
+ * - Moodle 4.4 marks the elements that show the name of a section, e.g. in the breadcrumb
+ */
+export function parseDeclaredSectionName(node: HTMLElement, document: Document): string {
+  const section = node.closest("li[id^='section-']")
+  if (!section) return ""
+
   const sectionNameAttribute = section.getAttribute("data-sectionname")?.trim()
   if (sectionNameAttribute) {
     return decodeCharacterReferences(sectionNameAttribute)
   }
 
-  // Moodle 4.4 marks the elements that show the name of a section, e.g. in the breadcrumb
   const sectionId = section.getAttribute("data-id")
   if (sectionId && /^\d+$/.test(sectionId)) {
     const label = document.querySelector(`[data-section-name-for="${sectionId}"]`)
@@ -586,7 +587,7 @@ export function parseSectionName(
     }
   }
 
-  return "Unknown Section"
+  return ""
 }
 
 export function getDownloadButton(node: HTMLElement): HTMLFormElement | null {

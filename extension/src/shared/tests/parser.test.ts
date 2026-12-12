@@ -264,6 +264,35 @@ describe("parseSectionName", () => {
     ).toBe('1 < 2 > 0, "Q&A"')
     expect(sectionName('aria-label="Today&amp;#039;s files"')).toBe("Today's files")
   })
+
+  it("keeps naming a section without a heading of its own after the first heading inside it", () => {
+    // Seen in courses in the tiles format with subsections. The name is not the one Moodle
+    // shows, but the page does not print the real one, and "Unknown Section" would be worse.
+    const { document } = parseHTML(`
+      <html><body><div id="region-main">
+        <li id="section-zero-container" data-sectionname="General">
+          <a id="file" href="https://moodle.example.edu/mod/resource/view.php?id=1">Notes</a>
+          <ul>
+            <li id="module-2" class="activity subsection modtype_subsection">
+              <ul>
+                <li id="section-4" class="section delegated-section" data-sectionname="Lab 1">
+                  <h3 class="sectionname">Lab 1</h3>
+                </li>
+              </ul>
+            </li>
+          </ul>
+        </li>
+      </div></body></html>
+    `)
+
+    expect(
+      parseSectionName(
+        document.getElementById("file") as unknown as HTMLElement,
+        document as unknown as Document,
+        defaultExtensionOptions
+      )
+    ).toBe("Lab 1")
+  })
 })
 
 describe("parseActivityNameFromNode", () => {

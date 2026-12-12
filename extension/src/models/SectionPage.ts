@@ -23,7 +23,17 @@ class SectionPage extends CoursePage {
     return parser.parseCourseShortcutFromNavBar(HTMLDocument, options)
   }
 
+  /**
+   * The title of the section an item is in. Unlike on a course page, the heading of a section
+   * is not inside the section since Moodle 4.4, and the first heading inside it can be the one
+   * of a subsection.
+   */
   protected getSectionName(node: HTMLElement): string {
+    if (!this.options.customSelectorSectionName) {
+      const declaredName = parser.parseDeclaredSectionName(node, this.HTMLDocument)
+      if (declaredName) return declaredName
+    }
+
     const sectionName = super.getSectionName(node)
 
     // Moodle 4.4 does not print the section title on course/view.php?id=1&section=2. Items
