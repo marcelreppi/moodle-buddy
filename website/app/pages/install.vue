@@ -1,18 +1,18 @@
 <template>
-  <div class="page-container py-12 sm:py-16">
+  <div class="page-container py-8 lg:py-10">
     <div
-      class="grid grid-cols-[minmax(0,1fr)] gap-x-16 gap-y-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
+      class="grid grid-cols-[minmax(0,1fr)] items-start gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]"
     >
       <div>
         <p class="eyebrow">Installed</p>
         <h1
-          class="mt-5 text-[clamp(2.25rem,9vw,3.5rem)] leading-[1.02] font-black tracking-[-0.035em]"
+          class="mt-3 text-[clamp(1.625rem,6vw,2.125rem)] leading-[1.1] font-black tracking-[-0.03em]"
         >
           Thank you very much for installing Moodle Buddy!
         </h1>
 
-        <h2 class="mt-12 text-2xl font-extrabold tracking-[-0.02em]">How to use</h2>
-        <ol class="mt-6 space-y-6">
+        <h2 class="mt-7 text-xl font-extrabold tracking-[-0.02em]">How to use</h2>
+        <ol class="mt-4 space-y-3.5">
           <li class="step">
             <span class="step-number">1</span>
             <p>Log into your university's Moodle system</p>
@@ -21,11 +21,11 @@
             <span class="step-number">2</span>
             <div>
               <p>Visit any of the following Moodle webpages:</p>
-              <ul class="text-muted mt-3 space-y-3 text-base">
+              <ul class="text-muted mt-2 space-y-1.5 text-[0.95rem]">
+                <!-- prettier-ignore -->
                 <li v-for="page in SUPPORTED_PAGES" :key="page.name" class="page-item">
-                  <span class="text-ink block font-medium">{{ page.name }}</span>
-                  {{ page.hint }}
-                  <code>{{ page.path }}</code>
+                  <span class="text-ink font-medium">{{ page.name }}</span>
+                  ({{ page.hint }} <code>{{ page.path }}</code>)
                 </li>
               </ul>
             </div>
@@ -38,7 +38,7 @@
                 <BrandLogo class="mx-0.5 inline-block size-5 align-[-0.2em]" />
                 in the extension bar
               </p>
-              <p class="text-muted mt-2 text-base">
+              <p class="text-muted mt-1 text-[0.95rem]">
                 Tip: Pin Moodle Buddy via the extensions menu of your browser (the puzzle piece), so
                 the logo is always in sight.
               </p>
@@ -51,13 +51,13 @@
         </ol>
 
         <div
-          class="border-line bg-surface mt-10 flex flex-wrap items-center gap-x-6 gap-y-4 rounded-2xl border p-6"
+          class="border-line bg-surface mt-7 flex flex-wrap items-center gap-x-5 gap-y-3 rounded-xl border px-5 py-3.5"
         >
-          <p class="min-w-48 flex-1 font-medium">
+          <p class="min-w-48 flex-1 text-[0.95rem] font-medium">
             Looking for the full feature list or troubleshooting tips?
           </p>
           <a
-            class="btn btn-secondary px-4 py-2.5 text-[0.95rem]"
+            class="btn btn-secondary px-3.5 py-2 text-[0.9rem]"
             :href="informationHref"
             target="_blank"
             rel="noopener noreferrer"
@@ -69,27 +69,30 @@
         </div>
       </div>
 
-      <div class="space-y-8 lg:pt-2">
-        <figure>
-          <div class="visual">
-            <div class="stage" aria-hidden="true" />
-            <MockBrowserFrame class="relative">
-              <MockPopupCourse />
-            </MockBrowserFrame>
-          </div>
-          <figcaption class="caption">Course Page UI</figcaption>
+      <div class="border-line bg-sunken panel rounded-2xl border xl:-mr-16">
+        <figure class="toolbar-figure">
+          <MockToolbar
+            highlight
+            url="moodle.your-university.edu/course/view.php"
+            label="The Moodle Buddy logo in the extension bar of the browser, next to the address bar."
+          />
+          <figcaption class="caption">The logo in the extension bar</figcaption>
         </figure>
 
-        <figure>
-          <div class="border-line bg-sunken panel rounded-2xl border">
+        <div class="popups">
+          <figure>
+            <MockPopupCourse />
+            <figcaption class="caption">Course Page UI</figcaption>
+          </figure>
+          <figure>
             <MockPopupDashboard />
-          </div>
-          <figcaption class="caption">Dashboard UI</figcaption>
-        </figure>
+            <figcaption class="caption">Dashboard UI</figcaption>
+          </figure>
+        </div>
       </div>
     </div>
 
-    <p v-if="formattedVersion" id="version" class="text-muted mt-14 text-sm">
+    <p v-if="formattedVersion" id="version" class="text-muted mt-8 text-sm">
       Moodle Buddy {{ formattedVersion }}
     </p>
   </div>
@@ -115,7 +118,6 @@ const SUPPORTED_PAGES = [
   { name: "Moodle Dashboard/Course Overview", hint: "URL ending on", path: "/my" },
   { name: "Any Moodle course page", hint: "URL includes", path: "/course" },
   { name: "Course activity pages", hint: "e.g. URL includes", path: "/mod/assign" },
-  { name: "Moodle video page", hint: "URL includes", path: "/videoservice" },
 ]
 
 definePageMeta({ layout: "minimal" })
@@ -182,26 +184,27 @@ onMounted(() => {
 <style scoped>
 .step {
   display: grid;
-  grid-template-columns: 2rem minmax(0, 1fr);
-  gap: 1rem;
+  grid-template-columns: 1.75rem minmax(0, 1fr);
+  gap: 0.85rem;
   align-items: start;
-  font-size: 1.125rem;
+  font-size: 1.0625rem;
   font-weight: 500;
+  line-height: 1.45;
 }
 
 .step > :last-child {
-  padding-top: 0.1rem;
+  padding-top: 0.05rem;
 }
 
 .step-number {
   display: grid;
   place-items: center;
-  width: 2rem;
-  height: 2rem;
+  width: 1.75rem;
+  height: 1.75rem;
   background: var(--color-brand);
   color: #fff;
   font-family: var(--font-display);
-  font-size: 1rem;
+  font-size: 0.95rem;
   font-weight: 800;
 }
 
@@ -212,7 +215,7 @@ onMounted(() => {
 
 .page-item {
   position: relative;
-  padding-left: 1.25rem;
+  padding-left: 1.1rem;
 }
 
 .page-item::before {
@@ -220,8 +223,8 @@ onMounted(() => {
   position: absolute;
   top: 0.62em;
   left: 0;
-  width: 0.4rem;
-  height: 0.4rem;
+  width: 0.35rem;
+  height: 0.35rem;
   background: var(--color-brand);
 }
 
@@ -234,27 +237,30 @@ code {
   font-size: 0.875em;
 }
 
-.visual {
-  position: relative;
-  padding: 1.25rem 1.25rem 1.5rem 0;
-  --mock-size: 12px;
-}
-
-.stage {
-  position: absolute;
-  top: 0;
-  right: 0;
-  width: 70%;
-  aspect-ratio: 1;
-  max-height: 100%;
-  background: var(--color-brand);
-}
-
+/* One panel with everything the instructions talk about: the logo and the two popups. */
 .panel {
+  padding: 1.25rem 1rem 1.1rem;
+  --mock-size: 11px;
+  --toolbar-width: 23rem;
+}
+
+.toolbar-figure {
   display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.popups {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
   justify-content: center;
-  padding: 2rem 1rem;
-  --mock-size: 12px;
+  gap: 1.25rem 1rem;
+  margin-top: 1.25rem;
+}
+
+.popups figure {
+  min-width: 0;
 }
 
 .panel :deep(.mb-popup) {
@@ -264,17 +270,28 @@ code {
 }
 
 .caption {
-  margin-top: 0.9rem;
+  margin-top: 0.6rem;
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   font-weight: 600;
   text-align: center;
 }
 
 @media (min-width: 26rem) {
-  .visual,
   .panel {
-    --mock-size: 13px;
+    --mock-size: 12px;
+  }
+}
+
+/* Next to the instructions, both popups fit side by side into the panel. */
+@media (min-width: 80rem) {
+  .panel {
+    padding: 1.5rem 1rem 1.25rem;
+    --mock-size: 11px;
+  }
+
+  .popups {
+    flex-wrap: nowrap;
   }
 }
 </style>
