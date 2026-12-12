@@ -207,11 +207,9 @@
 }
 
 /* Download progress */
-/* Takes exactly the room of the Download button it replaces. */
 .mb-progress {
   width: 83.333%;
   margin-top: 1.25em;
-  margin-bottom: 0.44em;
 }
 
 .mb-progress-head {

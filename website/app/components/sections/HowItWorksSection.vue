@@ -1,284 +1,168 @@
 <template>
-  <section id="how-it-works" class="border-line bg-surface border-y">
-    <div ref="root" class="page-container layout py-16 sm:py-20">
-      <div class="layout-head">
-        <p class="eyebrow">How it works</p>
-        <h2 class="section-heading mt-4">Up and running in a minute</h2>
-      </div>
-
-      <div class="layout-steps">
-        <ol class="space-y-2">
-          <li v-for="(step, index) in STEPS" :key="step.title">
-            <button
-              type="button"
-              class="step"
-              :aria-current="index === active ? 'step' : undefined"
-              @click="select(index)"
-            >
-              <span class="step-number">{{ index + 1 }}</span>
-              <span>
-                <span class="step-title">{{ step.title }}</span>
-                <span class="step-text">{{ step.text }}</span>
+  <section class="border-line bg-surface border-y">
+    <div class="page-container py-5 lg:py-6">
+      <h2 class="sr-only">How it works</h2>
+      <ol class="grid gap-x-6 gap-y-4 lg:grid-cols-3 xl:gap-x-8">
+        <li v-for="(step, index) in STEPS" :key="step" class="flex items-center gap-3.5 xl:gap-4">
+          <div class="visual" aria-hidden="true">
+            <template v-if="index === 0">
+              <span class="store-icon">
+                <img :src="chromeIcon" alt="" width="20" height="20" />
               </span>
-              <span
-                v-if="playing && index === active"
-                class="step-progress"
-                aria-hidden="true"
-                @animationend="next"
-              />
-            </button>
-          </li>
-        </ol>
-      </div>
-
-      <div class="stage" role="img" :aria-label="STEPS[active]!.label">
-        <MockBrowserFrame
-          :page="active === 0 ? 'blank' : 'course'"
-          :icon="active === 0 ? 'idle' : 'active'"
-          :pulse="active === 1"
-          :hint="STEPS[active]!.hint"
-          :popup="active === 2"
-        >
-          <MockPopupCourse :view="downloading ? 'downloading' : 'simple'" />
-        </MockBrowserFrame>
-      </div>
+              <span class="store-icon">
+                <img :src="firefoxIcon" alt="" width="20" height="20" />
+              </span>
+              <span class="plus"><AppIcon name="plus" /></span>
+            </template>
+            <span v-else-if="index === 1" class="url">
+              <AppIcon name="shield" />
+              <span>moodle.uni.edu</span>
+            </span>
+            <template v-else>
+              <span class="toolbar-icon toolbar-icon--idle"><BrandLogo /></span>
+              <AppIcon name="arrow" class="arrow" />
+              <span class="toolbar-icon toolbar-icon--active"><BrandLogo /></span>
+            </template>
+          </div>
+          <h3
+            class="font-display flex items-center gap-2.5 text-[1.05rem] leading-tight font-extrabold"
+          >
+            <span class="number">{{ index + 1 }}</span>
+            {{ step }}
+          </h3>
+        </li>
+      </ol>
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
-const STEPS = [
-  {
-    title: "Add Moodle Buddy to your browser",
-    text: "Free for Chrome and Firefox. No account and no setup needed.",
-    hint: "Moodle Buddy was added",
-    label: "A browser with the Moodle Buddy icon newly added to its toolbar.",
-  },
-  {
-    title: "Open a Moodle course or your dashboard",
-    text: "Log in as usual. The Moodle Buddy icon turns red on every page it can work with.",
-    hint: "Ready on this page",
-    label: "A Moodle course page. The Moodle Buddy icon in the toolbar has turned red.",
-  },
-  {
-    title: "Click the icon and download",
-    text: "Take everything at once, or only what is new since your last visit.",
-    hint: undefined,
-    label: "The Moodle Buddy popup is open on the course page and downloads the files.",
-  },
-]
+import chromeIcon from "~/assets/images/chrome.webp"
+import firefoxIcon from "~/assets/images/firefox.webp"
 
-/** How long the popup is shown before the download starts. */
-const DOWNLOAD_DELAY_MS = 1700
-
-const root = ref<HTMLElement>()
-const active = ref(0)
-// The steps play on their own while the section is on screen, until the visitor picks one.
-const playing = ref(false)
-const downloading = ref(false)
-
-let stopped = false
-let downloadTimer: number | undefined
-
-function next() {
-  active.value = (active.value + 1) % STEPS.length
-}
-
-function select(index: number) {
-  stopped = true
-  playing.value = false
-  active.value = index
-}
-
-watch(active, (step) => {
-  window.clearTimeout(downloadTimer)
-  downloading.value = false
-  if (step === 2) {
-    downloadTimer = window.setTimeout(() => (downloading.value = true), DOWNLOAD_DELAY_MS)
-  }
-})
-
-let observer: IntersectionObserver | undefined
-
-onMounted(() => {
-  // The steps advance when the animation of the progress bar ends, which never happens the
-  // intended way with reduced motion.
-  if (!root.value || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
-
-  observer = new IntersectionObserver(
-    ([entry]) => {
-      playing.value = !stopped && Boolean(entry?.isIntersecting)
-    },
-    { threshold: 0.35 }
-  )
-  observer.observe(root.value)
-})
-
-onBeforeUnmount(() => {
-  observer?.disconnect()
-  window.clearTimeout(downloadTimer)
-})
+const STEPS = ["Add the extension", "Open your Moodle", "Click the icon"]
 </script>
 
 <style scoped>
-/* On small screens the browser comes before the steps, so both are in view while they play. */
-.layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: "head" "stage" "steps";
-  gap: 2rem 3.5rem;
-}
-
-.layout-head {
-  grid-area: head;
-}
-
-.layout-steps {
-  grid-area: steps;
-}
-
-.stage {
-  grid-area: stage;
-}
-
-@media (min-width: 64rem) {
-  .layout {
-    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
-    grid-template-areas: "head stage" "steps stage";
-    grid-template-rows: auto auto;
-    align-content: center;
-  }
-
-  .stage {
-    align-self: center;
-  }
-}
-
-.step {
-  position: relative;
-  display: grid;
-  grid-template-columns: 2.25rem minmax(0, 1fr);
-  gap: 1rem;
-  width: 100%;
-  padding: 1rem 1.1rem 1.15rem;
-  overflow: hidden;
-  border: 1px solid transparent;
-  border-radius: 14px;
-  text-align: left;
-  cursor: pointer;
-  transition:
-    background-color 0.2s,
-    border-color 0.2s;
-}
-
-.step:hover {
-  background: var(--canvas);
-}
-
-.step[aria-current] {
-  border-color: var(--line);
-  background: var(--canvas);
-}
-
-.step-number {
-  display: grid;
-  place-items: center;
-  width: 2.25rem;
-  height: 2.25rem;
-  border: 1.5px solid var(--line);
-  color: var(--muted);
-  font-family: var(--font-display);
-  font-size: 1.05rem;
-  font-weight: 800;
-  transition:
-    background-color 0.2s,
-    border-color 0.2s,
-    color 0.2s;
-}
-
-.step[aria-current] .step-number {
-  border-color: var(--color-brand);
-  background: var(--color-brand);
-  color: #fff;
-}
-
-.step-title {
-  display: block;
-  font-family: var(--font-display);
-  font-size: 1.25rem;
-  font-weight: 800;
-  line-height: 1.25;
-  letter-spacing: -0.02em;
-}
-
-.step-text {
-  display: block;
-  margin-top: 0.3rem;
-  color: var(--muted);
-  font-size: 1rem;
-  line-height: 1.5;
-}
-
-/* Fills while a step is shown. The next step starts when it is full. */
-.step-progress {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  width: 100%;
-  height: 3px;
-  background: var(--color-brand);
-  transform-origin: left;
-  animation: fill 4.5s linear both;
-}
-
-.step:hover .step-progress,
-.step:focus-visible .step-progress {
-  animation-play-state: paused;
-}
-
-@keyframes fill {
-  from {
-    transform: scaleX(0);
-  }
-}
-
-.stage {
-  padding: 1.25rem;
+/* A small tile with a dotted background that holds the illustration of a step. */
+.visual {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  width: 7.25rem;
+  height: 4rem;
   border: 1px solid var(--line);
-  border-radius: 18px;
+  border-radius: 12px;
   background-color: var(--canvas);
   background-image: radial-gradient(var(--line) 1px, transparent 1px);
-  background-size: 16px 16px;
-  --mock-size: 12px;
+  background-size: 12px 12px;
 }
 
-/* The progress bar of the popup fills up when the download starts. */
-.stage :deep(.mb-progress-track > span) {
-  animation: download 1.4s ease-out both;
+.number {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.35rem;
+  height: 1.35rem;
+  background: var(--color-brand);
+  color: #fff;
+  font-size: 0.8rem;
 }
 
-@keyframes download {
-  from {
-    width: 6%;
+.store-icon,
+.toolbar-icon,
+.plus {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+  box-shadow: 0 5px 12px -7px hsl(var(--shadow-color) / 0.35);
+}
+
+.store-icon {
+  border-radius: 50%;
+}
+
+.store-icon + .store-icon {
+  margin-left: -0.75rem;
+}
+
+.store-icon img,
+.toolbar-icon svg {
+  width: 1.2rem;
+  height: 1.2rem;
+}
+
+.plus {
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  color: var(--accent);
+}
+
+.plus svg {
+  width: 0.85rem;
+  height: 0.85rem;
+  stroke-width: 2.5;
+}
+
+.url {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.4rem 0.6rem 0.4rem 0.45rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: 0 5px 12px -7px hsl(var(--shadow-color) / 0.35);
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-size: 0.625rem;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.url svg {
+  flex: none;
+  width: 0.8rem;
+  height: 0.8rem;
+}
+
+.arrow {
+  flex: none;
+  width: 0.9rem;
+  height: 0.9rem;
+  color: var(--muted);
+}
+
+.toolbar-icon--idle svg {
+  filter: grayscale(1);
+  opacity: 0.55;
+}
+
+.toolbar-icon--active {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Three steps next to each other need a narrower tile until the page is wide enough. */
+@media (min-width: 64rem) and (max-width: 79.99rem) {
+  .visual {
+    width: 6.5rem;
   }
-}
 
-@media (min-width: 26rem) {
-  .stage {
-    --mock-size: 13px;
+  .url svg {
+    display: none;
   }
-}
 
-@media (min-width: 64rem) {
-  .stage {
-    padding: 2rem;
-    --mock-size: 12px;
-  }
-}
-
-@media (min-width: 80rem) {
-  .stage {
-    --mock-size: 13px;
+  .url {
+    padding-left: 0.6rem;
   }
 }
 </style>

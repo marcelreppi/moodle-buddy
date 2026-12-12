@@ -81,7 +81,6 @@ const GROUPS: { title: string; links: FooterLink[] }[] = [
   {
     title: "Product",
     links: [
-      { label: "How it works", to: "/#how-it-works" },
       { label: "Features", to: "/#about" },
       { label: "FAQ", to: "/#faq" },
     ],
