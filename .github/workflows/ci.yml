@@ -46,22 +46,6 @@ jobs:
       - name: Verify
         run: npm run verify
 
-      - name: Upload Chrome build
-        uses: actions/upload-artifact@v7
-        with:
-          name: moodle-buddy-chrome
-          path: extension/dist/chrome
-          if-no-files-found: error
-          retention-days: 14
-
-      - name: Upload Firefox build
-        uses: actions/upload-artifact@v7
-        with:
-          name: moodle-buddy-firefox
-          path: extension/dist/firefox
-          if-no-files-found: error
-          retention-days: 14
-
   website:
     name: Website
     runs-on: ubuntu-latest
