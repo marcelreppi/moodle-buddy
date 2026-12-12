@@ -45,6 +45,7 @@ test.describe("course page", () => {
       ["Field trip info", "page", "Week 2: Coral reefs", moodle("/mod/page/view.php?id=1013")],
     ])
     expect(resources.map((r) => [r.name, r.type, r.section, r.sectionIndex])).toEqual([
+      // The number Moodle gives the section plus one: the general section is section 1
       ["Course syllabus", "file", "General", 1],
       ["Lecture 1 slides", "file", "Week 1: Plankton", 2],
       ["Plankton diagram", "file", "Week 1: Plankton", 2],
@@ -184,6 +185,72 @@ test.describe("activity page", () => {
     await extension.expectDownloads([
       "Marine Biology 101/essay-guidelines.pdf",
       "Marine Biology 101/marking-rubric.pdf",
+    ])
+  })
+
+  test("saves the files into the section the course page lists the assignment in", async ({
+    extension,
+    moodle: site,
+  }) => {
+    const COURSE = "/course/view.php?id=101"
+    await extension.setOptions({
+      folderStructure: "CourseSectionFile",
+      prependSectionIndexToFolderName: true,
+    })
+    const page = await extension.openMoodlePage(ASSIGNMENT)
+    const popup = await extension.openPopup(page)
+    expect(await popup.waitForScan()).toBe(2)
+
+    // The assignment page does not say where it belongs, so the course page was asked once
+    const { resources } = await popup.scanResult()
+    expect(resources.map((r) => [r.name, r.section, r.sectionIndex])).toEqual([
+      ["marking-rubric.pdf", "Week 1: Plankton", 2],
+      ["essay-guidelines.pdf", "Week 1: Plankton", 2],
+    ])
+    expect(site.requestsTo(COURSE)).toHaveLength(1)
+    // Asking the course page is not a visit: its files are not remembered as seen
+    expect(Object.keys((await extension.storage()).courseData)).toEqual([moodle(ASSIGNMENT)])
+
+    await popup.download()
+    await extension.expectDownloads([
+      "Marine Biology 101/02_Week 1 Plankton/essay-guidelines.pdf",
+      "Marine Biology 101/02_Week 1 Plankton/marking-rubric.pdf",
+    ])
+
+    // The answer is remembered: opening the assignment again does not ask a second time
+    const scansBefore = (await extension.messages("SCAN_RESULT")).length
+    await extension.reload(page)
+    await expect
+      .poll(async () => (await extension.messages("SCAN_RESULT")).length)
+      .toBeGreaterThan(scansBefore)
+    expect(site.requestsTo(COURSE)).toHaveLength(1)
+  })
+
+  test("saves the files without a known section when the course page cannot be read", async ({
+    extension,
+    moodle: site,
+  }) => {
+    site.override("/course/view.php?id=101", { status: 500 })
+    await extension.setOptions({
+      folderStructure: "CourseSectionFile",
+      prependSectionIndexToFolderName: true,
+    })
+    const page = await extension.openMoodlePage(ASSIGNMENT)
+    const popup = await extension.openPopup(page)
+    expect(await popup.waitForScan()).toBe(2)
+
+    const { resources } = await popup.scanResult()
+    expect(resources.map((r) => [r.name, r.section, r.sectionIndex])).toEqual([
+      ["marking-rubric.pdf", "", 1],
+      ["essay-guidelines.pdf", "", 1],
+    ])
+    expect((await extension.storage()).courseContext).toEqual({})
+
+    // The download still works. The section is unknown, as on every activity page before.
+    await popup.download()
+    await extension.expectDownloads([
+      "Marine Biology 101/01_Unknown Section/essay-guidelines.pdf",
+      "Marine Biology 101/01_Unknown Section/marking-rubric.pdf",
     ])
   })
 })

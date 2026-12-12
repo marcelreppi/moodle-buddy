@@ -134,6 +134,78 @@ describe("CoursePage", () => {
     ])
   })
 
+  describe("section numbers", () => {
+    const file = (id: number, name: string) => `
+      <li id="module-${id}" class="activity resource modtype_resource">
+        <a href="https://moodle.example.edu/mod/resource/view.php?id=${id}">
+          <span class="instancename">${name}</span>
+        </a>
+      </li>`
+
+    // The general section and section 2 have files, section 1 is empty
+    const body = `
+      <div id="region-main"><ul class="topics">
+        <li id="section-0" class="section main" aria-label="General">
+          <ul>${file(1, "Syllabus")}</ul>
+        </li>
+        <li id="section-1" class="section main" aria-label="Week 1"><ul></ul></li>
+        <li id="section-2" class="section main" aria-label="Week 2">
+          <ul>${file(2, "Slides")}</ul>
+        </li>
+      </ul></div>`
+
+    async function scanSections(html: string, sectionNumbering?: "course" | "moodle") {
+      const course = new CoursePage(courseLink, createDocument(html), {
+        ...defaultExtensionOptions,
+      })
+      await course.scan(
+        createMemoryPageStorage({ options: defaultExtensionOptions, sectionNumbering })
+      )
+      return course.resources.map((r) => [r.name, r.section, r.sectionIndex])
+    }
+
+    it("are the numbers Moodle gives the sections, counted from 1", async () => {
+      // Moodle numbers the general section 0. The empty section 1 keeps its number.
+      expect(await scanSections(body, "moodle")).toEqual([
+        ["Syllabus", "General", 1],
+        ["Slides", "Week 2", 3],
+      ])
+    })
+
+    it("count the sections with content from 1 in the numbering of the course page", async () => {
+      expect(await scanSections(body, "course")).toEqual([
+        ["Syllabus", "General", 1],
+        ["Slides", "Week 2", 2],
+      ])
+    })
+
+    it("follow the options when no numbering is stored", async () => {
+      const scanWith = async (prependSectionIndexToFolderName: boolean) => {
+        const options = { ...defaultExtensionOptions, prependSectionIndexToFolderName }
+        const course = new CoursePage(courseLink, createDocument(body), options)
+        await course.scan(createMemoryPageStorage({ options }))
+        return course.resources.map((r) => r.sectionIndex)
+      }
+
+      expect(await scanWith(true)).toEqual([1, 2])
+      expect(await scanWith(false)).toEqual([1, 3])
+    })
+
+    it("count the sections where the page does not state the number of Moodle", async () => {
+      // The tiles format loads its sections one by one and names them by their database id
+      const tiles = `
+        <div id="region-main">
+          <div id="section-48231" aria-label="Week 1">${file(1, "Syllabus")}</div>
+          <div id="section-48240" aria-label="Week 2">${file(2, "Slides")}</div>
+        </div>`
+
+      expect(await scanSections(tiles, "moodle")).toEqual([
+        ["Syllabus", "Week 1", 1],
+        ["Slides", "Week 2", 2],
+      ])
+    })
+  })
+
   it("only lists URL resources that point to a file", async () => {
     const icons = "https://moodle.example.edu/theme/image.php/boost"
     const url = (id: number, name: string, icon: string) => `

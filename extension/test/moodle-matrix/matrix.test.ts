@@ -21,7 +21,7 @@ import {
   parseCourseLink,
   parsePageLink,
 } from "@shared/parser"
-import { ExtensionOptions, FolderResource } from "types"
+import { ExtensionOptions, FolderResource, SectionNumbering } from "types"
 
 import { Check, findKnownIssue } from "./knownIssues"
 import {
@@ -101,8 +101,12 @@ function createCourseModel(href: string, document: Document, options: ExtensionO
     : new CoursePage(parseCourseLink(href), document, options)
 }
 
-async function scan<T extends MoodlePage>(page: T, options: ExtensionOptions): Promise<T> {
-  await page.scan(createMemoryPageStorage({ options }))
+async function scan<T extends MoodlePage>(
+  page: T,
+  options: ExtensionOptions,
+  sectionNumbering?: SectionNumbering
+): Promise<T> {
+  await page.scan(createMemoryPageStorage({ options, sectionNumbering }))
   return page
 }
 
@@ -275,16 +279,19 @@ for (const version of capturedVersions()) {
               expect((await model()).name).toBe(seedCourse(course).fullname)
             })
 
-            if (!testCase.isSection) {
-              check(page, "course shortcut", async () => {
-                // Not every theme prints the short name on the course page. Where it is
-                // missing there is nothing to find.
-                const printed = parse(html).body.textContent?.includes(seedCourse(course).shortname)
-                expect((await model()).shortcut).toBe(
-                  printed ? seedCourse(course).shortname : "Unknown Shortcut"
-                )
-              })
-            }
+            check(page, "course shortcut", async () => {
+              // Not every theme prints the short name. Where it is missing there is nothing
+              // to find. A course page can print it anywhere, a page that shows a single
+              // section only in the breadcrumb.
+              const document = parse(html)
+              const printedIn = testCase.isSection
+                ? document.querySelector("#page-navbar")
+                : document.body
+              const printed = printedIn?.textContent?.includes(seedCourse(course).shortname)
+              expect((await model()).shortcut).toBe(
+                printed ? seedCourse(course).shortname : "Unknown Shortcut"
+              )
+            })
 
             checkContent(page, expected, model)
 
@@ -325,11 +332,26 @@ for (const version of capturedVersions()) {
                 Object.fromEntries(seeded.map((e) => [e.key, e.section]))
               )
 
-              // Section numbers: items of one section share a number, and the numbers follow
-              // the order of the sections in the course.
+              // Section numbers: every item carries the number Moodle gives its section,
+              // counted from 1.
+              expect(Object.fromEntries(seeded.map((e) => [e.key, find(e)?.sectionIndex]))).toEqual(
+                Object.fromEntries(seeded.map((e) => [e.key, e.sectionNum + 1]))
+              )
+
+              // In the numbering of the course page, which users of version 1.59 keep, items
+              // of one section share a number, and the numbers follow the order of the
+              // sections in the course.
+              const counted = await scan(
+                createCourseModel(urlOf(page), parse(html), { ...defaultExtensionOptions }),
+                { ...defaultExtensionOptions },
+                "course"
+              )
+              const countedItems = [...counted.resources, ...counted.activities]
               const numbers = new Map<number, Set<number>>()
               for (const e of seeded) {
-                const item = find(e)
+                const item = countedItems.find(
+                  (r) => withoutQuery(r.href) === e.href && r.name === e.name
+                )
                 if (!item) continue
                 numbers.set(
                   e.sectionNum,
@@ -341,6 +363,7 @@ for (const version of capturedVersions()) {
               const sequence = ordered.map(([, indices]) => Array.from(indices)[0])
               expect(sequence).toEqual([...sequence].sort((a, b) => a - b))
               expect(new Set(sequence).size).toBe(sequence.length)
+              expect(sequence.every((number) => number >= 1)).toBe(true)
             })
           })
         }
@@ -533,6 +556,53 @@ for (const version of capturedVersions()) {
 
             check(page, "course shortcut", async () => {
               expect((await model()).shortcut).toBe(seedCourse("topics").shortname)
+            })
+
+            check(page, "sections", async () => {
+              // An activity page does not say which section it is in. The course page does.
+              const courseLink = urlOf("course-topics")
+              const coursePage = () => parse(loadPage(version.id, theme, "course-topics"))
+              const { sectionKey } = seededModule(manifest, "topics", module).module
+              const section = manifest.courses.topics.sections.find((s) => s.key === sectionKey)
+              const activityLink = parsePageLink(urlOf(page))
+
+              for (const numbering of ["moodle", "course"] as const) {
+                const course = new CoursePage(courseLink, coursePage(), {
+                  ...defaultExtensionOptions,
+                })
+                await course.scan(
+                  createMemoryPageStorage({
+                    options: defaultExtensionOptions,
+                    sectionNumbering: numbering,
+                  })
+                )
+                const onCoursePage = [...course.resources, ...course.activities].find(
+                  (item) => parsePageLink(item.href) === activityLink
+                )
+                expect(onCoursePage).toBeDefined()
+
+                // The activity page has to load the course page: nothing is stored yet
+                const storage = createMemoryPageStorage({
+                  options: defaultExtensionOptions,
+                  sectionNumbering: numbering,
+                  documents: { [courseLink]: coursePage() },
+                })
+                const activity = new ActivityPage(activityLink, parse(html), {
+                  ...defaultExtensionOptions,
+                })
+                await activity.scan(storage)
+
+                expect(activity.resources.length).toBeGreaterThan(0)
+                for (const resource of activity.resources) {
+                  expect(resource.section).toBe(onCoursePage?.section)
+                  expect(resource.sectionIndex).toBe(onCoursePage?.sectionIndex)
+                  if (numbering === "moodle") {
+                    expect(resource.sectionIndex).toBe((section?.num ?? NaN) + 1)
+                  }
+                }
+                // Loading the course page for its context does not count as visiting it
+                expect(Object.keys(storage.courseData)).toEqual([activityLink])
+              }
             })
 
             check(page, "embedded files", async () => {

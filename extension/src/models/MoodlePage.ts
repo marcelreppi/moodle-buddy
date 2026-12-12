@@ -5,6 +5,7 @@ import {
   FileResource,
   FolderResource,
   Resource,
+  SectionNumbering,
 } from "types"
 import * as parser from "@shared/parser"
 import { getMoodleBaseURL, getURLRegex } from "@shared/regexHelpers"
@@ -33,6 +34,9 @@ class MoodlePage {
   resources: Resource[]
   activities: Activity[]
   sectionIndices: Record<string, number>
+  /** The number Moodle gives each section that was found, where the page states it. */
+  sectionNumbers: Record<string, number>
+  sectionNumbering: SectionNumbering
 
   /** Files whose date could not be looked up in this scan. */
   private unknownLastModified = new Set<string>()
@@ -51,6 +55,8 @@ class MoodlePage {
     this.resources = []
     this.activities = []
     this.sectionIndices = {}
+    this.sectionNumbers = {}
+    this.sectionNumbering = "moodle"
   }
 
   protected parsePageTitle(HTMLDocument: Document, options: ExtensionOptions): string {
@@ -69,13 +75,37 @@ class MoodlePage {
     return parser.parseSectionName(node, this.HTMLDocument, this.options)
   }
 
-  protected getSectionIndex(section: string, node: HTMLElement): number {
+  /** The position of a section among the sections in which something was found, from 1. */
+  protected getSectionPosition(section: string): number {
     if (this.sectionIndices[section] === undefined) {
       this.sectionIndices[section] = Object.keys(this.sectionIndices).length
     }
 
     return this.sectionIndices[section] + 1
   }
+
+  /**
+   * The number of the section an item is in, as it is put into the names of downloads.
+   *
+   * With the numbering "moodle" it is the number Moodle gives the section plus one: Moodle
+   * starts at 0 with the general section, names of downloads start at 1. With "course", and
+   * wherever the page does not state the number of Moodle, it is the position of the section.
+   */
+  protected getSectionIndex(section: string, node: HTMLElement): number {
+    const position = this.getSectionPosition(section)
+    const moodleNumber = parser.parseSectionNumber(node)
+    if (moodleNumber !== undefined) this.sectionNumbers[section] ??= moodleNumber
+
+    if (this.sectionNumbering === "course") return position
+
+    return moodleNumber === undefined ? position : moodleNumber + 1
+  }
+
+  /** Runs before the items of the page are detected. */
+  protected async beforeDetection(storage: PageStorage): Promise<void> {}
+
+  /** Runs after the items of the page were detected. */
+  protected async afterDetection(storage: PageStorage): Promise<void> {}
 
   /**
    * Asks Moodle when a file was last changed. Only done when the user wants updated files to
@@ -268,6 +298,7 @@ class MoodlePage {
     this.resources = []
     this.activities = []
     this.sectionIndices = {}
+    this.sectionNumbers = {}
     this.unknownLastModified = new Set()
 
     this.options = options
@@ -366,7 +397,10 @@ class MoodlePage {
       return
     }
 
+    this.sectionNumbering = await storage.getSectionNumbering()
+    await this.beforeDetection(storage)
     await this.detectResourcesAndActivities(await storage.getOptions())
+    await this.afterDetection(storage)
 
     // A file whose date could not be looked up this time is not reported as updated: it keeps
     // the date that is known from earlier scans.

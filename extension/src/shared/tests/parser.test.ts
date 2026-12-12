@@ -4,7 +4,10 @@ import { describe, expect, it } from "vitest"
 import defaultExtensionOptions from "@shared/defaultExtensionOptions"
 import {
   isFileTypeIcon,
+  getModuleKey,
   parseActivityNameFromNode,
+  parseCourseId,
+  parseCourseLinkFromPage,
   parseCourseNameFromCoursePage,
   parseCourseNameFromNavBar,
   parseCourseShortcut,
@@ -12,6 +15,7 @@ import {
   parseFileNameFromNode,
   parsePageLink,
   parseSectionName,
+  parseSectionNumber,
 } from "@shared/parser"
 
 describe("parseFileNameFromNode", () => {
@@ -336,5 +340,115 @@ describe("parseActivityNameFromNode", () => {
       "Unknown Activity"
     )
     expect(parseActivityNameFromNode(activity("Reading list"))).toBe("Unknown Activity")
+  })
+})
+
+describe("parseSectionNumber", () => {
+  function nodeIn(html: string): HTMLElement {
+    const { document } = parseHTML(`<html><body>${html}</body></html>`)
+    return document.querySelector("a") as unknown as HTMLElement
+  }
+
+  it("reads the number from the id of the section element", () => {
+    expect(parseSectionNumber(nodeIn('<ul><li id="section-0"><a></a></li></ul>'))).toBe(0)
+    expect(
+      parseSectionNumber(nodeIn('<ul><li id="section-12"><ul><li><a></a></li></ul></li></ul>'))
+    ).toBe(12)
+  })
+
+  it("takes the innermost section, which is the subsection an item is in", () => {
+    expect(
+      parseSectionNumber(
+        nodeIn('<ul><li id="section-7"><ul><li id="section-8"><a></a></li></ul></li></ul>')
+      )
+    ).toBe(8)
+  })
+
+  it("is undefined where no section element states a number", () => {
+    expect(parseSectionNumber(nodeIn("<div><a></a></div>"))).toBeUndefined()
+    expect(parseSectionNumber(nodeIn('<div id="section-48231"><a></a></div>'))).toBeUndefined()
+    expect(
+      parseSectionNumber(nodeIn('<ul><li id="section-summary"><a></a></li></ul>'))
+    ).toBeUndefined()
+  })
+})
+
+describe("course of a page", () => {
+  const base = "https://moodle.example.edu"
+
+  function page(bodyClass: string, body = ""): Document {
+    return parseHTML(`<html><body class="${bodyClass}">${body}</body></html>`)
+      .document as unknown as Document
+  }
+
+  describe("parseCourseId", () => {
+    it("reads the id from the class of the body element", () => {
+      expect(parseCourseId(page("format-topics path-mod course-42 context-7 cmid-8"))).toBe("42")
+    })
+
+    it("reads the id from the script configuration", () => {
+      const document = page("", '<script>M.cfg = {"courseId":42,"sesskey":"abc"};</script>')
+      expect(parseCourseId(document)).toBe("42")
+    })
+
+    it("does not take the site for a course", () => {
+      expect(parseCourseId(page("course-1"))).toBeUndefined()
+      expect(parseCourseId(page("pagelayout-course"))).toBeUndefined()
+    })
+  })
+
+  describe("parseCourseLinkFromPage", () => {
+    it("is the course page without the section for course/view.php", () => {
+      expect(parseCourseLinkFromPage(page(""), `${base}/course/view.php?id=42&section=3`)).toBe(
+        `${base}/course/view.php?id=42`
+      )
+    })
+
+    it("is built from the course id for section and activity pages", () => {
+      expect(parseCourseLinkFromPage(page("course-42"), `${base}/course/section.php?id=12`)).toBe(
+        `${base}/course/view.php?id=42`
+      )
+      expect(parseCourseLinkFromPage(page("course-42"), `${base}/mod/assign/view.php?id=8`)).toBe(
+        `${base}/course/view.php?id=42`
+      )
+    })
+
+    it("keeps the folder Moodle is installed in", () => {
+      expect(
+        parseCourseLinkFromPage(page("course-42"), `${base}/mymoodle/mod/assign/view.php?id=8`)
+      ).toBe(`${base}/mymoodle/course/view.php?id=42`)
+    })
+
+    it("falls back to the breadcrumb that links to the course", () => {
+      const document = page(
+        "",
+        `<div id="page-navbar"><ol>
+          <li><a href="${base}/my/">Dashboard</a></li>
+          <li><a href="${base}/course/view.php?id=42#section-3">MF-101</a></li>
+        </ol></div>`
+      )
+
+      expect(parseCourseLinkFromPage(document, `${base}/mod/assign/view.php?id=8`)).toBe(
+        `${base}/course/view.php?id=42`
+      )
+    })
+
+    it("is undefined when the page does not reveal its course", () => {
+      expect(parseCourseLinkFromPage(page(""), `${base}/mod/assign/view.php?id=8`)).toBeUndefined()
+      expect(parseCourseLinkFromPage(page("course-42"), "not a link")).toBeUndefined()
+    })
+  })
+
+  describe("getModuleKey", () => {
+    it("names a module by its type and id", () => {
+      expect(getModuleKey(`${base}/mod/assign/view.php?id=8&action=view#top`)).toBe("assign:8")
+      expect(getModuleKey(`${base}/mymoodle/mod/resource/view.php?id=7`)).toBe("resource:7")
+    })
+
+    it("is undefined for links that are not modules", () => {
+      expect(getModuleKey(`${base}/pluginfile.php/1/mod_assign/intro/brief.pdf`)).toBeUndefined()
+      expect(getModuleKey(`${base}/mod/assign/index.php`)).toBeUndefined()
+      expect(getModuleKey("not a link")).toBeUndefined()
+    })
   })
 })
