@@ -108,7 +108,6 @@ async function sendToLambda(path: string, body: object) {
     },
     body: JSON.stringify(body),
   })
-  // fetch() only rejects on network errors, so an HTTP error has to be checked here.
   if (!response.ok) throw new Error(`${path} failed with status ${response.status}`)
 }
 
@@ -138,7 +137,7 @@ async function submitForm() {
       // The feedback has arrived, so a failed analytics event must not turn it into an error.
       sendEvent("feedback").catch((error) => console.error(error))
     } catch (error) {
-      // The form comes back with the text so it can be sent again.
+      // When the spinner is hidden, the form is shown again with the typed text still in it.
       showError.value = true
       console.error(error)
     } finally {
