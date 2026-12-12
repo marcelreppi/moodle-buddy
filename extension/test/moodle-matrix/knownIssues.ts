@@ -101,11 +101,15 @@ export const knownIssues: KnownIssue[] = [
   {
     id: "section-page-section-name",
     summary: "On a page that shows one section, items report the course name as their section",
-    // Every version, both themes. On the subsection page in Classic the check passes by
-    // accident: the course name is itself read wrongly there (see
-    // breadcrumb-first-item) and happens to be the section name.
-    applies: ({ theme, page }) =>
-      page.startsWith("section-") && !(theme === "classic" && page === "section-topics-subsection"),
+    // Every version, both themes. On course/section.php in Classic the check passes by
+    // accident when the page holds a single section: the course name is itself read wrongly
+    // there (see breadcrumb-first-item) and happens to be the section title.
+    applies: ({ version, theme, page }) => {
+      const singleSection =
+        page === "section-topics-subsection" ||
+        (page === "section-topics-nested" && versionNumber(version) < 405)
+      return page.startsWith("section-") && !(theme === "classic" && singleSection)
+    },
     checks: ["sections"],
     markup:
       "SectionPage.getSectionName returns this.name, which is the course name read from the " +
