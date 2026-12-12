@@ -1,51 +1,7 @@
 import { expect, test } from "@playwright/test"
-import { resolve } from "node:path"
+import { origin, setup } from "./site.js"
 
-const origin = "https://moodlebuddy.com"
 const browserId = "00000000-0000-4000-8000-000000000001"
-
-// Model Umami's automatic pageviews on load and on URL changes. Record synchronously
-// so even a temporary URL during Nuxt hydration is visible to the assertions.
-function tracker() {
-  const track = (name, data) => window.events.push({ name, data, url: location.href })
-  window.umami = { track }
-  track()
-  for (const method of ["pushState", "replaceState"]) {
-    const original = history[method]
-    history[method] = function (...args) {
-      const previous = location.href
-      original.apply(this, args)
-      if (location.href !== previous) track()
-    }
-  }
-}
-
-async function setup(page, { delayed = false } = {}) {
-  const requests = []
-  const gate = Promise.withResolvers()
-  const requested = Promise.withResolvers()
-  await page.addInitScript(() => {
-    window.events = []
-  })
-  // Serve the build locally and intercept every request, including feedback.
-  await page.context().route("**/*", async (route) => {
-    const request = route.request()
-    const url = new URL(request.url())
-    if (url.href === "https://umami.marcelreppi.com/script.js") {
-      requested.resolve()
-      if (delayed) await gate.promise
-      return route.fulfill({ contentType: "application/javascript", body: `(${tracker})()` })
-    }
-    if (url.origin === "https://api.moodlebuddy.com" && request.method() === "POST") {
-      requests.push({ path: url.pathname, body: request.postDataJSON() })
-      return route.fulfill({ json: {}, headers: { "Access-Control-Allow-Origin": "*" } })
-    }
-    if (url.origin !== origin || url.pathname.startsWith("/api/")) return route.abort()
-    const path = request.isNavigationRequest() ? url.pathname + "/index.html" : url.pathname
-    return route.fulfill({ path: resolve(".output/public", "." + path) })
-  })
-  return { requests, requested: requested.promise, release: gate.resolve }
-}
 
 async function checkPageview(page, path, query) {
   const views = await page.evaluate(() => window.events.filter((event) => !event.name))
@@ -106,7 +62,7 @@ test("uninstall and feedback preserve the browser and ID", async ({ page, browse
   await page.locator("textarea").fill("Test feedback")
   await page.locator('[data-umami-event="uninstall-feedback"]').click()
   await expect(page.getByText("Success!", { exact: false })).toBeVisible()
-  expect(requests).toHaveLength(3)
+  await expect.poll(() => requests.length).toBe(3)
   expect(requests).toEqual(
     expect.arrayContaining([
       uninstall,
@@ -142,4 +98,38 @@ test("existing homepage click targets keep their event names", async ({ page }) 
       "share-whatsapp",
     ])
   )
+})
+
+test("failed feedback keeps the reason and text and allows retry", async ({ page }) => {
+  const { requests } = await setup(page)
+  await page.goto(origin + "/uninstall")
+  await page.route(
+    "**/feedback",
+    (route) => route.fulfill({ status: 500, headers: { "Access-Control-Allow-Origin": "*" } }),
+    { times: 1 }
+  )
+  await page.getByRole("button", { name: "Missing files" }).click()
+  await page.locator("textarea").fill("Week 2")
+  const submit = page.getByRole("button", { name: "Submit feedback" })
+  await submit.click()
+  await expect(page.getByRole("alert")).toBeVisible()
+  await expect(page.locator("textarea")).toHaveValue("Week 2")
+  expect(requests.some((r) => r.body.event === "feedback")).toBe(false)
+  await submit.click()
+  await expect(page.getByText(/Success!/)).toBeVisible()
+  expect(requests.find((r) => r.path === "/feedback").body.content).toBe(
+    "Reason: Missing files\n\nWeek 2"
+  )
+})
+
+test("reason alone works even if analytics is offline", async ({ page }) => {
+  const { requests } = await setup(page)
+  await page.route("**/event", (route) => route.abort())
+  await page.goto(origin + "/uninstall")
+  await page.getByRole("button", { name: "No longer needed" }).click()
+  await page.locator("form button[type=submit], form button[data-umami-event]").click()
+  await expect(page.getByText(/Success!/)).toBeVisible()
+  expect(requests).toEqual([
+    { path: "/feedback", body: { subject: "Uninstall", content: "Reason: No longer needed" } },
+  ])
 })
