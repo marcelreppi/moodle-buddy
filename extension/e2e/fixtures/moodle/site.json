@@ -58,6 +58,11 @@
       "allowEmpty": true
     },
     {
+      "path": "/mod/videoservice/view.php/cm/1070/browse",
+      "file": "videoservice-1070.html",
+      "type": "videoservice"
+    },
+    {
       "path": "/user/profile.php?id=7",
       "file": "profile.html",
       "type": "unsupported"

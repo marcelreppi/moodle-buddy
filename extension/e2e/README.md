@@ -132,7 +132,8 @@ fixed; remove the `test.fail()` line then.
 
 - Firefox. Playwright can only load extensions into Chromium, so the Firefox build is not
   exercised here.
-- The video service page.
+- Downloading from the video service. Its list of videos is covered, the page with the player is
+  not.
 - The tiles course format, which loads its sections through Moodle's web service.
 - Opening the popup from the toolbar, the update page shown after an extension update and the
   rating hint.
