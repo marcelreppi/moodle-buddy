@@ -149,6 +149,25 @@ export class Extension {
     return fs.readFileSync(path.join(this.downloadsDir, file), "utf8")
   }
 
+  /**
+   * Asks the browser to download a file under the given name, like the downloader does.
+   * Returns the message of the browser when it refuses the name, or null when it accepts it.
+   */
+  async tryDownload(url: string, filename: string): Promise<string | null> {
+    return this.controlPage.evaluate(
+      async (download) => {
+        try {
+          const id = await chrome.downloads.download(download)
+          await chrome.downloads.cancel(id).catch(() => {})
+          return null
+        } catch (err) {
+          return err instanceof Error ? err.message : String(err)
+        }
+      },
+      { url, filename }
+    )
+  }
+
   /** Waits until exactly these files (relative to the download directory) have been saved. */
   async expectDownloads(expected: string[]): Promise<void> {
     await expect
