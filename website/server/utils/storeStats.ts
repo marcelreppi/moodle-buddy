@@ -33,12 +33,16 @@ async function fetchJson<T>(url: string): Promise<T | undefined> {
 /** Reads the value of a shields.io badge, e.g. "4.9/5" or "6k". */
 async function fetchShield(path: string): Promise<string | undefined> {
   const badge = await fetchJson<{ value?: string }>(`https://img.shields.io/${path}.json`)
-  const value = badge?.value?.trim()
+  const value = typeof badge?.value === "string" ? badge.value.trim() : undefined
   return value && !/not found|invalid|inaccessible/i.test(value) ? value : undefined
 }
 
 function asRating(value: string | number | undefined): string | undefined {
-  if (value === undefined) return undefined
+  if (
+    typeof value !== "number" &&
+    (typeof value !== "string" || !/^\d(?:\.\d+)?(?:\/5)?$/.test(value))
+  )
+    return undefined
   const number = typeof value === "number" ? value : Number.parseFloat(value)
   if (!Number.isFinite(number) || number <= 0 || number > 5) return undefined
   const rating = number.toFixed(1)
@@ -46,29 +50,33 @@ function asRating(value: string | number | undefined): string | undefined {
 }
 
 function asCompactNumber(value: string | number | undefined): string | undefined {
-  if (value === undefined) return undefined
+  if (typeof value !== "number" && typeof value !== "string") return undefined
   const text = typeof value === "number" ? numberFormat.format(value) : value.trim().toUpperCase()
   return COMPACT_NUMBER.test(text) && !/^0+$/.test(text) ? text : undefined
 }
 
 async function fetchChromeStats(): Promise<StoreStats["chrome"]> {
-  const [rating, ratingCount, users, storePage] = await Promise.all([
+  const [rating, ratingCount, users] = await Promise.all([
     fetchShield(`chrome-web-store/rating/${CHROME_EXTENSION_ID}`),
     fetchShield(`chrome-web-store/rating-count/${CHROME_EXTENSION_ID}`),
     fetchShield(`chrome-web-store/users/${CHROME_EXTENSION_ID}`),
-    // The Chrome Web Store has no public API. The listing page is only used as a fallback
-    // for numbers the badges do not return.
-    fetchText(`https://chromewebstore.google.com/detail/${CHROME_EXTENSION_ID}?hl=en`),
   ])
 
+  const stats = {
+    rating: asRating(rating),
+    ratingCount: asCompactNumber(ratingCount?.replace(/\s*total$/i, "")),
+    users: asCompactNumber(users),
+  }
+  if (stats.rating && stats.ratingCount && stats.users) return stats
+
+  const page = await fetchText(
+    `https://chromewebstore.google.com/detail/${CHROME_EXTENSION_ID}?hl=en`
+  )
   return {
-    rating: asRating(rating) ?? asRating(storePage?.match(/([0-5](?:\.\d)?) out of 5/)?.[1]),
-    ratingCount:
-      asCompactNumber(ratingCount?.replace(/\s*total$/i, "")) ??
-      asCompactNumber(storePage?.match(/>([\d.,]+[KM]?) ratings</)?.[1]),
+    rating: stats.rating ?? asRating(page?.match(/([0-5](?:\.\d)?) out of 5/)?.[1]),
+    ratingCount: stats.ratingCount ?? asCompactNumber(page?.match(/>([\d.,]+[KM]?) ratings</)?.[1]),
     users:
-      asCompactNumber(users) ??
-      asCompactNumber(storePage?.match(/>([\d.,]+[KM]?)<\/span><span[^>]*>users</)?.[1]),
+      stats.users ?? asCompactNumber(page?.match(/>([\d.,]+[KM]?)<\/span><span[^>]*>users</)?.[1]),
   }
 }
 
@@ -113,7 +121,8 @@ export async function fetchStoreStats(): Promise<StoreStats> {
 
 /** Whether every number the website shows could be fetched. */
 export function isCompleteStoreStats(stats: StoreStats): boolean {
-  return [stats.chrome, stats.firefox].every(
-    (store) => store.rating && store.ratingCount && store.users
+  return (
+    Boolean(stats.github.stars) &&
+    [stats.chrome, stats.firefox].every((store) => store.rating && store.ratingCount && store.users)
   )
 }
