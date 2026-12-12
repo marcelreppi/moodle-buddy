@@ -206,6 +206,71 @@ export function parsePageLink(href: string): string {
   return `${url.origin}${url.pathname}${query ? `?${query}` : ""}`
 }
 
+function parseURL(href: string | null | undefined): URL | undefined {
+  try {
+    return href ? new URL(href) : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * The id of the course a page belongs to. Moodle writes it into the class of the body element
+ * ("course-42") and into its script configuration. Id 1 is the site itself, not a course.
+ */
+export function parseCourseId(document: Document): string | undefined {
+  const isCourseId = (id: string | undefined): id is string =>
+    id !== undefined && parseInt(id, 10) > 1
+
+  const bodyClassMatch = document.body?.className?.match(/(?:^|\s)course-(\d+)(?:\s|$)/)
+  if (isCourseId(bodyClassMatch?.[1])) return bodyClassMatch[1]
+
+  for (const script of Array.from(document.querySelectorAll("script"))) {
+    const configMatch = script.textContent?.match(/"courseId":(\d+)/)
+    if (isCourseId(configMatch?.[1])) return configMatch[1]
+  }
+
+  return undefined
+}
+
+/**
+ * The link under which the course page of this page's course is stored (see `parseCourseLink`),
+ * or undefined when the page does not reveal its course.
+ */
+export function parseCourseLinkFromPage(document: Document, pageLink: string): string | undefined {
+  const pageURL = parseURL(pageLink)
+  if (!pageURL) return undefined
+
+  // On course/view.php the id parameter is the course id, on course/section.php it is not
+  const pageId = pageURL.searchParams.get("id")
+  if (pageURL.pathname.endsWith("/course/view.php") && pageId) {
+    return `${pageURL.origin}${pageURL.pathname}?id=${pageId}`
+  }
+
+  const moodlePath = pageURL.pathname.match(/^(.*?)\/(?:course|mod)\//)
+  const courseId = parseCourseId(document)
+  if (moodlePath && courseId) {
+    return `${pageURL.origin}${moodlePath[1]}/course/view.php?id=${courseId}`
+  }
+
+  const navbar = document.querySelector("#page-navbar")
+  const breadcrumbURL = parseURL(navbar && findCourseBreadcrumb(navbar)?.getAttribute("href"))
+  const breadcrumbId = breadcrumbURL?.searchParams.get("id")
+  if (breadcrumbURL && breadcrumbId) {
+    return `${breadcrumbURL.origin}${breadcrumbURL.pathname}?id=${breadcrumbId}`
+  }
+
+  return undefined
+}
+
+/** Identifies a module by its type and id: "assign:7" for /mod/assign/view.php?id=7. */
+export function getModuleKey(href: string): string | undefined {
+  const url = parseURL(href)
+  const type = url?.pathname.match(/\/mod\/([^/]+)\//)?.[1]
+  const id = url?.searchParams.get("id")
+  return type && id ? `${type}:${id}` : undefined
+}
+
 export function parseCourseLink(htmlString: string): string {
   const courseURLRegex = getURLRegex("course")
   const match = htmlString.match(courseURLRegex)

@@ -1,4 +1,4 @@
-import { CourseData } from "./course.types"
+import { CourseContext, CourseData } from "./course.types"
 
 export type FolderStructure = "CourseFile" | "CourseSectionFile"
 
@@ -48,6 +48,9 @@ export type SectionNumbering = "course" | "moodle"
 
 export type StoredCourseData = Record<string, CourseData>
 
+/** By the link of the course page. */
+export type StoredCourseContext = Record<string, CourseContext>
+
 export interface ExtensionStorage {
   options: ExtensionOptions
   browserId: string
@@ -57,6 +60,8 @@ export interface ExtensionStorage {
   totalDownloadedFiles: number
   rateHintLevel: number
   courseData: StoredCourseData
+  /** Missing in storages written by version 1.59 and before. */
+  courseContext?: StoredCourseContext
   /** Missing in storages written by version 1.59 and before, see `resolveSectionNumbering`. */
   sectionNumbering?: SectionNumbering
   /**

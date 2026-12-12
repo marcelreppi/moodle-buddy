@@ -41,3 +41,24 @@ export interface CourseData {
   newActivities: string[]
   lastModifiedHeaders?: Record<string, string | undefined>
 }
+
+/**
+ * What the course page knows and its section and activity pages do not: how it numbers its
+ * sections and which section each module is in. Stored per course whenever the course page is
+ * scanned.
+ */
+export interface CourseContext {
+  /** By section name, as the course page names its sections. */
+  sections: Record<
+    string,
+    {
+      /** Position among the sections with content, counted from 1 (numbering "course"). */
+      position: number
+      /** The number Moodle gives the section, where the course page states it. */
+      number?: number
+    }
+  >
+  /** Module key (see `getModuleKey`) to the name of the section the module is listed in. */
+  modules: Record<string, string>
+  updatedAt: number
+}

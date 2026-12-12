@@ -1,8 +1,35 @@
-import { ExtensionOptions } from "types"
+import { CourseContext, ExtensionOptions } from "types"
 import * as parser from "@shared/parser"
+import {
+  getSectionIndexFromContext,
+  getSectionPositionByNumber,
+  resolveCourseContext,
+} from "../course-context/courseContext"
+import { loadCourseContext } from "../course-context/loadCourseContext"
+import { PageStorage } from "../tracking/pageStorage"
 import CoursePage from "./CoursePage"
 
 class SectionPage extends CoursePage {
+  private courseContext: CourseContext | undefined
+
+  /**
+   * The numbering "course" counts the sections of the course page, which only the course page
+   * can do. The numbering "moodle" needs nothing but this page.
+   */
+  protected async beforeDetection(storage: PageStorage): Promise<void> {
+    this.courseContext = undefined
+    if (this.sectionNumbering !== "course") return
+
+    this.courseContext = await resolveCourseContext(
+      parser.parseCourseLinkFromPage(this.HTMLDocument, this.link),
+      storage,
+      (courseLink) => loadCourseContext(courseLink, storage, this.options)
+    )
+  }
+
+  /** The context of a course is what its course page says, not one of its sections. */
+  protected async afterDetection(): Promise<void> {}
+
   protected parseCourseName(HTMLDocument: Document, options: ExtensionOptions): string {
     const navbarName = parser.parseCourseNameFromNavBar(HTMLDocument, options)
     if (navbarName !== "Unknown Course") return navbarName
@@ -44,9 +71,11 @@ class SectionPage extends CoursePage {
    * (before Moodle 4.4) and the subsections inside the selected one (since Moodle 4.5). A page
    * that does not put its items into a section element still has one for the selected section.
    *
-   * The number is the one Moodle gives the section plus one, in both numberings. With the
-   * numbering "course" it stands in for the position the section has on the course page, which
-   * this page does not know: the two are the same whenever all sections before this one have
+   * With the numbering "moodle" the number is the one Moodle gives the section plus one.
+   *
+   * With the numbering "course" it is the position the section has on the course page, which
+   * is known once the course page was scanned or could be loaded. Without it, Moodle's number
+   * plus one stands in: the two are the same whenever all sections before this one have
    * content, because the course page counts from 1, starting with the general section.
    */
   protected getSectionIndex(section: string, node: HTMLElement): number {
@@ -55,6 +84,13 @@ class SectionPage extends CoursePage {
       node.closest<HTMLElement>(sectionSelector) ??
       this.HTMLDocument.querySelector<HTMLElement>(sectionSelector)
     const moodleNumber = sectionNode ? parser.parseSectionNumber(sectionNode) : undefined
+
+    if (this.sectionNumbering === "course") {
+      const position =
+        getSectionPositionByNumber(this.courseContext, moodleNumber) ??
+        getSectionIndexFromContext(this.courseContext, section, "course")
+      if (position !== undefined) return position
+    }
 
     return moodleNumber === undefined ? this.getSectionPosition(section) : moodleNumber + 1
   }

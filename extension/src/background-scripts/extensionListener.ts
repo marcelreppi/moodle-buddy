@@ -35,6 +35,7 @@ const initialStorage: ExtensionStorage = {
   totalDownloadedFiles: 0,
   rateHintLevel: 1,
   courseData: {},
+  courseContext: {},
   sectionNumbering: "moodle",
   lastBackgroundScanMillis: Date.now(),
 }
@@ -182,6 +183,7 @@ chrome.runtime.onMessage.addListener(
       case COMMANDS.CLEAR_COURSE_DATA:
         await chrome.storage.local.set({
           courseData: {},
+          courseContext: {},
         } satisfies Partial<ExtensionStorage>)
         break
       case COMMANDS.RESET_STORAGE:

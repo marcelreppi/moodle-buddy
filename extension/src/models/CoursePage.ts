@@ -1,7 +1,9 @@
-import { ExtensionOptions, Resource } from "types"
+import { CourseContext, ExtensionOptions, Resource } from "types"
 import * as parser from "@shared/parser"
 import { getMoodleBaseURL } from "@shared/regexHelpers"
 import logger from "@shared/logger"
+import { buildCourseContext } from "../course-context/courseContext"
+import { PageStorage } from "../tracking/pageStorage"
 import MoodlePage from "./MoodlePage"
 
 class CoursePage extends MoodlePage {
@@ -31,6 +33,29 @@ class CoursePage extends MoodlePage {
       }
       this.resources = Array.from(uniqueResourcesMap.values())
     }
+  }
+
+  /**
+   * Stores what the section and activity pages of this course cannot read from themselves.
+   * Failing to store it must not fail the scan.
+   */
+  protected async afterDetection(storage: PageStorage): Promise<void> {
+    try {
+      await storage.setCourseContext(this.link, buildCourseContext(this))
+    } catch (error) {
+      logger.debug({ error }, `Could not store the course context of ${this.link}`)
+    }
+  }
+
+  /**
+   * Reads the context of the course from this page without scanning it: nothing is stored
+   * and nothing is marked as seen. Used for a course page that was loaded for another page.
+   */
+  async readCourseContext(): Promise<CourseContext | undefined> {
+    if (!this.mainHTML) return undefined
+
+    await this.detectResourcesAndActivities({ ...this.options, detectFileUpdates: false })
+    return buildCourseContext(this)
   }
 
   private async processTiles(): Promise<void> {

@@ -34,6 +34,8 @@ class MoodlePage {
   resources: Resource[]
   activities: Activity[]
   sectionIndices: Record<string, number>
+  /** The number Moodle gives each section that was found, where the page states it. */
+  sectionNumbers: Record<string, number>
   sectionNumbering: SectionNumbering
 
   /** Files whose date could not be looked up in this scan. */
@@ -53,6 +55,7 @@ class MoodlePage {
     this.resources = []
     this.activities = []
     this.sectionIndices = {}
+    this.sectionNumbers = {}
     this.sectionNumbering = "moodle"
   }
 
@@ -90,11 +93,19 @@ class MoodlePage {
    */
   protected getSectionIndex(section: string, node: HTMLElement): number {
     const position = this.getSectionPosition(section)
+    const moodleNumber = parser.parseSectionNumber(node)
+    if (moodleNumber !== undefined) this.sectionNumbers[section] ??= moodleNumber
+
     if (this.sectionNumbering === "course") return position
 
-    const moodleNumber = parser.parseSectionNumber(node)
     return moodleNumber === undefined ? position : moodleNumber + 1
   }
+
+  /** Runs before the items of the page are detected. */
+  protected async beforeDetection(storage: PageStorage): Promise<void> {}
+
+  /** Runs after the items of the page were detected. */
+  protected async afterDetection(storage: PageStorage): Promise<void> {}
 
   /**
    * Asks Moodle when a file was last changed. Only done when the user wants updated files to
@@ -287,6 +298,7 @@ class MoodlePage {
     this.resources = []
     this.activities = []
     this.sectionIndices = {}
+    this.sectionNumbers = {}
     this.unknownLastModified = new Set()
 
     this.options = options
@@ -386,7 +398,9 @@ class MoodlePage {
     }
 
     this.sectionNumbering = await storage.getSectionNumbering()
+    await this.beforeDetection(storage)
     await this.detectResourcesAndActivities(await storage.getOptions())
+    await this.afterDetection(storage)
 
     // A file whose date could not be looked up this time is not reported as updated: it keeps
     // the date that is known from earlier scans.
