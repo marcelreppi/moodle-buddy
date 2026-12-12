@@ -477,8 +477,8 @@ export function parseActivityTypeFromNode(node: HTMLElement): string {
 }
 
 /**
- * Moodle escapes some attributes twice (data-sectionname="Files &amp;amp; Documents"), which
- * leaves character references in the value read from the page.
+ * Moodle escapes some attributes twice (aria-label="Files &amp;amp; Documents"), which leaves
+ * character references in the value read from the page.
  */
 function decodeCharacterReferences(text: string): string {
   const named: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"' }
@@ -531,7 +531,8 @@ export function parseSectionName(
 
   const ariaLabel = section.attributes.getNamedItem("aria-label")?.value?.trim()
   if (ariaLabel) {
-    return ariaLabel
+    // Moodle 3 escapes the label of a collapsed section twice
+    return decodeCharacterReferences(ariaLabel)
   }
 
   const ariaLabelledBy = section.attributes.getNamedItem("aria-labelledby")

@@ -237,6 +237,35 @@ describe("course name and short name from the breadcrumb", () => {
   })
 })
 
+describe("parseSectionName", () => {
+  function sectionName(sectionAttributes: string): string {
+    const { document } = parseHTML(`
+      <html><body><div id="region-main">
+        <li id="section-1" ${sectionAttributes}>
+          <a id="file" href="https://moodle.example.edu/mod/resource/view.php?id=1">Notes</a>
+        </li>
+      </div></body></html>
+    `)
+    return parseSectionName(
+      document.getElementById("file") as unknown as HTMLElement,
+      document as unknown as Document,
+      defaultExtensionOptions
+    )
+  }
+
+  it("reads the label of a section", () => {
+    expect(sectionName('aria-label="Files &amp; Documents"')).toBe("Files & Documents")
+  })
+
+  it("reads a label that Moodle 3 escaped twice", () => {
+    expect(sectionName('aria-label="Files &amp;amp; Documents"')).toBe("Files & Documents")
+    expect(
+      sectionName('aria-label="1 &amp;lt; 2 &amp;gt; 0, &amp;quot;Q&amp;amp;A&amp;quot;"')
+    ).toBe('1 < 2 > 0, "Q&A"')
+    expect(sectionName('aria-label="Today&amp;#039;s files"')).toBe("Today's files")
+  })
+})
+
 describe("parseActivityNameFromNode", () => {
   function activity(instanceName: string): HTMLElement {
     const { document } = parseHTML(`

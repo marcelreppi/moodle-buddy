@@ -85,21 +85,6 @@ export const knownIssues: KnownIssue[] = [
       "None without reading the translated document title. Moodle 4.4 links sections as " +
       "course/section.php, so this address is only reached through old links and bookmarks.",
   },
-  {
-    id: "section-label-double-escaped",
-    summary: 'A section named "Files & Documents" is reported as "Files &amp; Documents"',
-    // Moodle 3.x, course page of a course with one section per page, both themes.
-    applies: ({ version, page }) => versionNumber(version) < 400 && page === "course-paged",
-    checks: ["sections"],
-    markup:
-      "On the course page of a one-section-per-page course, Moodle 3.x escapes the section " +
-      'name twice in the label of the collapsed sections: <li id="section-1" ' +
-      'aria-label="Files &amp;amp; Documents">. parseSectionName prefers aria-label and so ' +
-      'returns "Files &amp; Documents". The heading inside the element is escaped correctly.',
-    fix:
-      "Prefer the section heading (.sectionname, .section-title) over aria-label, or decode " +
-      "entities left in the label.",
-  },
 ]
 
 export function findKnownIssue(context: PageContext, check: Check): KnownIssue | undefined {
