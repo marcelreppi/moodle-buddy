@@ -34,9 +34,10 @@ profile, so tests do not depend on each other.
 ## How it works
 
 **Test build.** `npm run build:test` writes a production build for Chrome to `build-e2e`. It differs
-from the store build in one thing: the backend URL is `http://backend.moodlebuddy.test` instead of
-the one from `.env`, so nothing the extension sends can reach the real backend. The tests
-refuse to start if `build-e2e` is missing, is not a test build or contains the URL from `.env`.
+from the store build in one thing: it reads `.env.e2e` instead of `.env`. That file is part of the
+repository and sets the backend URL to `http://backend.moodlebuddy.test`, so nothing the extension
+sends can reach the real backend. The tests refuse to start if `build-e2e` is missing, is not a
+test build or contains the URL from `.env`.
 
 **Fake Moodle.** Every test starts a small HTTP server (`support/fakeMoodle.ts`) and a Chromium
 whose host resolver maps every host name to that server. The server plays three roles, told apart
