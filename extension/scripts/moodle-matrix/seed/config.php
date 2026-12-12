@@ -22,6 +22,12 @@ $CFG->dboptions = ['dbpersist' => 0, 'dbport' => '', 'dbsocket' => ''];
 
 $CFG->wwwroot = 'https://moodle.example.edu';
 $CFG->sslproxy = true;
+// The browser tests open the site in a real browser, which cannot pretend to use HTTPS.
+// For them matrix.mjs starts the web container with the plain HTTP address of the site.
+if (getenv('MATRIX_WWWROOT')) {
+    $CFG->wwwroot = getenv('MATRIX_WWWROOT');
+    $CFG->sslproxy = false;
+}
 $CFG->dataroot = '/var/www/moodledata';
 $CFG->admin = 'admin';
 $CFG->directorypermissions = 02777;

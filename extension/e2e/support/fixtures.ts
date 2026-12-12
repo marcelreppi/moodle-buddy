@@ -20,6 +20,11 @@ interface Fixtures {
   extension: Extension
   /** Fails the test when a popup threw an error. Tests that provoke errors can switch it off. */
   failOnPopupErrors: boolean
+  /**
+   * Hosts that do not lead to the fake server, as rules for Chromium's host resolver,
+   * e.g. `MAP moodle.example.edu 127.0.0.1:18080`.
+   */
+  hostRules: string[]
 }
 
 /**
@@ -62,7 +67,9 @@ export const test = base.extend<Fixtures>({
     }
   },
 
-  context: async ({ moodle, headless }, use, testInfo) => {
+  hostRules: [[], { option: true }],
+
+  context: async ({ moodle, headless, hostRules }, use, testInfo) => {
     const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "moodle-buddy-e2e-"))
     const downloadsDir = testInfo.outputPath("downloads")
     fs.mkdirSync(downloadsDir, { recursive: true })
@@ -84,8 +91,9 @@ export const test = base.extend<Fixtures>({
       args: [
         `--disable-extensions-except=${EXTENSION_DIR}`,
         `--load-extension=${EXTENSION_DIR}`,
-        // Every host name leads to the fake server of this test. Nothing reaches the internet.
-        `--host-resolver-rules=MAP * 127.0.0.1:${moodle.port}`,
+        // Every other host name leads to the fake server of this test. Nothing reaches the
+        // internet. The first rule that matches a host wins.
+        `--host-resolver-rules=${[...hostRules, `MAP * 127.0.0.1:${moodle.port}`].join(", ")}`,
       ],
     })
 

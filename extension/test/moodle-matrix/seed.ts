@@ -9,13 +9,12 @@
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import path from "node:path"
-import { fileURLToPath } from "node:url"
 
 export const SITE_ORIGIN = "https://moodle.example.edu"
 
-const here = path.dirname(fileURLToPath(import.meta.url))
-const matrixDir = path.resolve(here, "../../scripts/moodle-matrix")
-export const fixturesDir = path.join(here, "fixtures")
+// __dirname and not import.meta.url: the browser tests load this file as CommonJS
+const matrixDir = path.resolve(__dirname, "../../scripts/moodle-matrix")
+export const fixturesDir = path.join(__dirname, "fixtures")
 
 // --- Seed definition -----------------------------------------------------------------
 

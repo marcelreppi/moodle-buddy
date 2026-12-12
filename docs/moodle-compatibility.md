@@ -97,6 +97,7 @@ npm run moodle-matrix capture 4.5       # install, seed, capture, remove; writes
 npm run moodle-matrix capture all       # every version, one after the other
 npm run moodle-matrix check 4.5         # capture again and compare with the fixtures
 npm run moodle-matrix docs              # run the suite and regenerate the table above
+npm run test:e2e:moodle -- 4.5          # run the extension in a browser against a fresh 4.5
 npx vitest run test/moodle-matrix       # only the fixture suite
 ```
 

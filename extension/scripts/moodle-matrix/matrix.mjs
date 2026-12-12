@@ -110,13 +110,14 @@ async function ensureSource(version, { update }) {
   return { dir, commit }
 }
 
-function composeFor(version, sourceDir, port) {
+function composeFor(version, sourceDir, port, wwwroot = "") {
   const project = `mbmatrix-${version.id.replace(/[^a-z0-9]/gi, "")}-${port}`
   const env = {
     MATRIX_DB_IMAGE: version.db,
     MATRIX_PHP: version.php,
     MATRIX_PORT: String(port),
     MATRIX_SRC: sourceDir,
+    MATRIX_WWWROOT: wwwroot,
   }
   const compose = (...args) =>
     run(
@@ -129,17 +130,24 @@ function composeFor(version, sourceDir, port) {
 }
 
 /**
- * Installs, seeds and captures one version into `outDir`, then removes the site.
+ * Installs a fresh Moodle of one version and seeds it. Every call starts from nothing: the
+ * database and the uploaded files of the site only exist in memory.
+ *
+ * @param wwwroot address the site answers under, if not the one of the captured pages
+ * @returns the manifest of the seeder and `remove()`, which the caller has to call in the end
  */
-async function captureVersion(version, { outDir, port, update, keep }) {
-  const timings = {}
-  const started = Date.now()
-  log(`\n== Moodle ${version.id} (${version.branch}, PHP ${version.php}, ${version.db}) ==`)
-
+async function installSite(version, { port, update, keep, wwwroot }, timings) {
   const source = await timed("checkout", timings, () => ensureSource(version, { update }))
   await copyFile(path.join(here, "seed/config.php"), path.join(source.dir, "config.php"))
 
-  const { compose, php } = composeFor(version, source.dir, port)
+  const { compose, php } = composeFor(version, source.dir, port, wwwroot)
+  const remove = async () => {
+    if (keep) {
+      log(`Site left running on http://127.0.0.1:${port} (send "Host: moodle.example.edu")`)
+    } else {
+      await compose("down", "--volumes", "--remove-orphans")
+    }
+  }
   // Leftovers of an aborted run would make the install fail.
   await compose("down", "--volumes", "--remove-orphans")
 
@@ -166,6 +174,25 @@ async function captureVersion(version, { outDir, port, update, keep }) {
       return JSON.parse(json[1])
     })
 
+    return { source, php, manifest, remove }
+  } catch (error) {
+    await remove()
+    throw error
+  }
+}
+
+/**
+ * Installs, seeds and captures one version into `outDir`, then removes the site.
+ */
+async function captureVersion(version, { outDir, port, update, keep }) {
+  const timings = {}
+  const started = Date.now()
+  log(`\n== Moodle ${version.id} (${version.branch}, PHP ${version.php}, ${version.db}) ==`)
+
+  const site = await installSite(version, { port, update, keep }, timings)
+  const { source, php, manifest } = site
+
+  try {
     await rm(outDir, { recursive: true, force: true })
     await mkdir(outDir, { recursive: true })
 
@@ -213,11 +240,51 @@ async function captureVersion(version, { outDir, port, update, keep }) {
     log(`Captured as: ${version.id}`)
     return { timings, release: moodle.release }
   } finally {
-    if (keep) {
-      log(`Site left running on http://127.0.0.1:${port} (send "Host: moodle.example.edu")`)
-    } else {
-      await compose("down", "--volumes", "--remove-orphans")
-    }
+    await site.remove()
+  }
+}
+
+/** Address of the site in the browser tests. The browser is told which port it is behind. */
+const BROWSER_ORIGIN = "http://moodle.example.edu"
+
+/**
+ * Installs and seeds one version and runs the browser tests of e2e/real-moodle against it:
+ * the built extension in Chromium, logged in as the seeded student.
+ */
+async function runBrowserTests(version, { port, update, keep }, playwrightArgs) {
+  const timings = {}
+  log(`\n== Moodle ${version.id} (${version.branch}, PHP ${version.php}, ${version.db}) ==`)
+
+  const site = await installSite(version, { port, update, keep, wwwroot: BROWSER_ORIGIN }, timings)
+  const siteFile = path.join(cacheDir, `site-${port}.json`)
+  try {
+    await mkdir(cacheDir, { recursive: true })
+    await writeJson(siteFile, {
+      version: version.id,
+      origin: BROWSER_ORIGIN,
+      port,
+      users: content.users,
+      manifest: { version: version.id, branch: version.branch, ...site.manifest, pages: {} },
+    })
+    log(`- browser tests (site description: ${siteFile})`)
+    return await new Promise((resolve, reject) => {
+      const child = spawn(
+        "npx",
+        [
+          "playwright",
+          "test",
+          "--config",
+          "e2e/real-moodle/playwright.config.ts",
+          ...playwrightArgs,
+        ],
+        { cwd: extensionDir, env: { ...process.env, MB_REAL_MOODLE: siteFile }, stdio: "inherit" }
+      )
+      child.on("error", reject)
+      child.on("close", (code) => resolve(code === 0))
+    })
+  } finally {
+    if (!keep) await rm(siteFile, { force: true })
+    await site.remove()
   }
 }
 
@@ -354,10 +421,15 @@ async function writeDocs() {
 }
 
 function parseArgs(argv) {
-  const options = { port: 18080, update: true, keep: false, out: undefined }
+  const options = { port: 18080, update: true, keep: false, out: undefined, playwrightArgs: [] }
   const positional = []
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]
+    if (arg === "--") {
+      // Everything after a lone "--" goes to the browser test runner
+      options.playwrightArgs = argv.slice(i + 1)
+      break
+    }
     if (arg === "--port") options.port = Number(argv[++i])
     else if (arg === "--out") options.out = path.resolve(argv[++i])
     else if (arg === "--no-update") options.update = false
@@ -376,6 +448,10 @@ Commands
                        ("all" for every version)
   check <version>..    Capture again into a temporary directory and compare with the
                        committed fixtures
+  e2e <version>..      Install and seed versions and run the browser tests of
+                       e2e/real-moodle against each: the built extension in Chromium,
+                       logged in as a student (needs "npm run build:test" first).
+                       Arguments after "--" go to Playwright.
   latest-stable        Print the newest stable branch that exists upstream and whether
                        the matrix knows it
   docs                 Run the fixture suite and regenerate the table in
@@ -385,7 +461,7 @@ Options
   --port <n>           Host port for the site (default 18080)
   --out <dir>          capture: write below this directory instead of the fixtures
   --no-update          Use the cached Moodle checkout as it is
-  --keep               Leave the site running after the capture, for debugging
+  --keep               Leave the site running afterwards, for debugging
 `
 
 async function main() {
@@ -445,6 +521,23 @@ async function main() {
         }
       }
       if (failed) process.exitCode = 1
+      break
+    }
+
+    case "e2e": {
+      const summary = []
+      for (const version of selected()) {
+        try {
+          const passed = await runBrowserTests(version, options, options.playwrightArgs)
+          summary.push({ version: version.id, result: passed ? "passed" : "FAILED" })
+          if (!passed) process.exitCode = 1
+        } catch (error) {
+          console.error(`Moodle ${version.id} failed: ${error.message}`)
+          summary.push({ version: version.id, result: "NOT RUN" })
+          process.exitCode = 1
+        }
+      }
+      console.table(summary)
       break
     }
 
