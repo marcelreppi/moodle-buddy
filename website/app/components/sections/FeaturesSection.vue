@@ -20,8 +20,8 @@
 
         <FeatureCard class="md:col-span-3" icon="sparkle" title="See what is new">
           <template #text>
-            Moodle Buddy shows what was added since your last visit. It can also check in the
-            background and notify you.
+            Moodle Buddy shows what was added since your last visit, and can download only the new
+            files.
           </template>
           <MockPopupCourse only-new excerpt />
         </FeatureCard>
@@ -34,12 +34,36 @@
           <MockPopupDashboard />
         </FeatureCard>
 
-        <FeatureCard class="md:col-span-3" icon="filter" title="Take only what you need">
+        <FeatureCard
+          class="md:col-span-3 lg:col-span-2"
+          icon="bell"
+          title="Checks in the background"
+        >
+          <template #text>
+            While you are logged in, Moodle Buddy can scan your courses in the background and show
+            the number of updates on its icon.
+          </template>
+          <MockToolbar
+            class="mb-6 self-center"
+            badge="3"
+            label="The Moodle Buddy toolbar icon with a badge showing 3 updates."
+          />
+        </FeatureCard>
+
+        <FeatureCard
+          class="md:col-span-3 lg:col-span-2"
+          icon="filter"
+          title="Take only what you need"
+        >
           <template #text>Files, folders, single items, or only what is new.</template>
           <MockPopupCourse view="detailed" excerpt />
         </FeatureCard>
 
-        <FeatureCard class="md:col-span-3" icon="sliders" title="Options for every Moodle">
+        <FeatureCard
+          class="md:col-span-6 lg:col-span-2"
+          icon="sliders"
+          title="Options for every Moodle"
+        >
           <template #text>
             Plenty of options to fit Moodle Buddy to your university's Moodle and to the way you
             work.
