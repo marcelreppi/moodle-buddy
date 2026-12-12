@@ -27,6 +27,8 @@ export interface BackendCall {
 }
 
 export interface Override {
+  /** Keep a request pending while the test inspects progress. */
+  waitFor?: Promise<void>
   /** Serve this HTML file of the fixture directory */
   file?: string
   status?: number
@@ -219,7 +221,9 @@ export class FakeMoodle {
 
     for (const [overridePath, override] of this.overrides) {
       if (matchesPath(overridePath, url)) {
-        this.sendOverride(req, res, url, override)
+        const respond = () => this.sendOverride(req, res, url, override)
+        if (override.waitFor) void override.waitFor.then(respond)
+        else respond()
         return
       }
     }

@@ -177,6 +177,7 @@
         Download
       </button>
 
+      <download-failures :failures="failures" class="w-5/6"></download-failures>
       <login-required-hint v-if="loginRequired" class="w-5/6 mt-4"></login-required-hint>
     </div>
 
@@ -189,8 +190,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onUpdated, ref } from "vue"
+import { computed, watch, ref } from "vue"
 import DetailOverlay from "./DetailOverlay.vue"
+import type { DownloadFailure } from "@shared/downloadFailure"
+import DownloadFailures from "./DownloadFailures.vue"
 import LoginRequiredHint from "./LoginRequiredHint.vue"
 import ProgressBar from "./ProgressBar.vue"
 import SelectionTab from "./SelectionTab.vue"
@@ -291,6 +294,7 @@ const toggleDetails = (onlyNew = false) => {
 const downloadInProgress = ref(false)
 // Stays after the download has ended, because the progress is only shown for a moment
 const loginRequired = ref(false)
+const failures = ref<DownloadFailure[]>([])
 const progressBar = ref<InstanceType<typeof ProgressBar> | null>(null)
 const onDownloadFinished = () => {
   setTimeout(() => {
@@ -320,6 +324,7 @@ const disableDownload = computed(() => {
 const onDownload = () => {
   downloadInProgress.value = true
   loginRequired.value = false
+  failures.value = []
 
   emit("download", selectedResources.value)
 
@@ -358,22 +363,17 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
   if (command === COMMANDS.DOWNLOAD_PROGRESS) {
     const progress = message as DownloadProgressMessage
     const { completed, total, errors } = progress
-    const progressBarRef = progressBar.value as any
-    progressBarRef.setProgress(total, completed, errors)
+    if (!downloadInProgress.value) return
+    progressBar.value?.setProgress(total, completed, errors)
+    if (progress.failure) failures.value.push(progress.failure)
     if (progress.loginRequired) {
       loginRequired.value = true
     }
   }
 })
 
-// Lifecycle hooks
-onUpdated(() => {
-  if (downloadInProgress.value) {
-    const progressBarRef = progressBar.value as any
-    // Set initial progress
-    progressBarRef.setProgress(selectedResources.value.length)
-  }
-})
+// Initialize once on mount. Rendering a failure must not reset the current progress.
+watch(progressBar, (bar) => bar?.setProgress(selectedResources.value.length))
 </script>
 
 <style scoped>

@@ -14,6 +14,7 @@
           :key="course.link"
           :course="course"
           :download-state="downloadState[course.link]"
+          :failures="failures[course.link]"
           @mark-as-seen="sortCoursesByNewestResourcesAndActivities"
         />
       </div>
@@ -24,7 +25,10 @@
       >
         Download all
       </button>
-      <login-required-hint v-if="loginRequired" class="w-5/6 mt-3"></login-required-hint>
+      <login-required-hint
+        v-if="coursesRequiringLogin.size"
+        class="w-5/6 mt-3"
+      ></login-required-hint>
     </template>
   </div>
 </template>
@@ -40,6 +44,7 @@ import {
   Message,
   ScanInProgressMessage,
 } from "@types"
+import type { DownloadFailure } from "@shared/downloadFailure"
 import CourseCard from "../components/CourseCard.vue"
 import LoginRequiredHint from "../components/LoginRequiredHint.vue"
 import ProgressBar from "../components/ProgressBar.vue"
@@ -53,7 +58,8 @@ const progressBar = ref<InstanceType<typeof ProgressBar> | null>(null)
 
 const downloadAllInProgress = ref(false)
 // Stays after a download has ended, because the card of a course forgets its download
-const loginRequired = ref(false)
+const coursesRequiringLogin = reactive(new Set<string>())
+const failures = ref<Record<string, DownloadFailure[]>>({})
 let downloadState = reactive<Record<string, DownloadProgressMessage | undefined>>({})
 
 const sortCoursesByNewestResourcesAndActivities = () => {
@@ -89,7 +95,8 @@ async function onDownloadAll() {
 
   // Initialize download state
   downloadAllInProgress.value = true
-  loginRequired.value = false
+  coursesRequiringLogin.clear()
+  failures.value = {}
   Object.keys(downloadState).forEach((key) => {
     Object.assign(downloadState, { [key]: undefined })
   })
@@ -161,14 +168,15 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
 
   if (command === COMMANDS.DOWNLOAD_PROGRESS) {
     const downloadProgressMessage = message as DownloadProgressMessage
-    logger.debug(`Download progress ${downloadProgressMessage.courseName}`, downloadProgressMessage)
-    Object.assign(downloadState, {
-      [downloadProgressMessage.courseLink]: downloadProgressMessage,
-    })
-
-    if (downloadProgressMessage.loginRequired) {
-      loginRequired.value = true
+    const { courseLink, failure } = downloadProgressMessage
+    if (!downloadState[courseLink]) delete failures.value[courseLink]
+    if (failure) {
+      const courseFailures = (failures.value[courseLink] ??= [])
+      courseFailures.push(failure)
     }
+    downloadState[courseLink] = downloadProgressMessage
+    if (downloadProgressMessage.loginRequired) coursesRequiringLogin.add(courseLink)
+    else coursesRequiringLogin.delete(courseLink)
 
     if (downloadProgressMessage.isDone) {
       setTimeout(

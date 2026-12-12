@@ -22,4 +22,9 @@ test("saves nothing and tells why when the session has ended before the download
   expect(report.fileCount).toBe(0)
   expect(report.errorCount).toBe(resourceCount)
   await expect(popup.loginRequiredHint).toBeVisible()
+  await popup.page.locator("summary").click()
+  await expect(popup.page.locator("details li")).toHaveCount(resourceCount)
+  await expect(
+    popup.page.locator("details").getByText("Moodle asked you to log in again.")
+  ).toBeVisible()
 })

@@ -14,6 +14,7 @@ test.describe("download all", () => {
     await popup.waitForScan()
 
     await popup.download()
+    await expect(popup.page.locator("summary")).toHaveCount(0)
 
     await extension.expectDownloads([
       "Marine Biology 101/Course syllabus.pdf",
@@ -163,6 +164,41 @@ test.describe("download a selection", () => {
 })
 
 test.describe("download problems", () => {
+  test("groups failures during a download and clears them on the next attempt", async ({
+    extension,
+    moodle,
+  }) => {
+    const page = await extension.openMoodlePage(COURSE)
+    const popup = await extension.openPopup(page)
+    await popup.waitForScan()
+    let release!: () => void
+    const waitFor = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    moodle.override("/mod/resource/view.php?id=1002", { status: 403, waitFor })
+    moodle.override("/mod/resource/view.php?id=1003", { status: 404 })
+    moodle.override("/mod/resource/view.php?id=1010", { status: 404 })
+    const summary = popup.page.locator("summary")
+    try {
+      await popup.downloadButton.click()
+      await expect(summary).toContainText("2 files couldn't be downloaded")
+      await summary.click()
+      await expect(popup.page.getByText("The file could not be found.")).toHaveCount(1)
+      await expect(popup.page.locator("details li")).toHaveCount(2)
+      await expect(popup.page.getByText("Downloading... 5/6", { exact: false })).toBeVisible()
+    } finally {
+      release()
+    }
+    await expect(popup.downloadButton).toBeVisible()
+    await expect(summary).toContainText("3 files couldn't be downloaded")
+    await expect(popup.page.getByText("The server denied access.")).toBeVisible()
+
+    await popup.openDetailedSelection()
+    await popup.selectResource("Reading pack")
+    await popup.download()
+    await expect(summary).toHaveCount(0)
+  })
+
   test("a file that Moodle no longer has does not hold up the other files", async ({
     extension,
     moodle,
@@ -186,6 +222,11 @@ test.describe("download problems", () => {
     // A missing file is no reason to send the student to the login page
     await expect(popup.downloadButton).toBeVisible()
     await expect(popup.loginRequiredHint).toBeHidden()
+    const summary = popup.page.locator("summary")
+    await expect(summary).toContainText("1 file couldn't be downloaded")
+    await summary.click()
+    await expect(popup.page.getByText("The file could not be found.")).toBeVisible()
+    await expect(popup.page.locator("details li")).toHaveText("Lecture 2 slides")
   })
 
   test("the login page is not kept in place of a file when the session has ended", async ({
@@ -219,6 +260,8 @@ test.describe("download problems", () => {
     // The progress disappears a moment after the download, the reason for the missing file stays
     await expect(popup.downloadButton).toBeVisible()
     await expect(popup.loginRequiredHint).toBeVisible()
+    await popup.page.locator("summary").click()
+    await expect(popup.page.locator("details li")).toHaveText("field-guide.pdf")
   })
 
   test("a file link that cannot be reached does not hold up the other files", async ({
