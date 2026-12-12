@@ -1,12 +1,16 @@
 <template>
-  <article class="card" :class="{ 'card--wide': wide, 'card--flip': flip }">
+  <article class="card" :class="{ 'card--wide': wide }">
     <div class="card-text">
-      <span class="bg-sunken text-accent grid size-10 place-items-center rounded-lg">
-        <AppIcon :name="icon" class="size-5" />
-      </span>
-      <h3 class="mt-5 text-[1.4rem] leading-tight font-extrabold tracking-[-0.02em]">
-        {{ title }}
-      </h3>
+      <div class="flex items-center gap-3.5 md:block">
+        <span class="bg-sunken text-accent grid size-10 shrink-0 place-items-center rounded-lg">
+          <AppIcon :name="icon" class="size-5" />
+        </span>
+        <h3
+          class="text-[1.25rem] leading-tight font-extrabold tracking-[-0.02em] md:mt-5 md:text-[1.4rem]"
+        >
+          {{ title }}
+        </h3>
+      </div>
       <p class="text-muted mt-2.5 text-base">
         <slot name="text" />
       </p>
@@ -24,8 +28,6 @@ defineProps<{
   icon: IconName
   /** Puts the text next to the visual on large screens instead of above it. */
   wide?: boolean
-  /** Puts the visual of a wide card on the left. */
-  flip?: boolean
 }>()
 </script>
 
@@ -41,7 +43,7 @@ defineProps<{
 
 .card-text {
   flex: 1;
-  padding: 1.75rem 1.75rem 2rem;
+  padding: 1.4rem 1.4rem 1.5rem;
 }
 
 /* A window onto the product: the visual is cropped by the edges of this panel. */
@@ -62,6 +64,19 @@ defineProps<{
   border: 1px solid rgb(0 0 0 / 0.12);
   border-radius: 10px;
   box-shadow: 0 18px 40px -16px hsl(var(--shadow-color) / 0.45);
+}
+
+/* On phones only the wide card keeps its visual, to keep the page short. */
+@media (max-width: 47.99rem) {
+  .card:not(.card--wide) .card-visual {
+    display: none;
+  }
+}
+
+@media (min-width: 48rem) {
+  .card-text {
+    padding: 1.75rem 1.75rem 2rem;
+  }
 }
 
 /* The wide card shows its visual in full instead of cropping it. */
@@ -95,15 +110,6 @@ defineProps<{
     border-top: 0;
     border-left: 1px solid var(--line);
     --mock-size: 13.5px;
-  }
-
-  .card--wide.card--flip {
-    flex-direction: row-reverse;
-  }
-
-  .card--wide.card--flip .card-visual {
-    border-right: 1px solid var(--line);
-    border-left: 0;
   }
 }
 </style>

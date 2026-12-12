@@ -1,7 +1,7 @@
 <template>
   <section id="download" class="overflow-hidden">
     <div
-      class="page-container grid grid-cols-[minmax(0,1fr)] items-center gap-x-10 gap-y-14 pt-10 pb-16 sm:pt-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)] lg:pt-14 lg:pb-20"
+      class="page-container grid grid-cols-[minmax(0,1fr)] items-center gap-x-10 gap-y-10 pt-8 pb-12 sm:pt-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)] lg:pt-14 lg:pb-20"
     >
       <div>
         <p class="audience">

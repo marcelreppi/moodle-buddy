@@ -2,7 +2,7 @@
   <section class="border-line bg-surface border-y">
     <div class="page-container py-5 lg:py-6">
       <h2 class="sr-only">How it works</h2>
-      <ol class="grid gap-x-6 gap-y-4 lg:grid-cols-3 xl:gap-x-8">
+      <ol class="grid gap-x-6 gap-y-3 sm:grid-cols-3 xl:gap-x-8">
         <li v-for="(step, index) in STEPS" :key="step" class="flex items-center gap-3.5 xl:gap-4">
           <div class="visual" aria-hidden="true">
             <template v-if="index === 0">
@@ -163,6 +163,13 @@ const STEPS = ["Add the extension", "Open your Moodle", "Click the icon"]
 
   .url {
     padding-left: 0.6rem;
+  }
+}
+
+/* On phones and tablets the three titles are enough. */
+@media (max-width: 63.99rem) {
+  .visual {
+    display: none;
   }
 }
 </style>

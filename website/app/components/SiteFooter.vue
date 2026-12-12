@@ -1,26 +1,21 @@
 <template>
   <footer class="border-line border-t">
-    <div class="page-container py-12 sm:py-14">
-      <div v-if="!minimal" class="grid grid-cols-2 gap-10 pb-12 md:grid-cols-[1.4fr_repeat(3,1fr)]">
-        <div class="col-span-2 md:col-span-1">
-          <NuxtLink
-            to="/"
-            class="font-display flex w-fit items-center gap-2.5 text-lg font-extrabold tracking-[-0.02em]"
-          >
-            <BrandLogo class="size-7" />
-            Moodle Buddy
-          </NuxtLink>
-          <p class="text-muted mt-4 max-w-xs text-[0.95rem]">
-            Mass file download and notifications for the Moodle learning management platform.
-          </p>
-        </div>
+    <div class="page-container py-9 sm:py-10">
+      <div
+        v-if="!minimal"
+        class="flex flex-col gap-5 pb-7 md:flex-row md:items-center md:justify-between"
+      >
+        <NuxtLink
+          to="/"
+          class="font-display flex w-fit items-center gap-2.5 text-lg font-extrabold tracking-[-0.02em]"
+        >
+          <BrandLogo class="size-7" />
+          Moodle Buddy
+        </NuxtLink>
 
-        <nav v-for="group in GROUPS" :key="group.title" :aria-label="group.title">
-          <h2 class="font-display text-sm font-bold tracking-[0.08em] uppercase">
-            {{ group.title }}
-          </h2>
-          <ul class="text-muted mt-4 space-y-2.5 text-[0.95rem]">
-            <li v-for="link in group.links" :key="link.label">
+        <nav aria-label="Footer">
+          <ul class="text-muted flex flex-wrap gap-x-6 gap-y-2 text-[0.95rem]">
+            <li v-for="link in LINKS" :key="link.label">
               <a
                 v-if="link.href"
                 :href="link.href"
@@ -40,7 +35,7 @@
 
       <div
         class="text-muted flex flex-col gap-3 text-sm sm:flex-row sm:items-start sm:justify-between sm:gap-8"
-        :class="{ 'border-line border-t pt-8': !minimal }"
+        :class="{ 'border-line border-t pt-7': !minimal }"
       >
         <!-- prettier-ignore -->
         <p class="max-w-2xl">
@@ -77,28 +72,11 @@ interface FooterLink {
   event?: string
 }
 
-const GROUPS: { title: string; links: FooterLink[] }[] = [
-  {
-    title: "Product",
-    links: [
-      { label: "Features", to: "/#about" },
-      { label: "FAQ", to: "/#faq" },
-    ],
-  },
-  {
-    title: "Install",
-    links: [
-      { label: "Chrome Web Store", href: CHROME_STORE_URL, event: "chrome-download" },
-      { label: "Firefox Add-ons", href: FIREFOX_STORE_URL, event: "firefox-download" },
-    ],
-  },
-  {
-    title: "Project",
-    links: [
-      { label: "GitHub", href: GITHUB_URL, event: "github" },
-      { label: "Contact", href: `mailto:${CONTACT_EMAIL}`, event: "email" },
-      { label: "Privacy Statement", to: "/privacy" },
-    ],
-  },
+const LINKS: FooterLink[] = [
+  { label: "Chrome Web Store", href: CHROME_STORE_URL, event: "chrome-download" },
+  { label: "Firefox Add-ons", href: FIREFOX_STORE_URL, event: "firefox-download" },
+  { label: "GitHub", href: GITHUB_URL, event: "github" },
+  { label: "Contact", href: `mailto:${CONTACT_EMAIL}`, event: "email" },
+  { label: "Privacy Statement", to: "/privacy" },
 ]
 </script>

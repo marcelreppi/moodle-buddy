@@ -3,7 +3,6 @@
     <SectionsHeroSection />
     <SectionsHowItWorksSection />
     <SectionsFeaturesSection />
-    <SectionsTrustSection />
     <SectionsFaqSection />
     <SectionsInstallBand />
     <SectionsContactSection />

@@ -1,21 +1,11 @@
 <template>
   <section id="faq">
     <div
-      class="page-container grid gap-x-16 gap-y-10 py-20 sm:py-28 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
+      class="page-container grid gap-x-16 gap-y-6 py-14 sm:py-20 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
     >
       <div>
         <p class="eyebrow">FAQ</p>
         <h2 class="section-heading mt-4">Good to know</h2>
-        <!-- prettier-ignore -->
-        <p class="text-muted mt-5 max-w-sm text-lg">
-          Something else on your mind? Write to
-          <a
-            class="text-link"
-            data-umami-event="email"
-            data-umami-event-position="faq"
-            :href="`mailto:${CONTACT_EMAIL}`"
-          >{{ CONTACT_EMAIL }}</a>.
-        </p>
       </div>
 
       <div class="border-line border-t">
@@ -39,33 +29,25 @@
 </template>
 
 <script setup lang="ts">
-import { CONTACT_EMAIL } from "~~/constants"
-
 const FAQ = [
-  {
-    question: "Is Moodle Buddy free?",
-    answer:
-      "Yes. Moodle Buddy is free and open source, for students and teachers. If it saves you time, a rating in the Chrome Web Store or on Firefox Add-ons is very welcome.",
-  },
   {
     question: "Does it work with my university's Moodle?",
     answer:
-      "Moodle Buddy recognises Moodle pages on its own and works with most Moodle installations: on the dashboard, on course pages and on activity pages such as assignments. If it picks up the wrong course or section names on your Moodle, you can adjust the detection in the options.",
+      "Most likely. Moodle Buddy recognises the dashboard, course pages and activity pages such as assignments on its own. If it gets course or section names wrong on your Moodle, you can adjust that in the options.",
   },
   {
     question: "Where do my files end up?",
     answer:
-      "In the default download folder of your browser, inside a folder named after the course. In the options you can add subfolders per section, collect everything in one “Moodle” folder or switch the folders off.",
+      "In the download folder of your browser, in a folder named after the course. You can change the folders in the options.",
   },
   {
     question: "How does it notice new files?",
     answer:
-      "Every time Moodle Buddy scans a course, it compares the files and activities with what it found the last time. The first scan only records the current state, so updates show up from your next visit on. With background scanning switched on, it also checks the courses on your dashboard regularly while you are logged in.",
+      "It compares a course with what it found on your last visit. The first scan only records the current state, so updates show up from the next visit on.",
   },
   {
     question: "Is this an official Moodle product?",
-    answer:
-      "No. Moodle Buddy is an independent project, started by a student who was annoyed by downloading files one by one. It is not affiliated with Moodle.",
+    answer: "No. Moodle Buddy is an independent project and is not affiliated with Moodle.",
   },
 ]
 </script>

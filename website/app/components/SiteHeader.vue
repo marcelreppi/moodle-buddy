@@ -27,10 +27,15 @@
           rel="noopener noreferrer"
           data-umami-event="github"
           data-umami-event-position="navbar"
-          class="text-muted hover:text-ink grid size-10 place-items-center rounded-lg"
+          class="text-muted hover:text-ink flex h-10 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold"
         >
           <AppIcon name="github" class="size-[1.35rem]" />
           <span class="sr-only">Moodle Buddy on GitHub</span>
+          <span v-if="stars" class="hidden items-center gap-1 sm:flex">
+            <AppIcon name="star" class="size-3" />
+            {{ stars }}
+            <span class="sr-only">stars</span>
+          </span>
         </a>
         <NuxtLink
           to="/#download"
@@ -46,6 +51,9 @@
 
 <script setup lang="ts">
 import { GITHUB_URL } from "~~/constants"
+
+const stats = useStoreStats()
+const stars = computed(() => stats.value.github.stars)
 
 defineProps<{
   /** Shows only the logo, for pages the extension opens on its own. */
