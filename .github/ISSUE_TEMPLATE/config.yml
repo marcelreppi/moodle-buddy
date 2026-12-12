@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Question or help with Moodle Buddy
+    url: mailto:hello@moodlebuddy.com
+    about: Questions, feedback and anything that is not a bug report or a feature request. Please write to hello@moodlebuddy.com.

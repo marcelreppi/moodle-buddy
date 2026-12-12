@@ -1,3 +1,7 @@
 /moodle-buddy-tests/
 /src/models/*.test.ts
 /src/models/fixtures/
+
+# Build output
+/build/
+/dist/

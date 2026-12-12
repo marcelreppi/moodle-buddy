@@ -1,0 +1,25 @@
+name: Feature request
+description: Suggest an idea or an improvement
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would you like to do?
+      description: Describe the situation in which Moodle Buddy does not help you yet.
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: How could Moodle Buddy help?
+      description: Describe what you imagine. A rough idea is enough.
+    validations:
+      required: true
+  - type: input
+    id: moodle
+    attributes:
+      label: Moodle URL or university
+      description: Optional. It helps if the idea depends on how your Moodle is set up.
+    validations:
+      required: false
