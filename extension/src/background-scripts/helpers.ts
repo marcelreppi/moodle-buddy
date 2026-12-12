@@ -1,5 +1,6 @@
 import sanitize from "sanitize-filename"
 import logger from "@shared/logger"
+import { getUTF8Length } from "./fileNames"
 
 export function uuidv4(): string {
   return [1e7, 1e3, 4e3, 8e3, 1e11].join("-").replace(/[018]/g, (c) => {
@@ -43,6 +44,39 @@ export function sanitizeFileName(fileName: string, connectingString = ""): strin
   )
 }
 
+// Longest name that sanitizeFileName returns
+const MAX_FILE_NAME_BYTES = 255
+
+/**
+ * Like sanitizeFileName, for a file name that may contain {slash} placeholders for folders.
+ * sanitizeFileName cuts off everything behind 255 bytes, which removes the file extension and,
+ * for a file in a folder, the file name. A name that long is cleaned part by part instead.
+ */
+export function sanitizeLongFileName(fileName: string): string {
+  if (getUTF8Length(fileName) <= MAX_FILE_NAME_BYTES) {
+    return sanitizeFileName(fileName)
+  }
+
+  return fileName
+    .split("{slash}")
+    .map((part) => {
+      if (getUTF8Length(part) <= MAX_FILE_NAME_BYTES) {
+        return sanitizeFileName(part)
+      }
+
+      // Clean the extension separately, so that the path can be shortened in front of it
+      const dotIndex = part.lastIndexOf(".")
+      const extension = dotIndex === -1 ? "" : part.slice(dotIndex + 1)
+      if (extension === "" || extension.length > 16 || /\s/.test(extension)) {
+        return sanitizeFileName(part)
+      }
+      const cleanExtension = sanitizeFileName(extension)
+      const cleanName = sanitizeFileName(part.slice(0, dotIndex))
+      return cleanExtension === "" ? cleanName : `${cleanName}.${cleanExtension}`
+    })
+    .join("{slash}")
+}
+
 export function getFileTypeFromURL(url: string): string {
   const urlParts = url.split(/[#?]/)
   const urlPath = urlParts.shift()
@@ -65,4 +99,44 @@ export function padNumber(n: number, padding = 0): string {
   }
 
   return nString
+}
+
+// Raw UTF-8 bytes in a header value arrive as one character per byte
+function decodeHeaderBytes(value: string): string {
+  if (!/[\x80-\xff]/.test(value) || /[^\x00-\xff]/.test(value)) return value
+
+  try {
+    const bytes = Uint8Array.from(value, (c) => c.charCodeAt(0))
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes)
+  } catch (err) {
+    return value
+  }
+}
+
+// Returns the file name of a Content-Disposition header or an empty string
+export function parseFileNameFromContentDisposition(header: string | null | undefined): string {
+  if (!header) return ""
+
+  let fileName = ""
+
+  // filename*=UTF-8''percent-encoded
+  const extendedMatch = header.match(/filename\*\s*=\s*([\w!#$%&+^`|~-]*)'[^']*'([^;]+)/i)
+  if (extendedMatch && /^utf-?8$/i.test(extendedMatch[1])) {
+    try {
+      fileName = decodeURIComponent(extendedMatch[2].trim())
+    } catch (err) {
+      fileName = ""
+    }
+  }
+
+  if (fileName === "") {
+    const match = header.match(/filename\s*=\s*(?:"((?:\\.|[^"\\])*)"|([^;]+))/i)
+    if (match) {
+      const value = match[1] !== undefined ? match[1].replace(/\\(.)/g, "$1") : match[2].trim()
+      fileName = decodeHeaderBytes(value)
+    }
+  }
+
+  // Only the name, never a path
+  return fileName.split(/[\\/]/).pop()?.trim() ?? ""
 }

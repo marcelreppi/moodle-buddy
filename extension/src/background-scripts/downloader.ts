@@ -13,6 +13,7 @@ import {
   VideoServiceResource,
 } from "types"
 import { isDebug } from "@shared/helpers"
+import { browserName } from "detect-browser"
 
 import {
   parseFileNameFromPluginFileURL,
@@ -21,12 +22,70 @@ import {
   getQuerySelector,
 } from "@shared/parser"
 import { getURLRegex, getMoodleBaseURL } from "@shared/regexHelpers"
-import { getFileTypeFromURL, sanitizeFileName, padNumber } from "./helpers"
+import {
+  getFileTypeFromURL,
+  parseFileNameFromContentDisposition,
+  sanitizeFileName,
+  sanitizeLongFileName,
+  padNumber,
+} from "./helpers"
+import { FileNameRules, sanitizeFilePath, toPlainFilePath } from "./fileNames"
 import { sendLog, sendDownloadData } from "./tracker"
 import logger from "@shared/logger"
 import { COMMANDS } from "@shared/constants"
 
 let downloaders: Record<number, Downloader> = {}
+
+const pluginFileURLRegex = /\/pluginfile\.php(\/|\?|$)/i
+
+interface ResolvedFile {
+  url: string
+  fileName: string
+}
+
+// A file request did not lead to a file
+class UnresolvedFileError extends Error {
+  constructor(reason: string) {
+    super(`Could not resolve file: ${reason}`)
+  }
+}
+
+// The browsers do not accept the same file names
+function getFileNameRules(): FileNameRules {
+  const userAgent = navigator?.userAgent ?? ""
+  return {
+    browser: browserName(userAgent) === "firefox" ? "firefox" : "chrome",
+    isWindows: /Windows/i.test(userAgent),
+  }
+}
+
+// Errors of the download API that are caused by the file path
+function isFileNameError(err: unknown): boolean {
+  const message = err instanceof Error ? err.message : String(err)
+  // "Invalid filename" in Chrome, "filename must not ..." in Firefox.
+  // Firefox reports a path that cannot be created as an unexpected error.
+  return /filename/i.test(message) || message === "An unexpected error occurred"
+}
+
+function getOrigin(url: string): string {
+  try {
+    return new URL(url).origin
+  } catch (err) {
+    return ""
+  }
+}
+
+// The HTML parser returns attribute values as they are written in the page
+function toAbsoluteURL(value: string | null | undefined, baseURL: string): string | undefined {
+  if (!value || value.trim() === "" || value.trim().startsWith("#")) return undefined
+
+  try {
+    const url = new URL(value.trim(), baseURL)
+    return ["http:", "https:"].includes(url.protocol) ? url.href : undefined
+  } catch (err) {
+    return undefined
+  }
+}
 
 export class Downloader {
   id: string
@@ -45,6 +104,7 @@ export class Downloader {
   private removeCount: number
   private errorCount: number
   private interruptCount: number
+  private interruptReasons: Record<string, number>
   private inProgress: Set<number>
   private finished: number[]
 
@@ -76,6 +136,7 @@ export class Downloader {
     this.removeCount = 0
     this.errorCount = 0
     this.interruptCount = 0
+    this.interruptReasons = {}
     this.inProgress = new Set()
     this.finished = []
 
@@ -94,9 +155,11 @@ export class Downloader {
       await chrome.downloads.cancel(id)
     }
 
+    // Everything that was neither started nor counted yet will not be downloaded anymore
     const remainingFiles =
       this.addCount -
       this.removeCount -
+      this.errorCount -
       this.interruptCount -
       this.finished.length -
       this.inProgress.size
@@ -117,15 +180,23 @@ export class Downloader {
   }
 
   async onCompleted(id: number) {
-    const downloadItem = await chrome.downloads.search({ id })
-    this.byteCount += downloadItem[0].fileSize
+    try {
+      const [downloadItem] = await chrome.downloads.search({ id })
+      this.byteCount += downloadItem?.fileSize ?? 0
+    } catch (err) {
+      // The size is only used for statistics
+      logger.error(err)
+    }
     this.inProgress.delete(id)
     this.finished.push(id)
 
     await this.onUpdate()
   }
 
-  async onInterrupted(id: number) {
+  async onInterrupted(id: number, error?: string) {
+    // Only the reason codes of the browsers (e.g. NETWORK_FAILED) are counted, never free text
+    const reason = error !== undefined && /^[A-Z_]{1,40}$/.test(error) ? error : "UNKNOWN"
+    this.interruptReasons[reason] = (this.interruptReasons[reason] ?? 0) + 1
     this.interruptCount++
     this.fileCount--
     this.inProgress.delete(id)
@@ -140,42 +211,71 @@ export class Downloader {
     await this.onUpdate()
   }
 
+  // Counts a file as failed. A file that is neither saved nor counted keeps the download from
+  // ever finishing, so everything that can go wrong for a file has to end up here.
+  private async onFailure(err: unknown, url: string, fileName?: string) {
+    logger.error(err)
+
+    // A cancelled download has already written off all of its remaining files
+    if (this.isCancelled) return
+
+    const errorMessage = err instanceof Error ? err.message : String(err)
+    sendLog({ errorMessage, url, fileName })
+    await this.onError()
+  }
+
   private async start() {
     this.addFiles(this.resources.length)
 
     for (const r of this.resources) {
-      this.prepLimit(async () => {
-        if (this.isCancelled) {
-          this.removeFiles(1)
-          return
-        }
+      this.prepLimit(() => this.prepare(r))
+    }
+  }
 
-        switch (r.type) {
-          case "file":
-            await this.downloadFile(r as FileResource)
-            break
-          case "url":
-            await this.downloadFile(r as FileResource)
-            break
-          case "pluginfile":
-            await this.downloadPluginFile(r as FileResource)
-            break
-          case "folder":
-            await this.downloadFolder(r as FolderResource)
-            break
-          case "videoservice":
-            await this.downloadVideoServiceVideo(r as VideoServiceResource)
-            break
-          default:
-            break
-        }
-      })
+  private async prepare(r: Resource) {
+    // Cancelling has already removed all files that were not started
+    if (this.isCancelled) return
+
+    try {
+      switch (r.type) {
+        case "file":
+          await this.downloadFile(r as FileResource)
+          break
+        case "url":
+          await this.downloadFile(r as FileResource)
+          break
+        case "pluginfile":
+          await this.downloadPluginFile(r as FileResource)
+          break
+        case "folder":
+          await this.downloadFolder(r as FolderResource)
+          break
+        case "videoservice":
+          await this.downloadVideoServiceVideo(r as VideoServiceResource)
+          break
+        default:
+          // Not a downloadable resource
+          await this.removeFiles(1)
+          break
+      }
+    } catch (err) {
+      await this.onFailure(err, r.href)
     }
   }
 
   private async addFiles(n: number) {
     this.addCount += n
     this.fileCount += n
+
+    await this.onUpdate()
+  }
+
+  // Replaces one expected file (e.g. a folder) by the n files it turned out to consist of.
+  // Done in one step, because removing the one file first can make the download look finished.
+  private async replaceFile(n: number) {
+    this.removeCount += 1
+    this.addCount += n
+    this.fileCount += n - 1
 
     await this.onUpdate()
   }
@@ -197,45 +297,128 @@ export class Downloader {
     // Check if all downloads have completed
     if (this.isDone() && !this.sentData) {
       // All downloads have finished
+      this.sentData = true
+      const fileCount = this.fileCount
       sendDownloadData({
-        fileCount: this.fileCount,
+        fileCount,
         byteCount: this.byteCount,
         errorCount: this.errorCount,
         interruptCount: this.interruptCount,
         addCount: this.addCount,
         removeCount: this.removeCount,
+        interruptReasons: { ...this.interruptReasons },
       })
-      const { totalDownloadedFiles } = (await chrome.storage.local.get(
-        "totalDownloadedFiles"
-      )) as ExtensionStorage
-      await chrome.storage.local.set({
-        totalDownloadedFiles: totalDownloadedFiles + this.fileCount,
-      } satisfies Partial<ExtensionStorage>)
-      this.sentData = true
+      try {
+        const { totalDownloadedFiles } = (await chrome.storage.local.get(
+          "totalDownloadedFiles"
+        )) as ExtensionStorage
+        await chrome.storage.local.set({
+          totalDownloadedFiles: (totalDownloadedFiles ?? 0) + fileCount,
+        } satisfies Partial<ExtensionStorage>)
+      } catch (err) {
+        // The popup must learn about the end of the download even if the statistics fail
+        logger.error(err)
+      }
     }
 
-    chrome.runtime.sendMessage({
-      command: COMMANDS.DOWNLOAD_PROGRESS,
-      id: this.id,
-      courseLink: this.courseLink,
-      courseName: this.courseName,
-      completed: this.finished.length,
-      total: this.fileCount,
-      errors: this.errorCount,
-      isDone: this.isDone(),
-    } satisfies DownloadProgressMessage)
+    this.sendProgress()
+  }
+
+  private sendProgress() {
+    // Files that the browser failed to save are failed files for the user.
+    // Cancelling interrupts the running downloads on purpose.
+    const errors = this.isCancelled ? this.errorCount : this.errorCount + this.interruptCount
+
+    try {
+      const sending: unknown = chrome.runtime.sendMessage({
+        command: COMMANDS.DOWNLOAD_PROGRESS,
+        id: this.id,
+        courseLink: this.courseLink,
+        courseName: this.courseName,
+        completed: this.finished.length,
+        total: this.fileCount,
+        errors,
+        isDone: this.isDone(),
+      } satisfies DownloadProgressMessage)
+
+      // Nobody listens while the popup is closed
+      if (sending instanceof Promise) {
+        sending.catch(() => {})
+      }
+    } catch (err) {
+      logger.debug(err)
+    }
   }
 
   private async download(href: string, fileName: string, resource: FileResource | FolderResource) {
     if (this.isCancelled) return
 
+    let filePath: string
+    try {
+      filePath = this.buildFilePath(fileName, resource)
+    } catch (err) {
+      await this.onFailure(err, href, fileName)
+      return
+    }
+
+    // logger.debug(filePath)
+    // logger.debug(href)
+    if (isDebug) {
+      // return
+    }
+
+    const startDownload = async () => {
+      if (this.isCancelled) {
+        return
+      }
+
+      if (this.inProgress.size < this.options.maxConcurrentDownloads) {
+        try {
+          const id = await this.startBrowserDownload(href, filePath)
+          logger.debug(`Started download with id ${id} ${filePath}`)
+          await this.onDownloadStart(id)
+        } catch (err) {
+          await this.onFailure(err, href, filePath)
+        }
+      } else {
+        setTimeout(() => {
+          this.downloadLimit(startDownload)
+        }, this.retryInterval)
+      }
+    }
+
+    this.downloadLimit(startDownload)
+  }
+
+  // Hands the download to the browser. A file path that the browser refuses is replaced once
+  // by a plain version of it, so that the file is saved under a less exact name instead of not
+  // at all.
+  private async startBrowserDownload(url: string, filePath: string): Promise<number> {
+    try {
+      return await chrome.downloads.download({ url, filename: filePath })
+    } catch (err) {
+      const plainFilePath = toPlainFilePath(filePath)
+      if (this.isCancelled || !isFileNameError(err) || plainFilePath === filePath) {
+        throw err
+      }
+
+      // Report the refused path, so that the rule behind it can be added to the sanitizer
+      logger.error(err)
+      sendLog({ errorMessage: err.message, url, fileName: filePath })
+
+      return await chrome.downloads.download({ url, filename: plainFilePath })
+    }
+  }
+
+  private buildFilePath(fileName: string, resource: FileResource | FolderResource): string {
     const { lastModified, resourceIndex, section, sectionIndex } = resource
 
     // Remove illegal characters from possible filename parts
     const cleanCourseShortcut = sanitizeFileName(this.courseShortcut, "_") || "Unknown Shortcut"
     const cleanCourseName = sanitizeFileName(this.courseName, "") || "Unknown Course"
     const cleanSectionName = sanitizeFileName(section) || "Unknown Section"
-    const cleanFileName = sanitizeFileName(fileName).replace("{slash}", "/")
+    // The placeholders for folders are replaced at the end
+    const cleanFileName = sanitizeLongFileName(fileName)
 
     let filePath = cleanFileName
 
@@ -306,35 +489,8 @@ export class Downloader {
       filePath = `Moodle/${filePath}`
     }
 
-    // logger.debug(filePath)
-    // logger.debug(href)
-    if (isDebug) {
-      // return
-    }
-
-    const startDownload = async () => {
-      if (this.isCancelled) {
-        return
-      }
-
-      if (this.inProgress.size < this.options.maxConcurrentDownloads) {
-        try {
-          const id = await chrome.downloads.download({ url: href, filename: filePath })
-          logger.debug(`Started download with id ${id} ${filePath}`)
-          await this.onDownloadStart(id)
-        } catch (err) {
-          logger.error(err)
-          sendLog({ errorMessage: err.message, url: href, fileName: filePath })
-          await this.onError()
-        }
-      } else {
-        setTimeout(() => {
-          this.downloadLimit(startDownload)
-        }, this.retryInterval)
-      }
-    }
-
-    this.downloadLimit(startDownload)
+    // Repair what the browser would reject. An accepted path stays as it is.
+    return sanitizeFilePath(filePath, getFileNameRules())
   }
 
   private async downloadPluginFile(resource: FileResource) {
@@ -353,50 +509,17 @@ export class Downloader {
   private async downloadFile(resource: FileResource) {
     if (this.isCancelled) return
 
-    // Fetch the href to get the actual download URL
-    const res = await fetch(resource.href)
+    const file = await this.resolveFile(resource)
+    if (this.isCancelled) return
 
-    let downloadURL = res.url
-
-    // Sometimes (e.g. for images) Moodle returns HTML with the file embedded
-    if (res.url.match(getURLRegex("file")) || res.url.match(getURLRegex("url"))) {
-      const body = await res.text()
-      const { document } = parseHTML(body)
-      const mainRegionHTML = document.querySelector("#region-main")
-      if (mainRegionHTML) {
-        // There are multiple possibilities how files could be displayed
-
-        // Pluginfiles
-        const pluginFileURLRegex = getURLRegex("pluginfile")
-        const pluginFileURLMatch = mainRegionHTML.innerHTML.match(pluginFileURLRegex)
-
-        // Audio element
-        const audioQuerySelector = getQuerySelector("audio", this.options)
-        const audioSrcElement = mainRegionHTML.querySelector(audioQuerySelector)
-
-        // Video element
-        const videoQuerySelector = getQuerySelector("video", this.options)
-        const videoSrcElement = mainRegionHTML.querySelector(videoQuerySelector)
-
-        // External link
-        const moodleURL = getMoodleBaseURL(res.url)
-        const externalATag: HTMLAnchorElement | null = mainRegionHTML.querySelector(
-          `a:not([href^="${moodleURL}"])`
-        )
-
-        if (pluginFileURLMatch) {
-          downloadURL = pluginFileURLMatch.shift() || ""
-        } else if (audioSrcElement) {
-          downloadURL = (audioSrcElement as HTMLSourceElement).src
-        } else if (videoSrcElement) {
-          downloadURL = (videoSrcElement as HTMLSourceElement).src
-        } else if (externalATag) {
-          downloadURL = externalATag.href
-        }
-      }
+    if (file === undefined) {
+      // A link to a web page and not a file
+      await this.removeFiles(1)
+      return
     }
 
-    let fileName = parseFileNameFromPluginFileURL(downloadURL)
+    let downloadURL = file.url
+    let fileName = file.fileName
     const fileParts = fileName.split(".")
     let fileType = fileParts.pop()
     while (fileType === "") {
@@ -416,6 +539,121 @@ export class Downloader {
     await this.download(downloadURL, fileName, resource)
   }
 
+  // Requests the Moodle page of a file or link activity and finds out what to download.
+  // Returns undefined when the activity is a link to a web page.
+  // Throws when no file can be found, so that a web page is never saved in place of a file.
+  private async resolveFile(resource: FileResource): Promise<ResolvedFile | undefined> {
+    const res = await fetch(resource.href)
+    const url = res.url || resource.href
+
+    const isMoodleFilePage = url.match(getURLRegex("file")) || url.match(getURLRegex("url"))
+    if (!isMoodleFilePage) {
+      // Usually Moodle redirects directly to the file
+      return this.getFileFromResponse(res, url, resource)
+    }
+
+    if (!res.ok) {
+      throw new UnresolvedFileError(`HTTP ${res.status}`)
+    }
+
+    // Sometimes (e.g. for images) Moodle returns HTML with the file embedded
+    const link = this.findFileOnPage(await res.text(), url, resource)
+    if (link === undefined) {
+      if (resource.type === "url") return undefined
+      throw new UnresolvedFileError("Moodle page without file")
+    }
+
+    if (!link.isLinkTarget) {
+      return { url: link.url, fileName: parseFileNameFromPluginFileURL(link.url) }
+    }
+
+    // The target of a link activity can be a file or a web page
+    const linkRes = await fetch(link.url)
+    return this.getFileFromResponse(linkRes, linkRes.url || link.url, resource)
+  }
+
+  private getFileFromResponse(
+    res: Response,
+    url: string,
+    resource: FileResource
+  ): ResolvedFile | undefined {
+    // Only the headers are needed, the browser requests the file again for the download
+    res.body?.cancel().catch(() => {})
+
+    if (!res.ok) {
+      throw new UnresolvedFileError(`HTTP ${res.status}`)
+    }
+
+    if (url.match(pluginFileURLRegex)) {
+      // A file stored in Moodle, whatever its type
+      return { url, fileName: parseFileNameFromPluginFileURL(url) }
+    }
+
+    const contentType = res.headers.get("content-type") ?? ""
+    if (/^\s*(text\/html|application\/xhtml\+xml)/i.test(contentType)) {
+      // A web page was returned instead of a file
+      const isMoodlePage = getOrigin(url) === getOrigin(resource.href)
+      if (isMoodlePage && /\/(login|auth)\//i.test(new URL(url).pathname)) {
+        throw new UnresolvedFileError("login page")
+      }
+      if (resource.type === "url") {
+        return undefined
+      }
+      throw new UnresolvedFileError(isMoodlePage ? "other Moodle page" : "external page")
+    }
+
+    // A file outside of Moodle, where the URL often does not contain the file name
+    const fileName =
+      parseFileNameFromContentDisposition(res.headers.get("content-disposition")) ||
+      parseFileNameFromPluginFileURL(url)
+    return { url, fileName }
+  }
+
+  // There are multiple possibilities how a file can be displayed on the page of an activity
+  private findFileOnPage(
+    html: string,
+    pageURL: string,
+    resource: FileResource
+  ): { url: string; isLinkTarget: boolean } | undefined {
+    const { document } = parseHTML(html)
+    const mainRegionHTML = document.querySelector("#region-main")
+    if (!mainRegionHTML) return undefined
+
+    // Pluginfiles (link, image, embedded document, ...)
+    const pluginFileNodes = mainRegionHTML.querySelectorAll(
+      ["href", "src", "data"].map((attr) => `[${attr}*="/pluginfile.php"]`).join(",")
+    )
+    for (const node of Array.from(pluginFileNodes) as Element[]) {
+      for (const attr of ["href", "src", "data"]) {
+        const value = node.getAttribute(attr) ?? ""
+        const url = value.includes("/pluginfile.php") ? toAbsoluteURL(value, pageURL) : undefined
+        if (url) return { url, isLinkTarget: false }
+      }
+    }
+
+    // Pluginfile URLs anywhere else in the markup
+    const pluginFileURLMatch = mainRegionHTML.innerHTML.match(getURLRegex("pluginfile"))
+    if (pluginFileURLMatch) {
+      return { url: pluginFileURLMatch[0], isLinkTarget: false }
+    }
+
+    // Audio and video elements
+    for (const type of ["audio", "video"] as const) {
+      const sourceElement = mainRegionHTML.querySelector(getQuerySelector(type, this.options))
+      const url = toAbsoluteURL(sourceElement?.getAttribute("src"), pageURL)
+      if (url) return { url, isLinkTarget: false }
+    }
+
+    // The link that Moodle shows for a link activity. Any other link on the page is not followed.
+    if (resource.type === "url") {
+      const linkElement = mainRegionHTML.querySelector(".urlworkaround a[href]")
+      const url = toAbsoluteURL(linkElement?.getAttribute("href"), pageURL)
+      if (url) return { url, isLinkTarget: true }
+    }
+
+    return undefined
+  }
+
   private async downloadFolder(resource: FolderResource) {
     if (this.isCancelled) return
 
@@ -430,6 +668,7 @@ export class Downloader {
     // Fetch the href to get the actual download URL
     const res = await fetch(href)
     const body = await res.text()
+    if (this.isCancelled) return
     const { document } = parseHTML(body)
 
     const baseURL = getMoodleBaseURL(res.url)
@@ -444,7 +683,9 @@ export class Downloader {
     if (downloadFolderAsZip && downloadButton !== null) {
       const downloadIdTag = getDownloadIdTag(document.body)
 
-      if (downloadIdTag === null) return
+      if (downloadIdTag === null) {
+        throw new Error("Folder download button without id")
+      }
       const downloadId = downloadIdTag.getAttribute("value")
       const downloadURL = `${baseURL}/mod/folder/download_folder.php?id=${downloadId}`
 
@@ -452,26 +693,34 @@ export class Downloader {
       await this.download(downloadURL, fileName, resource)
     } else {
       // Downloading folder content as individual files
-      const fileNodes = document.querySelectorAll<HTMLAnchorElement>(
+      // Outside of the main region there are other files, e.g. the site icon in the page head
+      const mainRegion = document.querySelector("#region-main") ?? document.body
+      const fileNodes = mainRegion.querySelectorAll<HTMLAnchorElement>(
         getQuerySelector("pluginfile", this.options)
       )
-      await this.removeFiles(1)
-
-      // Handle empty folders
-      if (fileNodes.length === 0) {
-        if (isDebug) {
-          await this.download("Debugging folder download", name, resource)
-        }
-        return
-      }
-
-      await this.addFiles(fileNodes.length)
 
       const cleanFolderName = sanitizeFileName(name)
+
+      // The folder itself is replaced by its files. An empty folder is just removed.
+      await this.replaceFile(fileNodes.length)
+
       for (const fileNode of Array.from(fileNodes)) {
-        const URLFileName = parseFileNameFromPluginFileURL(fileNode.href)
-        const fileName = `${cleanFolderName}{slash}${URLFileName}`
-        await this.download(fileNode.href, fileName, resource)
+        // Each file is counted on its own from here on
+        let fileURL = fileNode.getAttribute("href") ?? ""
+        try {
+          // Resolved here, because the HTML parser neither resolves relative links nor
+          // leaves encoded characters such as %2B alone
+          const absoluteURL = toAbsoluteURL(fileURL, res.url || href)
+          if (absoluteURL === undefined) {
+            throw new Error("Invalid file link in folder")
+          }
+          fileURL = absoluteURL
+          const URLFileName = parseFileNameFromPluginFileURL(fileURL)
+          const fileName = `${cleanFolderName}{slash}${URLFileName}`
+          await this.download(fileURL, fileName, resource)
+        } catch (err) {
+          await this.onFailure(err, fileURL)
+        }
       }
     }
   }
@@ -522,7 +771,7 @@ async function onDownload(message: DownloadMessage) {
 }
 
 chrome.downloads.onChanged.addListener(async (downloadDelta) => {
-  const { state, id } = downloadDelta
+  const { state, id, error } = downloadDelta
 
   if (state === undefined) return
 
@@ -536,13 +785,12 @@ chrome.downloads.onChanged.addListener(async (downloadDelta) => {
   }
 
   if (!downloader) {
-    // Not found => Reset the downloaders
-    downloaders = {}
+    // Some other download of the browser, which must not affect the running downloads
     return
   }
 
   if (state.current === "interrupted") {
-    await downloader.onInterrupted(id)
+    await downloader.onInterrupted(id, error?.current)
   }
 
   if (state.current === "complete") {

@@ -97,7 +97,11 @@ export async function sendLog(payload: LogPayloadData): Promise<void> {
   const { errorMessage } = payload
 
   const skipMessages = [
+    // A request that could not be made (offline, page closed, ...), in the wording of
+    // Chrome, Firefox and WebKit
     "Failed to fetch",
+    "NetworkError when attempting to fetch resource.",
+    "Load failed",
     "Download canceled by the user",
     "QUOTA_BYTES quota exceeded",
   ]
