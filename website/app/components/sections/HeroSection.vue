@@ -1,7 +1,7 @@
 <template>
   <section id="download" class="overflow-hidden">
     <div
-      class="page-container grid grid-cols-[minmax(0,1fr)] items-center gap-x-10 gap-y-10 pt-8 pb-12 sm:pt-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)] lg:pt-14 lg:pb-20"
+      class="page-container grid grid-cols-[minmax(0,1fr)] items-center gap-x-10 gap-y-10 pt-5 pb-12 sm:pt-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)] lg:pt-14 lg:pb-20"
     >
       <div>
         <p class="audience">
@@ -9,18 +9,20 @@
           Great for students and teachers
         </p>
         <h1
-          class="mt-6 text-[clamp(2.75rem,12.5vw,4.5rem)] leading-[0.96] font-black tracking-[-0.04em]"
+          class="mt-4 sm:mt-6 text-[clamp(2.75rem,12.5vw,4.5rem)] leading-[0.96] font-black tracking-[-0.04em]"
         >
           Every Moodle file.
           <span class="text-accent-display block">One click.</span>
         </h1>
-        <p class="text-muted mt-6 max-w-[30rem] text-lg sm:text-xl sm:leading-[1.55]">
-          The browser extension that downloads all the files of a Moodle course at once and sends
-          you a notification when something new has been added.
-        </p>
-        <StoreButtons class="mt-8" position="hero" />
-        <p class="text-muted mt-4 text-sm">Free and open source.</p>
-        <StoreRatings class="mt-8" />
+        <div class="max-sm:flex max-sm:flex-col">
+          <p class="text-muted mt-6 max-w-[30rem] text-lg sm:text-xl sm:leading-[1.55]">
+            The browser extension that downloads all the files of a Moodle course at once and sends
+            you a notification when something new has been added.
+          </p>
+          <StoreButtons class="mt-8" position="hero" />
+          <p class="text-muted mt-4 text-sm">Free and open source.</p>
+          <StoreRatings class="mt-5 max-sm:order-first sm:mt-8" />
+        </div>
       </div>
 
       <div class="visual">
