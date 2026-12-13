@@ -32,7 +32,6 @@
           <circle cx="50" cy="50" r="20" />
         </svg>
       </div>
-      <p v-else-if="showError" class="hint">An error has occured 😫</p>
       <p v-else-if="showSuccess" class="hint">
         Success! 🥳
         <br />
@@ -49,6 +48,9 @@
           required
           class="border-line bg-canvas focus:border-accent mt-4 block w-full resize-y rounded-xl border p-4 text-base transition-colors outline-none"
         />
+        <p v-if="showError" role="alert" class="text-accent mt-3 text-base">
+          Your feedback could not be sent. Please try again.
+        </p>
         <button data-umami-event="uninstall-feedback" class="btn btn-primary mt-4 w-full sm:w-auto">
           Submit
         </button>
@@ -97,8 +99,8 @@ const showError = ref(false)
 const showSuccess = ref(false)
 const formContent = ref("")
 
-function sendToLambda(path: string, body: object) {
-  return fetch(`https://api.moodlebuddy.com${path}`, {
+async function sendToLambda(path: string, body: object) {
+  const response = await fetch(`https://api.moodlebuddy.com${path}`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -106,6 +108,7 @@ function sendToLambda(path: string, body: object) {
     },
     body: JSON.stringify(body),
   })
+  if (!response.ok) throw new Error(`${path} failed with status ${response.status}`)
 }
 
 function sendEvent(event: string) {
@@ -124,16 +127,17 @@ function openExtensionStore() {
 async function submitForm() {
   if (formContent.value !== "") {
     showLoading.value = true
+    showError.value = false
     try {
-      await Promise.all([
-        sendEvent("feedback"),
-        sendToLambda("/feedback", {
-          subject: "Uninstall",
-          content: formContent.value,
-        }),
-      ])
+      await sendToLambda("/feedback", {
+        subject: "Uninstall",
+        content: formContent.value,
+      })
       showSuccess.value = true
+      // The feedback has arrived, so a failed analytics event must not turn it into an error.
+      sendEvent("feedback").catch((error) => console.error(error))
     } catch (error) {
+      // When the spinner is hidden, the form is shown again with the typed text still in it.
       showError.value = true
       console.error(error)
     } finally {
