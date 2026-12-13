@@ -7,16 +7,17 @@
         rel="noopener noreferrer"
         :data-umami-event="rating.event"
         data-umami-event-position="ratings"
-        class="border-line bg-surface hover:border-ink/40 block h-full rounded-xl border px-3.5 py-3.5 transition-colors sm:px-5 sm:py-4"
+        class="border-line bg-surface hover:border-ink/40 block h-full rounded-xl border p-3 max-[23rem]:px-2 transition-colors sm:px-5 sm:py-4"
       >
         <span
           class="flex items-center gap-2 text-[0.8125rem] leading-none font-semibold whitespace-nowrap sm:text-sm"
         >
           <img :src="rating.icon" alt="" width="16" height="16" class="size-4" />
-          {{ rating.store }}
+          <span class="sm:hidden">{{ rating.browser }}</span>
+          <span class="hidden sm:inline">{{ rating.store }}</span>
         </span>
-        <span class="mt-2.5 flex items-center gap-2.5">
-          <span class="font-display text-[2rem] leading-none font-black tracking-[-0.03em]">
+        <span class="mt-2.5 flex items-center gap-1.5 sm:gap-2.5">
+          <span class="font-display text-[1.75rem] sm:text-[2rem] leading-none font-black tracking-[-0.03em]">
             {{ rating.rating }}
             <span class="sr-only">out of 5 stars</span>
           </span>
@@ -31,10 +32,10 @@
         </span>
         <span
           v-if="rating.details.length > 0"
-          class="text-muted mt-2.5 flex flex-wrap gap-x-1.5 gap-y-1 text-[0.8125rem] leading-none font-medium sm:text-sm"
+          class="text-muted mt-2.5 flex flex-col sm:flex-row sm:flex-wrap gap-x-1.5 gap-y-1 text-[0.8125rem] leading-none font-medium sm:text-sm"
         >
           <span v-for="(detail, index) in rating.details" :key="detail" class="whitespace-nowrap">
-            <span v-if="index > 0" aria-hidden="true" class="mr-1">·</span>
+            <span v-if="index > 0" aria-hidden="true" class="mr-1 hidden sm:inline">·</span>
             {{ detail }}
           </span>
         </span>
@@ -53,6 +54,7 @@ const stats = useStoreStats()
 const STORES = [
   {
     id: "chrome",
+    browser: "Chrome",
     store: "Chrome Web Store",
     href: CHROME_STORE_URL,
     event: "chrome-download",
@@ -60,6 +62,7 @@ const STORES = [
   },
   {
     id: "firefox",
+    browser: "Firefox",
     store: "Firefox Add-ons",
     href: FIREFOX_STORE_URL,
     event: "firefox-download",
@@ -99,8 +102,8 @@ const ratings = computed(() =>
 
 .stars-row svg {
   flex: none;
-  width: 0.9rem;
-  height: 0.9rem;
+  width: clamp(0.7rem, 3.8vw, 0.9rem);
+  height: auto;
 }
 
 @media (min-width: 40rem) {
