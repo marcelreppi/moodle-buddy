@@ -214,6 +214,103 @@ export function parsePageLink(href: string): string {
   return `${url.origin}${url.pathname}${query ? `?${query}` : ""}`
 }
 
+function parseURL(href: string | null | undefined): URL | undefined {
+  try {
+    return href ? new URL(href) : undefined
+  } catch {
+    return undefined
+  }
+}
+
+const SITE_COURSE_ID = 1
+const COURSE_ID_IN_BODY_CLASS_REGEX = /(?:^|\s)course-(\d+)(?:\s|$)/
+const COURSE_ID_IN_SCRIPT_REGEX = /"courseId":(\d+)/
+
+function isIdOfCourse(id: string | undefined): id is string {
+  return id !== undefined && Number(id) > SITE_COURSE_ID
+}
+
+export function parseCourseId(document: Document): string | undefined {
+  const idInBodyClass = document.body?.className?.match(COURSE_ID_IN_BODY_CLASS_REGEX)?.[1]
+  if (isIdOfCourse(idInBodyClass)) {
+    return idInBodyClass
+  }
+
+  for (const script of Array.from(document.querySelectorAll("script"))) {
+    const idInScript = script.textContent?.match(COURSE_ID_IN_SCRIPT_REGEX)?.[1]
+    if (isIdOfCourse(idInScript)) {
+      return idInScript
+    }
+  }
+
+  return undefined
+}
+
+const COURSE_PAGE_PATH = "/course/view.php"
+const ID_PARAMETER = "id"
+const MOODLE_BASE_PATH_REGEX = /^(.*?)\/(?:course|mod)\//
+
+function getCourseLink(origin: string, coursePagePath: string, courseId: string): string {
+  return `${origin}${coursePagePath}?${ID_PARAMETER}=${courseId}`
+}
+
+// On course/view.php the id parameter is the course id. On course/section.php and on activity
+// pages it is not.
+function getCourseLinkOfCoursePage(pageURL: URL): string | undefined {
+  const pageId = pageURL.searchParams.get(ID_PARAMETER)
+  const isCoursePage = pageURL.pathname.endsWith(COURSE_PAGE_PATH)
+  if (!isCoursePage || !pageId) {
+    return undefined
+  }
+  return getCourseLink(pageURL.origin, pageURL.pathname, pageId)
+}
+
+function getCourseLinkOfCourseId(pageURL: URL, document: Document): string | undefined {
+  const moodleBasePath = pageURL.pathname.match(MOODLE_BASE_PATH_REGEX)?.[1]
+  const courseId = parseCourseId(document)
+  if (moodleBasePath === undefined || !courseId) {
+    return undefined
+  }
+  return getCourseLink(pageURL.origin, `${moodleBasePath}${COURSE_PAGE_PATH}`, courseId)
+}
+
+function getCourseLinkOfBreadcrumb(pageURL: URL, document: Document): string | undefined {
+  const navbar = document.querySelector(NAVBAR_SELECTOR)
+  const breadcrumbURL = parseURL(navbar && findCourseBreadcrumb(navbar)?.getAttribute("href"))
+  const breadcrumbId = breadcrumbURL?.searchParams.get(ID_PARAMETER)
+  const isSameSite = breadcrumbURL?.origin === pageURL.origin
+  if (!breadcrumbURL || !breadcrumbId || !isSameSite) {
+    return undefined
+  }
+  return getCourseLink(breadcrumbURL.origin, breadcrumbURL.pathname, breadcrumbId)
+}
+
+export function parseCourseLinkFromPage(document: Document, pageLink: string): string | undefined {
+  const pageURL = parseURL(pageLink)
+  if (!pageURL) {
+    return undefined
+  }
+
+  return (
+    getCourseLinkOfCoursePage(pageURL) ??
+    getCourseLinkOfCourseId(pageURL, document) ??
+    getCourseLinkOfBreadcrumb(pageURL, document)
+  )
+}
+
+const MODULE_TYPE_REGEX = /\/mod\/([^/]+)\//
+
+// "assign:7" for /mod/assign/view.php?id=7
+export function getModuleKey(href: string): string | undefined {
+  const url = parseURL(href)
+  const moduleType = url?.pathname.match(MODULE_TYPE_REGEX)?.[1]
+  const moduleId = url?.searchParams.get(ID_PARAMETER)
+  if (!moduleType || !moduleId) {
+    return undefined
+  }
+  return `${moduleType}:${moduleId}`
+}
+
 export function parseCourseLink(htmlString: string): string {
   const courseURLRegex = getURLRegex("course")
   const match = htmlString.match(courseURLRegex)

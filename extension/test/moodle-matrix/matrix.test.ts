@@ -559,6 +559,50 @@ for (const version of capturedVersions()) {
               expect((await model()).shortcut).toBe(seedCourse("topics").shortname)
             })
 
+            check(page, "sections", async () => {
+              const courseLink = urlOf("course-topics")
+              const coursePage = () => parse(loadPage(version.id, theme, "course-topics"))
+              const { sectionKey } = seededModule(manifest, "topics", module).module
+              const section = manifest.courses.topics.sections.find((s) => s.key === sectionKey)
+              const activityLink = parsePageLink(urlOf(page))
+
+              for (const numbering of [SECTION_NUMBERING.MOODLE, SECTION_NUMBERING.COURSE]) {
+                const course = new CoursePage(courseLink, coursePage(), {
+                  ...defaultExtensionOptions,
+                })
+                await course.scan(
+                  createMemoryPageStorage({
+                    options: defaultExtensionOptions,
+                    sectionNumbering: numbering,
+                  })
+                )
+                const onCoursePage = [...course.resources, ...course.activities].find(
+                  (item) => parsePageLink(item.href) === activityLink
+                )
+                expect(onCoursePage).toBeDefined()
+
+                const storage = createMemoryPageStorage({
+                  options: defaultExtensionOptions,
+                  sectionNumbering: numbering,
+                  documents: { [courseLink]: coursePage() },
+                })
+                const activity = new ActivityPage(activityLink, parse(html), {
+                  ...defaultExtensionOptions,
+                })
+                await activity.scan(storage)
+
+                expect(activity.resources.length).toBeGreaterThan(0)
+                for (const resource of activity.resources) {
+                  expect(resource.section).toBe(onCoursePage?.section)
+                  expect(resource.sectionIndex).toBe(onCoursePage?.sectionIndex)
+                  if (numbering === SECTION_NUMBERING.MOODLE) {
+                    expect(resource.sectionIndex).toBe((section?.num ?? NaN) + 1)
+                  }
+                }
+                expect(Object.keys(storage.courseData)).toEqual([activityLink])
+              }
+            })
+
             check(page, "embedded files", async () => {
               const scanned = await model()
               const byName = (a: { name: string }, b: { name: string }) =>

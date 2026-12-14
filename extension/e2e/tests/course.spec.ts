@@ -186,6 +186,70 @@ test.describe("activity page", () => {
       "Marine Biology 101/marking-rubric.pdf",
     ])
   })
+
+  test("saves the files into the section the course page lists the assignment in", async ({
+    extension,
+    moodle: site,
+  }) => {
+    const COURSE = "/course/view.php?id=101"
+    await extension.setOptions({
+      folderStructure: "CourseSectionFile",
+      prependSectionIndexToFolderName: true,
+    })
+    const page = await extension.openMoodlePage(ASSIGNMENT)
+    const popup = await extension.openPopup(page)
+    expect(await popup.waitForScan()).toBe(2)
+
+    const { resources } = await popup.scanResult()
+    expect(resources.map((r) => [r.name, r.section, r.sectionIndex])).toEqual([
+      ["marking-rubric.pdf", "Week 1: Plankton", 2],
+      ["essay-guidelines.pdf", "Week 1: Plankton", 2],
+    ])
+    expect(site.requestsTo(COURSE)).toHaveLength(1)
+    expect(Object.keys((await extension.storage()).courseData)).toEqual([moodle(ASSIGNMENT)])
+
+    await popup.download()
+    await extension.expectDownloads([
+      "Marine Biology 101/02_Week 1 Plankton/essay-guidelines.pdf",
+      "Marine Biology 101/02_Week 1 Plankton/marking-rubric.pdf",
+    ])
+
+    const scansBefore = (await extension.messages("SCAN_RESULT")).length
+    await extension.reload(page)
+    await expect
+      .poll(async () => (await extension.messages("SCAN_RESULT")).length)
+      .toBeGreaterThan(scansBefore)
+    expect(site.requestsTo(COURSE)).toHaveLength(1)
+  })
+
+  test("saves the files without a known section when the course page cannot be read", async ({
+    extension,
+    moodle: site,
+  }) => {
+    site.override("/course/view.php?id=101", { status: 500 })
+    await extension.setOptions({
+      folderStructure: "CourseSectionFile",
+      prependSectionIndexToFolderName: true,
+    })
+    const page = await extension.openMoodlePage(ASSIGNMENT)
+    const popup = await extension.openPopup(page)
+    expect(await popup.waitForScan()).toBe(2)
+
+    const { resources } = await popup.scanResult()
+    expect(resources.map((r) => [r.name, r.section, r.sectionIndex])).toEqual([
+      ["marking-rubric.pdf", "", 1],
+      ["essay-guidelines.pdf", "", 1],
+    ])
+    expect(
+      Object.keys(await extension.storage()).filter((key) => key.startsWith("courseContext:"))
+    ).toEqual([])
+
+    await popup.download()
+    await extension.expectDownloads([
+      "Marine Biology 101/01_Unknown Section/essay-guidelines.pdf",
+      "Marine Biology 101/01_Unknown Section/marking-rubric.pdf",
+    ])
+  })
 })
 
 test.describe("folder shown inline on the course page", () => {

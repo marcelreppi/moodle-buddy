@@ -11,6 +11,7 @@ import {
   PageDataMessage,
   SetBadgeMessage,
 } from "types"
+import { clearCourseContexts } from "../tracking/pageStorage"
 import defaultExtensionOptions from "@shared/defaultExtensionOptions"
 import { isDev } from "@shared/helpers"
 import {
@@ -186,11 +187,13 @@ chrome.runtime.onMessage.addListener(
         sendLog(logData)
         break
       case COMMANDS.CLEAR_COURSE_DATA:
+        await clearCourseContexts()
         await chrome.storage.local.set({
           courseData: {},
         } satisfies Partial<ExtensionStorage>)
         break
       case COMMANDS.RESET_STORAGE:
+        await clearCourseContexts()
         await chrome.storage.local.set({
           ...initialStorage,
         } satisfies Partial<ExtensionStorage>)

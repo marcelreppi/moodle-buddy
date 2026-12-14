@@ -14,6 +14,7 @@ import {
   SectionNumbering,
   getSectionIndexOfMoodleNumber,
 } from "@shared/sectionNumbering"
+import { CourseSections } from "../course-context/courseContext"
 import { PageStorage, chromePageStorage } from "../tracking/pageStorage"
 import {
   applyTracking,
@@ -37,7 +38,7 @@ class MoodlePage {
 
   resources: Resource[]
   activities: Activity[]
-  sectionIndices: Record<string, number>
+  protected sections = new CourseSections()
   sectionNumbering: SectionNumbering
 
   /** Files whose date could not be looked up in this scan. */
@@ -56,7 +57,6 @@ class MoodlePage {
 
     this.resources = []
     this.activities = []
-    this.sectionIndices = {}
     this.sectionNumbering = SECTION_NUMBERING.MOODLE
   }
 
@@ -76,24 +76,20 @@ class MoodlePage {
     return parser.parseSectionName(node, this.HTMLDocument, this.options)
   }
 
-  protected getSectionPosition(section: string): number {
-    if (this.sectionIndices[section] === undefined) {
-      this.sectionIndices[section] = Object.keys(this.sectionIndices).length
-    }
-
-    return this.sectionIndices[section] + 1
-  }
-
-  protected getSectionIndex(section: string, node: HTMLElement): number {
-    const position = this.getSectionPosition(section)
+  protected getSectionIndex(section: string, node: HTMLElement, href: string): number {
     const moodleNumber = parser.parseSectionNumber(node)
+    this.sections.recordItem(section, moodleNumber, href)
 
     const usesCourseNumbering = this.sectionNumbering === SECTION_NUMBERING.COURSE
     if (usesCourseNumbering || moodleNumber === undefined) {
-      return position
+      return this.sections.getPosition(section)
     }
     return getSectionIndexOfMoodleNumber(moodleNumber)
   }
+
+  protected async beforeDetection(storage: PageStorage): Promise<void> {}
+
+  protected async afterDetection(storage: PageStorage): Promise<void> {}
 
   /**
    * Asks Moodle when a file was last changed. Only done when the user wants updated files to
@@ -127,7 +123,7 @@ class MoodlePage {
     if (href === "") return
 
     const section = this.getSectionName(node)
-    const sectionIndex = this.getSectionIndex(section, node)
+    const sectionIndex = this.getSectionIndex(section, node, href)
     const resource: FileResource = {
       href,
       name: parser.parseFileNameFromNode(node),
@@ -152,7 +148,7 @@ class MoodlePage {
     if (detectedURLs.includes(href)) return
 
     const section = this.getSectionName(node)
-    const sectionIndex = this.getSectionIndex(section, node)
+    const sectionIndex = this.getSectionIndex(section, node, href)
     const resource: FileResource = {
       href,
       name: parser.parseFileNameFromPluginFileURL(href),
@@ -184,7 +180,7 @@ class MoodlePage {
     if (href === "") return
 
     const section = this.getSectionName(node)
-    const sectionIndex = this.getSectionIndex(section, node)
+    const sectionIndex = this.getSectionIndex(section, node, href)
     const resourceNode: FileResource = {
       href,
       name: parser.parseFileNameFromNode(node),
@@ -204,7 +200,7 @@ class MoodlePage {
     const href = parser.parseURLFromNode(node, "folder", this.options)
 
     const section = this.getSectionName(node)
-    const sectionIndex = this.getSectionIndex(section, node)
+    const sectionIndex = this.getSectionIndex(section, node, href)
     const resource: FolderResource = {
       href,
       name: parser.parseFileNameFromNode(node),
@@ -258,9 +254,9 @@ class MoodlePage {
       return
     }
 
-    const section = this.getSectionName(node)
-    const sectionIndex = this.getSectionIndex(section, node)
     const href = parser.parseURLFromNode(node, "activity", this.options)
+    const section = this.getSectionName(node)
+    const sectionIndex = this.getSectionIndex(section, node, href)
     if (href === "") return
 
     const activity: Activity = {
@@ -285,7 +281,7 @@ class MoodlePage {
   protected async detectResourcesAndActivities(options: ExtensionOptions): Promise<void> {
     this.resources = []
     this.activities = []
-    this.sectionIndices = {}
+    this.sections = new CourseSections()
     this.unknownLastModified = new Set()
 
     this.options = options
@@ -385,7 +381,9 @@ class MoodlePage {
     }
 
     this.sectionNumbering = await storage.getSectionNumbering()
+    await this.beforeDetection(storage)
     await this.detectResourcesAndActivities(await storage.getOptions())
+    await this.afterDetection(storage)
 
     // A file whose date could not be looked up this time is not reported as updated: it keeps
     // the date that is known from earlier scans.

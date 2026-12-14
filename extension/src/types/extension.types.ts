@@ -1,5 +1,5 @@
 import type { SectionNumbering } from "@shared/sectionNumbering"
-import { CourseData } from "./course.types"
+import { CourseContext, CourseData } from "./course.types"
 
 export type FolderStructure = "CourseFile" | "CourseSectionFile"
 
@@ -39,6 +39,8 @@ export interface ExtensionOptions {
 }
 
 export type StoredCourseData = Record<string, CourseData>
+
+export type CourseContextByCourseLink = Record<string, CourseContext>
 
 export interface ExtensionStorage {
   options: ExtensionOptions
