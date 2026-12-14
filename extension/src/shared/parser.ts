@@ -598,6 +598,18 @@ export function parseDeclaredSectionName(node: HTMLElement, document: Document):
   return ""
 }
 
+export const SECTION_SELECTOR = "li[id^='section-']"
+const SECTION_NUMBER_IN_ID_REGEX = /^section-(\d+)$/
+
+export function parseSectionNumber(node: HTMLElement): number | undefined {
+  const section = node.closest(SECTION_SELECTOR)
+  const sectionNumber = section?.id.match(SECTION_NUMBER_IN_ID_REGEX)?.[1]
+  if (sectionNumber === undefined) {
+    return undefined
+  }
+  return Number(sectionNumber)
+}
+
 export function getDownloadButton(node: HTMLElement): HTMLFormElement | null {
   return node.querySelector<HTMLFormElement>(`form[action$="/mod/folder/download_folder.php"]`)
 }

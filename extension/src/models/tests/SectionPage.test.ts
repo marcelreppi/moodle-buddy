@@ -2,6 +2,7 @@ import { parseHTML } from "linkedom"
 import { describe, expect, it } from "vitest"
 
 import defaultExtensionOptions from "@shared/defaultExtensionOptions"
+import { SECTION_NUMBERING, SectionNumbering } from "@shared/sectionNumbering"
 import { ExtensionStorage } from "types"
 import CoursePage from "../CoursePage"
 import SectionPage from "../SectionPage"
@@ -184,12 +185,14 @@ describe("SectionPage", () => {
         </li>`
     }
 
-    async function scanSections(link: string, body: string) {
+    async function scanSections(link: string, body: string, sectionNumbering?: SectionNumbering) {
       const { document } = parseHTML(`<html><body>${body}</body></html>`)
       const section = new SectionPage(link, document as unknown as Document, {
         ...defaultExtensionOptions,
       })
-      await section.scan(createMemoryPageStorage({ options: defaultExtensionOptions }))
+      await section.scan(
+        createMemoryPageStorage({ options: defaultExtensionOptions, sectionNumbering })
+      )
 
       return section.resources.map((r) => [r.name, r.section, r.sectionIndex])
     }
@@ -201,6 +204,33 @@ describe("SectionPage", () => {
         </li>
         ${items}
       </ol></div>`
+
+    it("numbers sections the same way in both numberings", async () => {
+      const body = `<div id="region-main"><ul class="topics">
+        <li id="section-0" class="section main" aria-label="General">
+          <ul>${file(1, "Syllabus")}</ul>
+        </li>
+        <li id="section-3" class="section main" aria-label="Week 3">
+          <ul>${file(2, "Slides")}</ul>
+        </li>
+      </ul></div>`
+
+      for (const numbering of [SECTION_NUMBERING.COURSE, SECTION_NUMBERING.MOODLE]) {
+        expect(await scanSections(`${courseLink}&section=3`, body, numbering)).toEqual([
+          ["Syllabus", "General", 1],
+          ["Slides", "Week 3", 4],
+        ])
+      }
+    })
+
+    it("never reports an invalid number when the page has no section element", async () => {
+      const body = `<div id="region-main"><ul>${file(1, "Slides")}</ul></div>`
+
+      for (const numbering of [SECTION_NUMBERING.COURSE, SECTION_NUMBERING.MOODLE]) {
+        const sections = await scanSections(`${courseLink}&section=3`, body, numbering)
+        expect(sections.map(([, , index]) => index)).toEqual([1])
+      }
+    })
 
     it("reports the general section that older versions show above the selected one", async () => {
       // Markup of Moodle 3.9 to 4.3
@@ -220,8 +250,8 @@ describe("SectionPage", () => {
       )
 
       expect(sections).toEqual([
-        ["Syllabus", "General", 0],
-        ["Lecture notes", "Week 3", 3],
+        ["Syllabus", "General", 1],
+        ["Lecture notes", "Week 3", 4],
       ])
     })
 
@@ -237,7 +267,7 @@ describe("SectionPage", () => {
         </ul></div>`
       )
 
-      expect(sections).toEqual([["Lecture notes", "Week 3", 3]])
+      expect(sections).toEqual([["Lecture notes", "Week 3", 4]])
     })
 
     it("reads the section title that Moodle 4.5 puts on the section and tells subsections apart", async () => {
@@ -267,8 +297,8 @@ describe("SectionPage", () => {
       )
 
       expect(sections).toEqual([
-        ["Lecture notes", "Theory & Practice", 3],
-        ["Exercise sheet", "Exercises", 9],
+        ["Lecture notes", "Theory & Practice", 4],
+        ["Exercise sheet", "Exercises", 10],
       ])
     })
 
@@ -285,7 +315,7 @@ describe("SectionPage", () => {
         </ul></div>`
       )
 
-      expect(sections).toEqual([["Lecture notes", "Mathematical Foundations", 3]])
+      expect(sections).toEqual([["Lecture notes", "Mathematical Foundations", 4]])
     })
   })
 })

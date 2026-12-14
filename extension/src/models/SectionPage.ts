@@ -1,5 +1,6 @@
 import { ExtensionOptions } from "types"
 import * as parser from "@shared/parser"
+import { getSectionIndexOfMoodleNumber } from "@shared/sectionNumbering"
 import CoursePage from "./CoursePage"
 
 class SectionPage extends CoursePage {
@@ -33,22 +34,19 @@ class SectionPage extends CoursePage {
   }
 
   /**
-   * The number Moodle gives the section an item is in.
-   *
    * A section page can show more than one section: the general section above the selected one
    * (before Moodle 4.4) and the subsections inside the selected one (since Moodle 4.5).
    */
   protected getSectionIndex(section: string, node: HTMLElement): number {
-    const sectionSelector = "li[id^='section-']"
     const sectionNode =
-      node.closest<HTMLElement>(sectionSelector) ??
-      this.HTMLDocument.querySelector<HTMLElement>(sectionSelector)
-    if (!sectionNode) return -1
+      node.closest<HTMLElement>(parser.SECTION_SELECTOR) ??
+      this.HTMLDocument.querySelector<HTMLElement>(parser.SECTION_SELECTOR)
+    const moodleNumber = sectionNode ? parser.parseSectionNumber(sectionNode) : undefined
 
-    const sectionId = sectionNode.id.split("-").pop()
-    if (!sectionId) return -1
-
-    return parseInt(sectionId, 10)
+    if (moodleNumber === undefined) {
+      return this.getSectionPosition(section)
+    }
+    return getSectionIndexOfMoodleNumber(moodleNumber)
   }
 }
 

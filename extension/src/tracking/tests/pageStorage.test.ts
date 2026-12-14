@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import defaultExtensionOptions from "@shared/defaultExtensionOptions"
+import { SECTION_NUMBERING } from "@shared/sectionNumbering"
 import { CourseData } from "types"
 import { chromePageStorage, createMemoryPageStorage } from "../pageStorage"
 
@@ -37,6 +38,57 @@ describe("chromePageStorage", () => {
 
     expect(local.courseData).toEqual({ "other-page": data, page: data })
     expect(await chromePageStorage.getPageData("page")).toEqual(data)
+  })
+})
+
+describe("section numbering", () => {
+  const withSectionNumbers = { ...defaultExtensionOptions, prependSectionIndexToFolderName: true }
+
+  function stubStorage(local: Record<string, unknown>) {
+    vi.stubGlobal("chrome", {
+      storage: {
+        local: {
+          get: vi.fn(async (keys: string[]) =>
+            Object.fromEntries(keys.filter((key) => key in local).map((key) => [key, local[key]]))
+          ),
+        },
+      },
+    })
+  }
+
+  it("is read from the storage", async () => {
+    stubStorage({ options: withSectionNumbers, sectionNumbering: SECTION_NUMBERING.MOODLE })
+    expect(await chromePageStorage.getSectionNumbering()).toBe(SECTION_NUMBERING.MOODLE)
+
+    stubStorage({ options: defaultExtensionOptions, sectionNumbering: SECTION_NUMBERING.COURSE })
+    expect(await chromePageStorage.getSectionNumbering()).toBe(SECTION_NUMBERING.COURSE)
+  })
+
+  it("follows the options when a storage of an older version has none", async () => {
+    stubStorage({ options: withSectionNumbers })
+    expect(await chromePageStorage.getSectionNumbering()).toBe(SECTION_NUMBERING.COURSE)
+
+    stubStorage({ options: defaultExtensionOptions })
+    expect(await chromePageStorage.getSectionNumbering()).toBe(SECTION_NUMBERING.MOODLE)
+
+    stubStorage({})
+    expect(await chromePageStorage.getSectionNumbering()).toBe(SECTION_NUMBERING.MOODLE)
+  })
+
+  it("can be set for the in-memory storage", async () => {
+    const options = defaultExtensionOptions
+    expect(await createMemoryPageStorage({ options }).getSectionNumbering()).toBe(
+      SECTION_NUMBERING.MOODLE
+    )
+    expect(
+      await createMemoryPageStorage({
+        options,
+        sectionNumbering: SECTION_NUMBERING.COURSE,
+      }).getSectionNumbering()
+    ).toBe(SECTION_NUMBERING.COURSE)
+    expect(
+      await createMemoryPageStorage({ options: withSectionNumbers }).getSectionNumbering()
+    ).toBe(SECTION_NUMBERING.COURSE)
   })
 })
 

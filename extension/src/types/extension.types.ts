@@ -1,3 +1,4 @@
+import type { SectionNumbering } from "@shared/sectionNumbering"
 import { CourseData } from "./course.types"
 
 export type FolderStructure = "CourseFile" | "CourseSectionFile"
@@ -48,6 +49,8 @@ export interface ExtensionStorage {
   totalDownloadedFiles: number
   rateHintLevel: number
   courseData: StoredCourseData
+  // Missing in a storage written by version 1.59 or before
+  sectionNumbering?: SectionNumbering
   /**
    * Timestamp of last background scan in milliseconds
    */

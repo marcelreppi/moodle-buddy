@@ -1,5 +1,6 @@
 import {
   CourseData,
+  ExtensionOptions,
   ExtensionStorage,
   StoredCourseData,
   EventMessage,
@@ -12,6 +13,11 @@ import {
 } from "types"
 import defaultExtensionOptions from "@shared/defaultExtensionOptions"
 import { isDev } from "@shared/helpers"
+import {
+  SECTION_NUMBERING,
+  getInitialSectionNumbering,
+  getSectionNumberingAfterOptionsChange,
+} from "@shared/sectionNumbering"
 import { uuidv4, setIcon, setBadgeText } from "./helpers"
 import { sendEvent, sendPageData, sendFeedback, sendLog } from "./tracker"
 import logger from "@shared/logger"
@@ -31,6 +37,7 @@ const initialStorage: ExtensionStorage = {
   totalDownloadedFiles: 0,
   rateHintLevel: 1,
   courseData: {},
+  sectionNumbering: SECTION_NUMBERING.MOODLE,
   lastBackgroundScanMillis: Date.now(),
 }
 
@@ -91,6 +98,7 @@ async function onUpdate() {
     ...localStorage,
     courseData: updatedCourseData,
     options: updatedOptions,
+    sectionNumbering: localStorage.sectionNumbering ?? getInitialSectionNumbering(localOptions),
   } satisfies ExtensionStorage)
 
   if (isDev) {
@@ -124,6 +132,27 @@ chrome.runtime.onInstalled.addListener(async (details) => {
 
   const { browserId } = await chrome.storage.local.get("browserId")
   chrome.runtime.setUninstallURL(`https://moodlebuddy.com/uninstall?browserId=${browserId}`)
+})
+
+const LOCAL_STORAGE_AREA = "local"
+
+async function updateSectionNumbering(changedOptions: ExtensionOptions) {
+  const { sectionNumbering } = (await chrome.storage.local.get(
+    "sectionNumbering"
+  )) as Partial<ExtensionStorage>
+  const updatedNumbering = getSectionNumberingAfterOptionsChange(sectionNumbering, changedOptions)
+  if (updatedNumbering !== sectionNumbering) {
+    await chrome.storage.local.set({
+      sectionNumbering: updatedNumbering,
+    } satisfies Partial<ExtensionStorage>)
+  }
+}
+
+chrome.storage.onChanged.addListener(async (changes, areaName) => {
+  const haveOptionsChanged = areaName === LOCAL_STORAGE_AREA && changes.options !== undefined
+  if (haveOptionsChanged) {
+    await updateSectionNumbering(changes.options.newValue)
+  }
 })
 
 chrome.runtime.onMessage.addListener(

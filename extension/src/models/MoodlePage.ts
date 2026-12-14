@@ -9,6 +9,11 @@ import {
 import * as parser from "@shared/parser"
 import { getMoodleBaseURL, getURLRegex } from "@shared/regexHelpers"
 import logger from "@shared/logger"
+import {
+  SECTION_NUMBERING,
+  SectionNumbering,
+  getSectionIndexOfMoodleNumber,
+} from "@shared/sectionNumbering"
 import { PageStorage, chromePageStorage } from "../tracking/pageStorage"
 import {
   applyTracking,
@@ -33,6 +38,7 @@ class MoodlePage {
   resources: Resource[]
   activities: Activity[]
   sectionIndices: Record<string, number>
+  sectionNumbering: SectionNumbering
 
   /** Files whose date could not be looked up in this scan. */
   private unknownLastModified = new Set<string>()
@@ -51,6 +57,7 @@ class MoodlePage {
     this.resources = []
     this.activities = []
     this.sectionIndices = {}
+    this.sectionNumbering = SECTION_NUMBERING.MOODLE
   }
 
   protected parsePageTitle(HTMLDocument: Document, options: ExtensionOptions): string {
@@ -69,12 +76,23 @@ class MoodlePage {
     return parser.parseSectionName(node, this.HTMLDocument, this.options)
   }
 
-  protected getSectionIndex(section: string, node: HTMLElement): number {
+  protected getSectionPosition(section: string): number {
     if (this.sectionIndices[section] === undefined) {
       this.sectionIndices[section] = Object.keys(this.sectionIndices).length
     }
 
     return this.sectionIndices[section] + 1
+  }
+
+  protected getSectionIndex(section: string, node: HTMLElement): number {
+    const position = this.getSectionPosition(section)
+    const moodleNumber = parser.parseSectionNumber(node)
+
+    const usesCourseNumbering = this.sectionNumbering === SECTION_NUMBERING.COURSE
+    if (usesCourseNumbering || moodleNumber === undefined) {
+      return position
+    }
+    return getSectionIndexOfMoodleNumber(moodleNumber)
   }
 
   /**
@@ -366,6 +384,7 @@ class MoodlePage {
       return
     }
 
+    this.sectionNumbering = await storage.getSectionNumbering()
     await this.detectResourcesAndActivities(await storage.getOptions())
 
     // A file whose date could not be looked up this time is not reported as updated: it keeps
