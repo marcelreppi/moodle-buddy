@@ -159,7 +159,6 @@
 
       <slot v-if="downloadInProgress" name="download-hint"></slot>
 
-      <!-- The progress bar is as wide as its container, which keeps it in line with the alert -->
       <div class="flex flex-col items-center w-5/6">
         <progress-bar
           v-if="downloadInProgress"
@@ -365,19 +364,30 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
   }
 
   if (command === COMMANDS.DOWNLOAD_PROGRESS) {
-    const progress = message as DownloadProgressMessage
-    const { completed, total, errors } = progress
-    if (!downloadInProgress.value) return
-    progressBar.value?.setProgress(total, completed, errors)
-    if (progress.failure) failures.value.push(progress.failure)
-    if (progress.loginRequired) {
-      loginRequired.value = true
-    }
+    onDownloadProgress(message as DownloadProgressMessage)
   }
 })
 
-// Initialize once on mount. Rendering a failure must not reset the current progress.
-watch(progressBar, (bar) => bar?.setProgress(selectedResources.value.length))
+function onDownloadProgress(progress: DownloadProgressMessage) {
+  // Messages of a download that was cancelled here still arrive for a moment
+  if (!downloadInProgress.value) {
+    return
+  }
+
+  const { completed, total, errors, failure } = progress
+  progressBar.value?.setProgress(total, completed, errors)
+  if (failure) {
+    failures.value.push(failure)
+  }
+  if (progress.loginRequired) {
+    loginRequired.value = true
+  }
+}
+
+// Only when the bar appears: a later rendering, e.g. of a failure, must not reset the progress
+watch(progressBar, (mountedProgressBar) => {
+  mountedProgressBar?.setProgress(selectedResources.value.length)
+})
 </script>
 
 <style scoped>

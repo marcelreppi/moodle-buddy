@@ -211,8 +211,10 @@ export function sanitizePathSegment(
   return limitLength(clean, maxLength, rules, isFileName)
 }
 
+export const FOLDER_SEPARATOR_PLACEHOLDER = "{slash}"
+
 function splitPath(path: string): { folders: string[]; fileName: string } {
-  const segments = path.split("{slash}").join("/").split("/")
+  const segments = path.split(FOLDER_SEPARATOR_PLACEHOLDER).join("/").split("/")
   const fileName = segments.pop() ?? ""
   return { folders: segments, fileName }
 }

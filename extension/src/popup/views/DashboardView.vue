@@ -14,8 +14,8 @@
           :key="course.link"
           :course="course"
           :download-state="downloadState[course.link]"
-          :failures="failures[course.link] ?? []"
-          :login-required="coursesRequiringLogin.has(course.link)"
+          :failures="getFailures(course)"
+          :login-required="isLoginRequired(course)"
           @mark-as-seen="sortCoursesByNewestResourcesAndActivities"
         />
       </div>
@@ -55,8 +55,37 @@ const progressBar = ref<InstanceType<typeof ProgressBar> | null>(null)
 const downloadAllInProgress = ref(false)
 // Stays after a download has ended, because the card of a course forgets its download
 const coursesRequiringLogin = reactive(new Set<string>())
-const failures = ref<Record<string, DownloadFailure[]>>({})
+const failuresByCourseLink = ref<Record<string, DownloadFailure[]>>({})
 let downloadState = reactive<Record<string, DownloadProgressMessage | undefined>>({})
+
+function getFailuresOfLink(courseLink: string): DownloadFailure[] {
+  return failuresByCourseLink.value[courseLink] ?? []
+}
+
+function getFailures(course: DashboardCourseData): DownloadFailure[] {
+  return getFailuresOfLink(course.link)
+}
+
+function isLoginRequired(course: DashboardCourseData): boolean {
+  return coursesRequiringLogin.has(course.link)
+}
+
+function rememberFailures(progress: DownloadProgressMessage) {
+  const { courseLink, failure, loginRequired } = progress
+
+  const isFirstMessageOfDownload = downloadState[courseLink] === undefined
+  if (isFirstMessageOfDownload) {
+    delete failuresByCourseLink.value[courseLink]
+    coursesRequiringLogin.delete(courseLink)
+  }
+
+  if (failure) {
+    failuresByCourseLink.value[courseLink] = [...getFailuresOfLink(courseLink), failure]
+  }
+  if (loginRequired) {
+    coursesRequiringLogin.add(courseLink)
+  }
+}
 
 const sortCoursesByNewestResourcesAndActivities = () => {
   const getTotalCourseUpdates = (course: DashboardCourseData) =>
@@ -92,7 +121,7 @@ async function onDownloadAll() {
   // Initialize download state
   downloadAllInProgress.value = true
   coursesRequiringLogin.clear()
-  failures.value = {}
+  failuresByCourseLink.value = {}
   Object.keys(downloadState).forEach((key) => {
     Object.assign(downloadState, { [key]: undefined })
   })
@@ -164,15 +193,8 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
 
   if (command === COMMANDS.DOWNLOAD_PROGRESS) {
     const downloadProgressMessage = message as DownloadProgressMessage
-    const { courseLink, failure } = downloadProgressMessage
-    if (!downloadState[courseLink]) delete failures.value[courseLink]
-    if (failure) {
-      const courseFailures = (failures.value[courseLink] ??= [])
-      courseFailures.push(failure)
-    }
-    downloadState[courseLink] = downloadProgressMessage
-    if (downloadProgressMessage.loginRequired) coursesRequiringLogin.add(courseLink)
-    else coursesRequiringLogin.delete(courseLink)
+    rememberFailures(downloadProgressMessage)
+    downloadState[downloadProgressMessage.courseLink] = downloadProgressMessage
 
     if (downloadProgressMessage.isDone) {
       setTimeout(

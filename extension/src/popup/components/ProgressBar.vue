@@ -24,8 +24,9 @@ const actionText: Record<Actions, string> = {
 }
 const MAX_PROGRESS = 100
 const DEFAULT_PROGRESS = 5
-// The number of files is not known before the first progress message
 const UNKNOWN_TOTAL = -1
+const DONE_TEXT = "Done!"
+const PENDING_TEXT = "Pending..."
 
 const props = withDefaults(
   defineProps<{
@@ -49,22 +50,46 @@ const errors = ref(0)
 const progress = ref(DEFAULT_PROGRESS)
 const done = ref(false)
 
-// Failed files leave the total, so together they are all the files that were attempted
-const countText = computed(() => {
-  if (total.value === UNKNOWN_TOTAL) return `${actionText[props.action]}...`
-  if (props.action === "scan") return `Scanning... ${completed.value}/${total.value}`
+const isTotalKnown = computed(() => total.value !== UNKNOWN_TOTAL)
+const isFinished = computed(() => progress.value === MAX_PROGRESS)
+const hasErrors = computed(() => errors.value > 0)
 
-  const downloaded = `${completed.value} of ${total.value + errors.value} downloaded`
-  if (errors.value === 0) return downloaded
-  return `${downloaded} · ${errors.value} failed`
+const scanCountText = computed(() => {
+  return `${actionText.scan}... ${completed.value}/${total.value}`
+})
+
+const downloadCountText = computed(() => {
+  // A failed file is taken out of the total, so both together are all the files
+  const attempted = total.value + errors.value
+  const downloadedText = `${completed.value} of ${attempted} downloaded`
+  if (!hasErrors.value) {
+    return downloadedText
+  }
+  return `${downloadedText} · ${errors.value} failed`
+})
+
+const countTextByAction: Record<Actions, () => string> = {
+  scan: () => scanCountText.value,
+  download: () => downloadCountText.value,
+}
+
+const countText = computed(() => {
+  if (!isTotalKnown.value) {
+    return `${actionText[props.action]}...`
+  }
+  return countTextByAction[props.action]()
 })
 
 const progressText = computed(() => {
-  if (progress.value === MAX_PROGRESS) {
-    // Without failures there is nothing more to say
-    return errors.value === 0 ? "Done!" : `Done! ${countText.value}`
+  if (isFinished.value && hasErrors.value) {
+    return `${DONE_TEXT} ${countText.value}`
   }
-  if (props.isPending) return "Pending..."
+  if (isFinished.value) {
+    return DONE_TEXT
+  }
+  if (props.isPending) {
+    return PENDING_TEXT
+  }
   return countText.value
 })
 

@@ -1,5 +1,5 @@
 import { DOWNLOAD_FAILURE, DownloadFailure, DownloadFailureReason } from "@shared/downloadFailure"
-import { interruptionReason, requestFailureReason } from "./downloadFailure"
+import { getInterruptionFailureReason, getRequestFailureReason } from "./downloadFailure"
 import pLimit, { LimitFunction } from "p-limit"
 import { parseHTML } from "linkedom"
 
@@ -31,7 +31,12 @@ import {
   sanitizeLongFileName,
   padNumber,
 } from "./helpers"
-import { FileNameRules, sanitizeFilePath, toPlainFilePath } from "./fileNames"
+import {
+  FOLDER_SEPARATOR_PLACEHOLDER,
+  FileNameRules,
+  sanitizeFilePath,
+  toPlainFilePath,
+} from "./fileNames"
 import { sendLog, sendDownloadData } from "./tracker"
 import logger from "@shared/logger"
 import { COMMANDS } from "@shared/constants"
@@ -120,19 +125,56 @@ interface RunningDownload {
   name: string
 }
 
-function resolutionFailureReason(reason: UnresolvedFileError["reason"]): DownloadFailureReason {
-  switch (reason) {
-    case NO_FILE_REASON.LOGIN_PAGE:
-      return DOWNLOAD_FAILURE.LOGIN_REQUIRED
-    case "HTTP 404":
-    case "HTTP 410":
-      return DOWNLOAD_FAILURE.NOT_FOUND
-    case "HTTP 401":
-    case "HTTP 403":
-      return DOWNLOAD_FAILURE.ACCESS_DENIED
+const HTTP_REASON_PREFIX = "HTTP "
+type HttpStatusReason = `${typeof HTTP_REASON_PREFIX}${number}`
+type UnresolvedFileReason = NoFileReason | HttpStatusReason
+
+const HTTP_STATUS = {
+  UNAUTHORIZED: 401,
+  FORBIDDEN: 403,
+  NOT_FOUND: 404,
+  GONE: 410,
+} as const
+const NOT_FOUND_STATUSES: number[] = [HTTP_STATUS.NOT_FOUND, HTTP_STATUS.GONE]
+const ACCESS_DENIED_STATUSES: number[] = [HTTP_STATUS.UNAUTHORIZED, HTTP_STATUS.FORBIDDEN]
+
+function getHttpStatusReason(status: number): HttpStatusReason {
+  return `${HTTP_REASON_PREFIX}${status}`
+}
+
+function getHttpStatus(reason: UnresolvedFileReason): number | undefined {
+  if (!reason.startsWith(HTTP_REASON_PREFIX)) {
+    return undefined
   }
-  if (reason.startsWith("HTTP ")) return DOWNLOAD_FAILURE.SERVER
+  return Number(reason.slice(HTTP_REASON_PREFIX.length))
+}
+
+function getHttpFailureReason(status: number): DownloadFailureReason {
+  if (NOT_FOUND_STATUSES.includes(status)) {
+    return DOWNLOAD_FAILURE.NOT_FOUND
+  }
+  if (ACCESS_DENIED_STATUSES.includes(status)) {
+    return DOWNLOAD_FAILURE.ACCESS_DENIED
+  }
+  return DOWNLOAD_FAILURE.SERVER
+}
+
+function getResolutionFailureReason(reason: UnresolvedFileReason): DownloadFailureReason {
+  if (reason === NO_FILE_REASON.LOGIN_PAGE) {
+    return DOWNLOAD_FAILURE.LOGIN_REQUIRED
+  }
+
+  const httpStatus = getHttpStatus(reason)
+  if (httpStatus !== undefined) {
+    return getHttpFailureReason(httpStatus)
+  }
+
   return DOWNLOAD_FAILURE.WEB_PAGE
+}
+
+function getDisplayName(fileName: string, resource: Resource): string {
+  const nameWithoutFolders = fileName.split(FOLDER_SEPARATOR_PLACEHOLDER).pop()
+  return nameWithoutFolders || resource.name
 }
 
 interface ResolvedFile {
@@ -142,9 +184,9 @@ interface ResolvedFile {
 
 // A file request did not lead to a file
 class UnresolvedFileError extends Error {
-  readonly reason: NoFileReason | `HTTP ${number}`
+  readonly reason: UnresolvedFileReason
 
-  constructor(reason: NoFileReason | `HTTP ${number}`) {
+  constructor(reason: UnresolvedFileReason) {
     super(`Could not resolve file: ${reason}`)
     this.reason = reason
   }
@@ -320,7 +362,7 @@ export class Downloader {
     const errorMessage = `Got a web page instead of the file: ${reason}`
     logger.error(errorMessage)
     sendLog({ errorMessage, url: file.url })
-    await this.onError({ name: file.name, reason: resolutionFailureReason(reason) })
+    await this.onError({ name: file.name, reason: getResolutionFailureReason(reason) })
   }
 
   // Deletes what the browser saved for a download and takes it out of the download list
@@ -347,12 +389,17 @@ export class Downloader {
     this.fileCount--
     this.inProgress.delete(id)
 
-    if (this.isCancelled) return this.onUpdate()
-    await this.onUpdate({ name: file.name, reason: interruptionReason(reason) })
+    if (this.isCancelled) {
+      await this.onUpdate()
+      return
+    }
+    await this.onUpdate({ name: file.name, reason: getInterruptionFailureReason(reason) })
   }
 
   private async onError(failure: DownloadFailure) {
-    if (failure.reason === DOWNLOAD_FAILURE.LOGIN_REQUIRED) this.loginRequired = true
+    if (failure.reason === DOWNLOAD_FAILURE.LOGIN_REQUIRED) {
+      this.loginRequired = true
+    }
     this.errorCount++
     this.fileCount--
     await this.onUpdate(failure)
@@ -368,13 +415,22 @@ export class Downloader {
 
     const errorMessage = err instanceof Error ? err.message : String(err)
     sendLog({ errorMessage, url, fileName })
+    await this.onError({ name, reason: this.getFailureReason(err, fileName) })
+  }
+
+  private getFailureReason(err: unknown, fileName?: string): DownloadFailureReason {
     if (err instanceof UnresolvedFileError) {
-      return this.onError({ name, reason: resolutionFailureReason(err.reason) })
+      return getResolutionFailureReason(err.reason)
     }
-    if (fileName && isFileNameError(err)) {
-      return this.onError({ name, reason: DOWNLOAD_FAILURE.SAVE_FAILED })
+
+    const hasFileName = fileName !== undefined && fileName !== ""
+    const isRejectedFileName = hasFileName && isFileNameError(err)
+    if (isRejectedFileName) {
+      return DOWNLOAD_FAILURE.SAVE_FAILED
     }
-    await this.onError({ name, reason: requestFailureReason(errorMessage) })
+
+    const errorMessage = err instanceof Error ? err.message : String(err)
+    return getRequestFailureReason(errorMessage)
   }
 
   private async start() {
@@ -474,9 +530,17 @@ export class Downloader {
       }
     }
 
-    // A batch can end before any browser download starts, e.g. when every link is missing.
-    if (this.isDone() && downloaders[this.id] === this) delete downloaders[this.id]
+    this.unregisterWhenDone()
     this.sendProgress(failure)
+  }
+
+  // A download can end before the browser saves anything, e.g. when every link is missing.
+  // It has to make room then too, or the same course cannot be downloaded again.
+  private unregisterWhenDone() {
+    const isStillRegistered = downloaders[this.id] === this
+    if (this.isDone() && isStillRegistered) {
+      delete downloaders[this.id]
+    }
   }
 
   private sendProgress(failure?: DownloadFailure) {
@@ -510,7 +574,7 @@ export class Downloader {
   private async download(href: string, fileName: string, resource: FileResource | FolderResource) {
     if (this.isCancelled) return
 
-    const name = fileName.split("{slash}").pop() || resource.name
+    const name = getDisplayName(fileName, resource)
     let filePath: string
     try {
       filePath = this.buildFilePath(fileName, resource)
@@ -658,7 +722,7 @@ export class Downloader {
     let { name: fileName } = resource
     if (partOfFolder) {
       const folderName = sanitizeFileName(partOfFolder)
-      fileName = `${folderName}{slash}${fileName}`
+      fileName = `${folderName}${FOLDER_SEPARATOR_PLACEHOLDER}${fileName}`
     }
 
     await this.download(href, fileName, resource)
@@ -711,7 +775,7 @@ export class Downloader {
     }
 
     if (!res.ok) {
-      throw new UnresolvedFileError(`HTTP ${res.status}`)
+      throw new UnresolvedFileError(getHttpStatusReason(res.status))
     }
 
     // Sometimes (e.g. for images) Moodle returns HTML with the file embedded
@@ -739,7 +803,7 @@ export class Downloader {
     res.body?.cancel().catch(() => {})
 
     if (!res.ok) {
-      throw new UnresolvedFileError(`HTTP ${res.status}`)
+      throw new UnresolvedFileError(getHttpStatusReason(res.status))
     }
 
     if (url.match(pluginFileURLRegex)) {
@@ -876,10 +940,11 @@ export class Downloader {
           }
           fileURL = absoluteURL
           const URLFileName = parseFileNameFromPluginFileURL(fileURL)
-          const fileName = `${cleanFolderName}{slash}${URLFileName}`
+          const fileName = `${cleanFolderName}${FOLDER_SEPARATOR_PLACEHOLDER}${URLFileName}`
           await this.download(fileURL, fileName, resource)
         } catch (err) {
-          await this.onFailure(err, fileURL, fileNode.textContent?.trim() || resource.name)
+          const linkText = fileNode.textContent?.trim()
+          await this.onFailure(err, fileURL, linkText || resource.name)
         }
       }
     }

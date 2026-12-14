@@ -13,9 +13,8 @@ export const DOWNLOAD_FAILURE = {
 
 export type DownloadFailureReason = (typeof DOWNLOAD_FAILURE)[keyof typeof DOWNLOAD_FAILURE]
 
-// What the popup tells the user about each reason. Kept here and not in the Vue component,
-// because the type check (tsc) does not read Vue files: a new reason without a text is a type
-// error right away.
+// Not in the Vue component, because tsc does not read Vue files: here a reason without a text
+// is a type error
 export const DOWNLOAD_FAILURE_EXPLANATION: Record<DownloadFailureReason, string> = {
   LOGIN_REQUIRED: "Login required.",
   NOT_FOUND: "The file could not be found.",
