@@ -3,6 +3,20 @@
 - Do not add explicit Vue component `name` blocks in Nuxt components unless there is a concrete need. Nuxt already infers component names from file paths.
 - Do not put key-value parameters in URL fragments. Use regular query parameters unless the user explicitly asks otherwise.
 
+## Code style
+
+- No magic numbers or strings. Give them a named constant that says what they mean.
+- A constant object (like `COMMANDS`) has UPPER_SNAKE_CASE keys, and each value is the same as its key.
+- A function name says what it returns. A function that returns a boolean reads as a question (`isLoginPage`, `hasWebPageExtension`).
+- No nested ternaries. Use early returns or a small named function instead.
+- Do not check the same condition twice. Restructure the data so the check is not needed, for example by keeping related values in one map instead of two.
+- Keep handlers short. Move a separate step into a method with a name that says what it does.
+- Prefer slightly more verbose code with very clear variable and function names that reads much easier and straight-forward.
+- Extract the condition of a longer if statement into boolean variables with clear names.
+- Generally prefer if statements with brackets rather than one-liners. Very short one-liners up to roughly 30 characters are acceptable.
+- Try to avoid complex logic or fallbacks inside HTML templates (Vue, TSX, etc.).
+- Avoid comments at all cost, especially for obvious things. Let variable and function names speak for themselves. Only add comments for weird edge cases or special additional context.
+
 ## Changing things safely
 
 The extension is used by many students on many different Moodle installations. Treat every change as one that can break it for them.
