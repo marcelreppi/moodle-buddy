@@ -29,8 +29,8 @@ jobs:
     outputs:
       versions: ${{ steps.select.outputs.versions }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - id: select
@@ -62,8 +62,8 @@ jobs:
         shell: bash
         working-directory: extension
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -137,7 +137,7 @@ jobs:
 
       - name: Upload the fresh capture
         if: always() && steps.capture.outputs.id != ''
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: moodle-matrix-${{ steps.capture.outputs.id }}
           path: |
