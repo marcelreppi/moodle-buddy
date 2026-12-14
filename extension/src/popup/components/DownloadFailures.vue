@@ -29,7 +29,7 @@
             v-if="reason !== DOWNLOAD_FAILURE.LOGIN_REQUIRED || groups.size > 1"
             class="font-medium"
           >
-            {{ explanations[reason] }}
+            {{ DOWNLOAD_FAILURE_EXPLANATION[reason] }}
           </p>
           <ul class="pl-4 list-disc text-xs">
             <li v-for="(name, index) in names" :key="index" class="break-all">
@@ -47,24 +47,12 @@ import { ExclamationTriangleIcon } from "@heroicons/vue/24/outline"
 import { computed } from "vue"
 import {
   DOWNLOAD_FAILURE,
+  DOWNLOAD_FAILURE_EXPLANATION,
   type DownloadFailure,
   type DownloadFailureReason,
 } from "@shared/downloadFailure"
 
 const props = defineProps<{ failures: DownloadFailure[]; loginRequired: boolean }>()
-
-const explanations: Record<DownloadFailureReason, string> = {
-  LOGIN_REQUIRED: "Login required.",
-  NOT_FOUND: "The file could not be found.",
-  ACCESS_DENIED: "The server denied access.",
-  WEB_PAGE: "The link returned a web page instead of a file.",
-  NETWORK: "The connection failed. Check your network and try again.",
-  SERVER: "The server could not deliver the file.",
-  NO_SPACE: "Free up some disk space and try again.",
-  SAVE_FAILED: "The browser could not save the file.",
-  CANCELLED: "The download was cancelled in the browser.",
-  UNKNOWN: "The download failed. Try opening the file in Moodle.",
-}
 
 const groups = computed(() => {
   const result = new Map<DownloadFailureReason, string[]>()

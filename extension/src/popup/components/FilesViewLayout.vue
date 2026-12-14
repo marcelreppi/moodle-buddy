@@ -159,28 +159,31 @@
 
       <slot v-if="downloadInProgress" name="download-hint"></slot>
 
-      <progress-bar
-        v-if="downloadInProgress"
-        ref="progressBar"
-        action="download"
-        :on-done="onDownloadFinished"
-        :on-cancel="onDownloadCancel"
-      ></progress-bar>
+      <!-- The progress bar is as wide as its container, which keeps it in line with the alert -->
+      <div class="flex flex-col items-center w-5/6">
+        <progress-bar
+          v-if="downloadInProgress"
+          ref="progressBar"
+          action="download"
+          :on-done="onDownloadFinished"
+          :on-cancel="onDownloadCancel"
+        ></progress-bar>
 
-      <button
-        v-if="!downloadInProgress"
-        class="mt-5 btn btn-primary"
-        :disabled="disableDownload"
-        @click="onDownload"
-      >
-        Download
-      </button>
+        <button
+          v-if="!downloadInProgress"
+          class="mt-5 btn btn-primary"
+          :disabled="disableDownload"
+          @click="onDownload"
+        >
+          Download
+        </button>
 
-      <download-failures
-        :failures="failures"
-        :login-required="loginRequired"
-        class="w-full"
-      ></download-failures>
+        <download-failures
+          :failures="failures"
+          :login-required="loginRequired"
+          class="w-full"
+        ></download-failures>
+      </div>
     </div>
 
     <detail-overlay
