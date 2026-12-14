@@ -227,6 +227,15 @@ describe("course name and short name from the breadcrumb", () => {
     expect(read(document)).toEqual(["Physics 1", "PHY1"])
   })
 
+  it("does not take a category or the dashboard for the course", () => {
+    const document = createDocument(`
+      <li><a href="https://moodle.example.edu/course/index.php?categoryid=3">Physics</a></li>
+      <li><span data-section-name-for="12">Week 3</span></li>
+    `)
+
+    expect(read(document)).toEqual(["Unknown Course", "Unknown Shortcut"])
+  })
+
   it("keeps reading the first item of a trail without a link to the course", () => {
     const document = createDocument(`
       <li><a title="Physics 1">PHY1</a></li>

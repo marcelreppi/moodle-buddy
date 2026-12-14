@@ -17,6 +17,10 @@ export function isCourseTilesFormat(document: Document): boolean {
  * Custom selectors are typed in by the user. An invalid selector is treated like one that
  * matches nothing so that it cannot break the scan.
  */
+const UNKNOWN_COURSE_SHORTCUT = "Unknown Shortcut"
+const NAVBAR_SELECTOR = "#page-navbar"
+const BREADCRUMB_LINK_SELECTOR = "li a"
+
 function queryCustomSelector(root: ParentNode, selector: string): Element | null {
   try {
     return root.querySelector(selector)
@@ -44,7 +48,7 @@ export function parseCourseShortcut(document: Document, options: ExtensionOption
     }
   }
 
-  return "Unknown Shortcut"
+  return UNKNOWN_COURSE_SHORTCUT
 }
 
 export function parseCourseNameFromCoursePage(
@@ -107,7 +111,7 @@ export function parseCourseNameFromCoursePage(
   }
 
   const shortcut = parseCourseShortcut(document, options)
-  if (shortcut !== "" && shortcut !== "Unknown Shortcut") {
+  if (shortcut !== "" && shortcut !== UNKNOWN_COURSE_SHORTCUT) {
     return shortcut
   }
 
@@ -125,6 +129,14 @@ function findCourseBreadcrumb(navbar: Element): Element | null {
   return (
     links.find((link) => /\/course\/view\.php\?id=\d/.test(link.getAttribute("href") ?? "")) ?? null
   )
+}
+
+// Without a link to the course, the first breadcrumb is only the course when it has the course
+// name as its title. Otherwise it is a category, the dashboard or the section.
+function findFirstBreadcrumbWithTitle(navbar: Element): Element | null {
+  const firstBreadcrumb = navbar.querySelector(BREADCRUMB_LINK_SELECTOR)
+  const hasTitle = Boolean(firstBreadcrumb?.getAttribute("title")?.trim())
+  return hasTitle ? firstBreadcrumb : null
 }
 
 export function parseCourseNameFromNavBar(document: Document, options: ExtensionOptions): string {
@@ -165,17 +177,13 @@ export function parseCourseShortcutFromNavBar(
     }
   }
 
-  const navbar = document.querySelector("#page-navbar")
-  const breadcrumbs = navbar?.querySelectorAll("li")
-  if (navbar && breadcrumbs && breadcrumbs.length > 0) {
-    const courseBreadcrumb = findCourseBreadcrumb(navbar)?.closest("li") ?? breadcrumbs[0]
-    const textContent = courseBreadcrumb?.textContent?.trim()
-    if (textContent) {
-      return textContent
-    }
+  const navbar = document.querySelector(NAVBAR_SELECTOR)
+  if (!navbar) {
+    return UNKNOWN_COURSE_SHORTCUT
   }
 
-  return "Unknown Course Shortcut"
+  const courseBreadcrumb = findCourseBreadcrumb(navbar) ?? findFirstBreadcrumbWithTitle(navbar)
+  return courseBreadcrumb?.textContent?.trim() || UNKNOWN_COURSE_SHORTCUT
 }
 
 export function parsePageTitle(document: Document, options: ExtensionOptions): string {
