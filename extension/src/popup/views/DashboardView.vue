@@ -14,6 +14,8 @@
           :key="course.link"
           :course="course"
           :download-state="downloadState[course.link]"
+          :failures="getFailures(course)"
+          :login-required="isLoginRequired(course)"
           @mark-as-seen="sortCoursesByNewestResourcesAndActivities"
         />
       </div>
@@ -24,7 +26,6 @@
       >
         Download all
       </button>
-      <login-required-hint v-if="loginRequired" class="w-5/6 mt-3"></login-required-hint>
     </template>
   </div>
 </template>
@@ -40,8 +41,8 @@ import {
   Message,
   ScanInProgressMessage,
 } from "@types"
+import type { DownloadFailure } from "@shared/downloadFailure"
 import CourseCard from "../components/CourseCard.vue"
-import LoginRequiredHint from "../components/LoginRequiredHint.vue"
 import ProgressBar from "../components/ProgressBar.vue"
 import { activeTab } from "../state"
 import logger from "@shared/logger"
@@ -53,8 +54,38 @@ const progressBar = ref<InstanceType<typeof ProgressBar> | null>(null)
 
 const downloadAllInProgress = ref(false)
 // Stays after a download has ended, because the card of a course forgets its download
-const loginRequired = ref(false)
+const coursesRequiringLogin = reactive(new Set<string>())
+const failuresByCourseLink = ref<Record<string, DownloadFailure[]>>({})
 let downloadState = reactive<Record<string, DownloadProgressMessage | undefined>>({})
+
+function getFailuresOfLink(courseLink: string): DownloadFailure[] {
+  return failuresByCourseLink.value[courseLink] ?? []
+}
+
+function getFailures(course: DashboardCourseData): DownloadFailure[] {
+  return getFailuresOfLink(course.link)
+}
+
+function isLoginRequired(course: DashboardCourseData): boolean {
+  return coursesRequiringLogin.has(course.link)
+}
+
+function rememberFailures(progress: DownloadProgressMessage) {
+  const { courseLink, failure, loginRequired } = progress
+
+  const isFirstMessageOfDownload = downloadState[courseLink] === undefined
+  if (isFirstMessageOfDownload) {
+    delete failuresByCourseLink.value[courseLink]
+    coursesRequiringLogin.delete(courseLink)
+  }
+
+  if (failure) {
+    failuresByCourseLink.value[courseLink] = [...getFailuresOfLink(courseLink), failure]
+  }
+  if (loginRequired) {
+    coursesRequiringLogin.add(courseLink)
+  }
+}
 
 const sortCoursesByNewestResourcesAndActivities = () => {
   const getTotalCourseUpdates = (course: DashboardCourseData) =>
@@ -89,7 +120,8 @@ async function onDownloadAll() {
 
   // Initialize download state
   downloadAllInProgress.value = true
-  loginRequired.value = false
+  coursesRequiringLogin.clear()
+  failuresByCourseLink.value = {}
   Object.keys(downloadState).forEach((key) => {
     Object.assign(downloadState, { [key]: undefined })
   })
@@ -161,14 +193,8 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
 
   if (command === COMMANDS.DOWNLOAD_PROGRESS) {
     const downloadProgressMessage = message as DownloadProgressMessage
-    logger.debug(`Download progress ${downloadProgressMessage.courseName}`, downloadProgressMessage)
-    Object.assign(downloadState, {
-      [downloadProgressMessage.courseLink]: downloadProgressMessage,
-    })
-
-    if (downloadProgressMessage.loginRequired) {
-      loginRequired.value = true
-    }
+    rememberFailures(downloadProgressMessage)
+    downloadState[downloadProgressMessage.courseLink] = downloadProgressMessage
 
     if (downloadProgressMessage.isDone) {
       setTimeout(

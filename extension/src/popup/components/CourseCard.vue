@@ -36,7 +36,6 @@
       action="download"
       :cancelable="false"
       :is-pending="downloadState?.isPending"
-      class="w-5/6"
     ></progress-bar>
 
     <div v-else-if="hasUpdates">
@@ -88,6 +87,7 @@
       </div>
       <div v-else>No new updates</div>
     </div>
+    <download-failures :failures="failures" :login-required="loginRequired"></download-failures>
   </div>
 </template>
 
@@ -107,6 +107,8 @@ import useNavigation from "../composables/useNavigation"
 import { activeTab, options } from "../state"
 import ArrowTopRightOnSquareIcon from "@heroicons/vue/24/outline/ArrowTopRightOnSquareIcon"
 import CheckIcon from "@heroicons/vue/24/outline/CheckIcon"
+import type { DownloadFailure } from "@shared/downloadFailure"
+import DownloadFailures from "./DownloadFailures.vue"
 import ProgressBar from "./ProgressBar.vue"
 import { COMMANDS } from "@shared/constants"
 import { ArrowDownTrayIcon } from "@heroicons/vue/24/outline"
@@ -123,6 +125,8 @@ useTippy(openCourseButton, { content: "Open course" })
 const props = defineProps<{
   course: DashboardCourseData
   downloadState?: DownloadProgressMessage
+  failures: DownloadFailure[]
+  loginRequired: boolean
 }>()
 
 const emit = defineEmits<{

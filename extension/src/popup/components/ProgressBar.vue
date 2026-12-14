@@ -24,6 +24,9 @@ const actionText: Record<Actions, string> = {
 }
 const MAX_PROGRESS = 100
 const DEFAULT_PROGRESS = 5
+const UNKNOWN_TOTAL = -1
+const DONE_TEXT = "Done!"
+const PENDING_TEXT = "Pending..."
 
 const props = withDefaults(
   defineProps<{
@@ -41,31 +44,53 @@ const props = withDefaults(
   }
 )
 
-const total = ref(-1)
+const total = ref(UNKNOWN_TOTAL)
 const completed = ref(0)
 const errors = ref(0)
 const progress = ref(DEFAULT_PROGRESS)
 const done = ref(false)
 
+const isTotalKnown = computed(() => total.value !== UNKNOWN_TOTAL)
+const isFinished = computed(() => progress.value === MAX_PROGRESS)
+const hasErrors = computed(() => errors.value > 0)
+
+const scanCountText = computed(() => {
+  return `${actionText.scan}... ${completed.value}/${total.value}`
+})
+
+const downloadCountText = computed(() => {
+  // A failed file is taken out of the total, so both together are all the files
+  const attempted = total.value + errors.value
+  const downloadedText = `${completed.value} of ${attempted} downloaded`
+  if (!hasErrors.value) {
+    return downloadedText
+  }
+  return `${downloadedText} · ${errors.value} failed`
+})
+
+const countTextByAction: Record<Actions, () => string> = {
+  scan: () => scanCountText.value,
+  download: () => downloadCountText.value,
+}
+
+const countText = computed(() => {
+  if (!isTotalKnown.value) {
+    return `${actionText[props.action]}...`
+  }
+  return countTextByAction[props.action]()
+})
+
 const progressText = computed(() => {
-  const textPieces: string[] = []
-
-  if (progress.value === MAX_PROGRESS) {
-    textPieces.push("Done!")
-  } else if (props.isPending) {
-    textPieces.push(`Pending...`)
-  } else {
-    textPieces.push(
-      `${actionText[props.action]}...`,
-      `${completed.value}/${total.value !== -1 ? total.value : "?"}`
-    )
+  if (isFinished.value && hasErrors.value) {
+    return `${DONE_TEXT} ${countText.value}`
   }
-
-  if (errors.value > 0) {
-    textPieces.push(`(${errors.value} Error${errors.value === 1 ? "" : "s"})`)
+  if (isFinished.value) {
+    return DONE_TEXT
   }
-
-  return textPieces.join(" ")
+  if (props.isPending) {
+    return PENDING_TEXT
+  }
+  return countText.value
 })
 
 const setProgress = (newTotal: number, newCompleted = 0, newErrors = 0) => {
@@ -88,7 +113,7 @@ const setProgress = (newTotal: number, newCompleted = 0, newErrors = 0) => {
 }
 
 const resetProgress = () => {
-  total.value = -1
+  total.value = UNKNOWN_TOTAL
   completed.value = 0
   errors.value = 0
   progress.value = DEFAULT_PROGRESS

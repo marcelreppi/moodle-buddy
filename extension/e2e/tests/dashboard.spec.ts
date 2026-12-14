@@ -91,6 +91,31 @@ test.describe("on a later visit", () => {
     expect(extension.downloadedFiles()).toEqual([])
   })
 
+  test("keeps failed files on the affected course after Download all", async ({
+    extension,
+    moodle,
+  }) => {
+    const page = await extension.openMoodlePage(DASHBOARD)
+    const popup = await extension.openPopup(page)
+    await popup.waitForCourses()
+    moodle.override("/mod/resource/view.php?id=1010", { status: 404 })
+    moodle.override("/pluginfile.php/6008/mod_label/intro/field-guide.pdf", {
+      redirect: `${MOODLE_ORIGIN}/login/index.php`,
+    })
+    const downloadAll = popup.page.getByRole("button", { name: "Download all" })
+    await downloadAll.click()
+    const biology = popup.courseCard("Marine Biology 101")
+    await biology.locator("summary").click()
+    await expect(downloadAll).toBeEnabled()
+    await expect(biology.getByRole("alert")).toBeVisible()
+    await expect(popup.page.getByRole("alert")).toHaveCount(1)
+    await expect(biology.locator("details")).toContainText("Login required.")
+    await expect(biology.locator("details")).toContainText("field-guide.pdf")
+    await expect(biology.locator("details")).toContainText("The file could not be found.")
+    await expect(biology.locator("details")).toContainText("Lecture 2 slides")
+    await expect(popup.courseCard("Statistics Basics").locator("summary")).toHaveCount(0)
+  })
+
   test("downloads all courses with one click", async ({ extension }) => {
     const page = await extension.openMoodlePage(DASHBOARD)
     const popup = await extension.openPopup(page)

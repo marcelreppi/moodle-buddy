@@ -1,6 +1,6 @@
 import sanitize from "sanitize-filename"
 import logger from "@shared/logger"
-import { getUTF8Length } from "./fileNames"
+import { FOLDER_SEPARATOR_PLACEHOLDER, getUTF8Length } from "./fileNames"
 
 export function uuidv4(): string {
   return [1e7, 1e3, 4e3, 8e3, 1e11].join("-").replace(/[018]/g, (c) => {
@@ -58,7 +58,7 @@ export function sanitizeLongFileName(fileName: string): string {
   }
 
   return fileName
-    .split("{slash}")
+    .split(FOLDER_SEPARATOR_PLACEHOLDER)
     .map((part) => {
       if (getUTF8Length(part) <= MAX_FILE_NAME_BYTES) {
         return sanitizeFileName(part)
@@ -74,7 +74,7 @@ export function sanitizeLongFileName(fileName: string): string {
       const cleanName = sanitizeFileName(part.slice(0, dotIndex))
       return cleanExtension === "" ? cleanName : `${cleanName}.${cleanExtension}`
     })
-    .join("{slash}")
+    .join(FOLDER_SEPARATOR_PLACEHOLDER)
 }
 
 export function getFileTypeFromURL(url: string): string {

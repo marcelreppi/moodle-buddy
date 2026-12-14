@@ -27,10 +27,10 @@ const onMessage = vi.mocked(chrome.runtime.onMessage.addListener).mock.calls[0][
 ) => Promise<void>
 
 let messageId = 0
-async function startDownloadByMessage(resources: Resource[]) {
+async function startDownloadByMessage(resources: Resource[], id = `message-${messageId++}`) {
   await onMessage({
     command: COMMANDS.DOWNLOAD,
-    id: `message-${messageId++}`,
+    id,
     courseLink: COURSE_LINK,
     courseName: "Physics",
     courseShortcut: "PHY",
@@ -58,12 +58,27 @@ async function expectDone(expected: { completed: number; errors: number }) {
 }
 
 describe("Downloader completion", () => {
+  it("allows another attempt on the same course after every request failed before saving", async () => {
+    const resource = fileResource()
+    mockFetch({ [resource.href]: { status: 404 } })
+    await startDownloadByMessage([resource], "same-course")
+    await expectDone({ completed: 0, errors: 1 })
+    expect(lastProgress()?.failure).toEqual({ name: resource.name, reason: "NOT_FOUND" })
+
+    await startDownloadByMessage([pluginFile()], "same-course")
+    await waitForDownloads(1)
+    await downloadChange(1, "complete")
+    await expectDone({ completed: 1, errors: 0 })
+    expect(lastProgress()?.failure).toBeUndefined()
+  })
+
   it("finishes with an error when the request for a file fails", async () => {
     mockFetch({ [fileResource().href]: new TypeError("Failed to fetch") })
 
     startDownload([fileResource()])
 
     await expectDone({ completed: 0, errors: 1 })
+    expect(lastProgress()?.failure).toEqual({ name: fileResource().name, reason: "NETWORK" })
     expect(chromeDownloadMock).not.toHaveBeenCalled()
     expect(sendLog).toHaveBeenCalledWith(
       expect.objectContaining({ errorMessage: "Failed to fetch", url: fileResource().href })
@@ -205,12 +220,15 @@ describe("Downloader completion", () => {
     await waitForDownloads(4)
 
     await downloadChange(1, "interrupted", "NETWORK_FAILED")
+    expect(lastProgress()?.failure).toEqual({ name: "a.pdf", reason: "NETWORK" })
     await downloadChange(2, "interrupted", "NETWORK_FAILED")
     await downloadChange(3, "interrupted", "FILE_NO_SPACE")
+    expect(lastProgress()?.failure).toEqual({ name: "c.pdf", reason: "NO_SPACE" })
     // Only the reason codes of the browsers are reported, never free text
     await downloadChange(4, "interrupted", "Could not save /home/someone/file.pdf")
 
     await expectDone({ completed: 0, errors: 4 })
+    expect(lastProgress()?.failure).toEqual({ name: "d.pdf", reason: "UNKNOWN" })
     expect(sendDownloadData).toHaveBeenCalledWith(
       expect.objectContaining({
         interruptCount: 4,
@@ -285,5 +303,8 @@ describe("Downloader completion", () => {
     // Only the download that was already running is still expected
     expect(lastProgress()).toMatchObject({ total: 1, completed: 0, errors: 0 })
     expect(chromeDownloadMock).toHaveBeenCalledTimes(1)
+    await downloader.onInterrupted(1, "USER_CANCELED")
+    await expectDone({ completed: 0, errors: 0 })
+    expect(lastProgress()?.failure).toBeUndefined()
   })
 })

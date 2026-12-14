@@ -1,3 +1,4 @@
+import type { DownloadFailure } from "@shared/downloadFailure"
 import { COMMANDS } from "@shared/constants"
 import { Activity, Resource, VideoServiceResource } from "./course.types"
 import { ExtensionOptions, ExtensionStorage, SupportedPage } from "./extension.types"
@@ -143,6 +144,8 @@ export interface DownloadProgressMessage extends Message {
   isPending?: boolean
   // Moodle answered a request for a file with its login page
   loginRequired?: boolean
+  // Only the newly failed item, so progress messages stay small on large courses.
+  failure?: DownloadFailure
 }
 
 export interface VideoDownloadProgressMessage extends Message {

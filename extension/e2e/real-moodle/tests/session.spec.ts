@@ -22,4 +22,8 @@ test("saves nothing and tells why when the session has ended before the download
   expect(report.fileCount).toBe(0)
   expect(report.errorCount).toBe(resourceCount)
   await expect(popup.loginRequiredHint).toBeVisible()
+  const alert = popup.page.locator("section").filter({ has: popup.loginRequiredHint })
+  await alert.locator("summary").click()
+  await expect(alert.locator("details li")).toHaveCount(resourceCount)
+  await expect(alert.getByText(/reload the page/)).toBeVisible()
 })

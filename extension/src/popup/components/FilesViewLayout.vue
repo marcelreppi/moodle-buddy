@@ -159,25 +159,30 @@
 
       <slot v-if="downloadInProgress" name="download-hint"></slot>
 
-      <progress-bar
-        v-if="downloadInProgress"
-        ref="progressBar"
-        action="download"
-        :on-done="onDownloadFinished"
-        :on-cancel="onDownloadCancel"
-        class="w-5/6"
-      ></progress-bar>
+      <div class="flex flex-col items-center w-5/6">
+        <progress-bar
+          v-if="downloadInProgress"
+          ref="progressBar"
+          action="download"
+          :on-done="onDownloadFinished"
+          :on-cancel="onDownloadCancel"
+        ></progress-bar>
 
-      <button
-        v-if="!downloadInProgress"
-        class="mt-5 btn btn-primary"
-        :disabled="disableDownload"
-        @click="onDownload"
-      >
-        Download
-      </button>
+        <button
+          v-if="!downloadInProgress"
+          class="mt-5 btn btn-primary"
+          :disabled="disableDownload"
+          @click="onDownload"
+        >
+          Download
+        </button>
 
-      <login-required-hint v-if="loginRequired" class="w-5/6 mt-4"></login-required-hint>
+        <download-failures
+          :failures="failures"
+          :login-required="loginRequired"
+          class="w-full"
+        ></download-failures>
+      </div>
     </div>
 
     <detail-overlay
@@ -189,9 +194,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onUpdated, ref } from "vue"
+import { computed, watch, ref } from "vue"
 import DetailOverlay from "./DetailOverlay.vue"
-import LoginRequiredHint from "./LoginRequiredHint.vue"
+import type { DownloadFailure } from "@shared/downloadFailure"
+import DownloadFailures from "./DownloadFailures.vue"
 import ProgressBar from "./ProgressBar.vue"
 import SelectionTab from "./SelectionTab.vue"
 import defaultExtensionOptions from "@shared/defaultExtensionOptions"
@@ -291,6 +297,7 @@ const toggleDetails = (onlyNew = false) => {
 const downloadInProgress = ref(false)
 // Stays after the download has ended, because the progress is only shown for a moment
 const loginRequired = ref(false)
+const failures = ref<DownloadFailure[]>([])
 const progressBar = ref<InstanceType<typeof ProgressBar> | null>(null)
 const onDownloadFinished = () => {
   setTimeout(() => {
@@ -320,6 +327,7 @@ const disableDownload = computed(() => {
 const onDownload = () => {
   downloadInProgress.value = true
   loginRequired.value = false
+  failures.value = []
 
   emit("download", selectedResources.value)
 
@@ -356,23 +364,29 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
   }
 
   if (command === COMMANDS.DOWNLOAD_PROGRESS) {
-    const progress = message as DownloadProgressMessage
-    const { completed, total, errors } = progress
-    const progressBarRef = progressBar.value as any
-    progressBarRef.setProgress(total, completed, errors)
-    if (progress.loginRequired) {
-      loginRequired.value = true
-    }
+    onDownloadProgress(message as DownloadProgressMessage)
   }
 })
 
-// Lifecycle hooks
-onUpdated(() => {
-  if (downloadInProgress.value) {
-    const progressBarRef = progressBar.value as any
-    // Set initial progress
-    progressBarRef.setProgress(selectedResources.value.length)
+function onDownloadProgress(progress: DownloadProgressMessage) {
+  // Messages of a download that was cancelled here still arrive for a moment
+  if (!downloadInProgress.value) {
+    return
   }
+
+  const { completed, total, errors, failure } = progress
+  progressBar.value?.setProgress(total, completed, errors)
+  if (failure) {
+    failures.value.push(failure)
+  }
+  if (progress.loginRequired) {
+    loginRequired.value = true
+  }
+}
+
+// Only when the bar appears: a later rendering, e.g. of a failure, must not reset the progress
+watch(progressBar, (mountedProgressBar) => {
+  mountedProgressBar?.setProgress(selectedResources.value.length)
 })
 </script>
 
