@@ -48,10 +48,6 @@ export interface LogPayloadData {
 export type LogPayload = BasePayload & LogPayloadData
 
 export type AdditionalPayloadData =
-  | EventPayloadData
-  | DownloadPayloadData
-  | PagePayloadData
-  | FeedbackPayloadData
-  | LogPayloadData
+  EventPayloadData | DownloadPayloadData | PagePayloadData | FeedbackPayloadData | LogPayloadData
 
 export type Payload = EventPayload | DownloadPayload | PagePayload | FeedbackPayload | LogPayload

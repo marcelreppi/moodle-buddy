@@ -108,11 +108,10 @@ export interface MarkAsSeenMessage extends Message {
   link: string
 }
 
-export interface StateData
-  extends Pick<
-    ExtensionStorage,
-    "options" | "nUpdates" | "userHasRated" | "totalDownloadedFiles" | "rateHintLevel"
-  > {
+export interface StateData extends Pick<
+  ExtensionStorage,
+  "options" | "nUpdates" | "userHasRated" | "totalDownloadedFiles" | "rateHintLevel"
+> {
   page: SupportedPage | undefined
 }
 
