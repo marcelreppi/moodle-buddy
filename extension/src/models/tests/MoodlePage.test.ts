@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import defaultExtensionOptions from "@shared/defaultExtensionOptions"
 import { ExtensionStorage } from "types"
 import MoodlePage from "../MoodlePage"
-import { createMemoryPageStorage } from "../../tracking/pageStorage"
+import { createMemoryPageStorage } from "../../tracking/tests/memoryPageStorage"
 
 class CustomSectionPage extends MoodlePage {
   protected getSectionName(): string {

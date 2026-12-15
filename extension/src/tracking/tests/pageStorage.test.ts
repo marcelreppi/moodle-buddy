@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import defaultExtensionOptions from "@shared/defaultExtensionOptions"
 import { SECTION_NUMBERING } from "@shared/sectionNumbering"
 import { CourseData } from "types"
-import { clearCourseContexts, chromePageStorage, createMemoryPageStorage } from "../pageStorage"
+import { clearCourseContexts, chromePageStorage } from "../pageStorage"
+import { createMemoryPageStorage } from "./memoryPageStorage"
 
 const data: CourseData = {
   seenResources: ["a.pdf"],

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest"
 
 import defaultExtensionOptions from "@shared/defaultExtensionOptions"
 import { CourseContext } from "types"
-import { createMemoryPageStorage } from "../../tracking/pageStorage"
+import { createMemoryPageStorage } from "../../tracking/tests/memoryPageStorage"
 import { COURSE_CONTEXT_MAX_AGE_MS, CourseSections, resolveCourseContext } from "../courseContext"
 
 const courseLink = "https://moodle.example.edu/course/view.php?id=42"

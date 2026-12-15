@@ -6,7 +6,7 @@ import { SECTION_NUMBERING, SectionNumbering } from "@shared/sectionNumbering"
 import ActivityPage from "../ActivityPage"
 import CoursePage from "../CoursePage"
 import SectionPage from "../SectionPage"
-import { MemoryPageStorage, createMemoryPageStorage } from "../../tracking/pageStorage"
+import { MemoryPageStorage, createMemoryPageStorage } from "../../tracking/tests/memoryPageStorage"
 
 const base = "https://moodle.example.edu"
 const courseLink = `${base}/course/view.php?id=42`
