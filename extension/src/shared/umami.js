@@ -3,8 +3,8 @@
   var t = function (t, e, n) {
       var a = t[e]
       return function () {
-        for (var e = [], i = arguments.length; i--; ) e[i] = arguments[i]
-        return n.apply(null, e), a.apply(t, e)
+        for (var e = [], i = arguments.length; i--;) e[i] = arguments[i]
+        return (n.apply(null, e), a.apply(t, e))
       }
     },
     e = function () {
@@ -68,21 +68,21 @@
           if (!T) {
             var a = "umami.cache",
               i = { website: n, hostname: s, screen: j, language: o, cache: k && f.getItem(a) }
-            e &&
+            ;(e &&
               Object.keys(e).forEach(function (t) {
                 i[t] = e[t]
               }),
               (function (t, e, n) {
                 var a = new XMLHttpRequest()
-                a.open("POST", t, !0),
+                ;(a.open("POST", t, !0),
                   a.setRequestHeader("Content-Type", "application/json"),
                   (a.onreadystatechange = function () {
                     4 === a.readyState && n && n(a.response)
                   }),
-                  a.send(JSON.stringify(e))
+                  a.send(JSON.stringify(e)))
               })(N + "/api/collect", { type: t, payload: i }, function (t) {
                 return k && f.setItem(a, t)
-              })
+              }))
           }
         },
         P = function (t, e, n) {
@@ -111,38 +111,38 @@
                   r = function () {
                     return x(i, a)
                   }
-                q.push([t, a, r]), t.addEventListener(a, r, !0)
+                ;(q.push([t, a, r]), t.addEventListener(a, r, !0))
               }
             })
           })
         },
         H = function () {
-          q.forEach(function (t) {
+          ;(q.forEach(function (t) {
             var e = t[0],
               n = t[1],
               a = t[2]
             e && e.removeEventListener(n, a, !0)
           }),
-            (q.length = 0)
+            (q.length = 0))
         },
         R = function (t, e, n) {
           if (n) {
-            H(), (L = I)
+            ;(H(), (L = I))
             var a = n.toString()
-            ;(I = "http" === a.substring(0, 4) ? "/" + a.split("/").splice(3).join("/") : a) !==
+            ;((I = "http" === a.substring(0, 4) ? "/" + a.split("/").splice(3).join("/") : a) !==
               L && P(I, L),
-              setTimeout(A, 300)
+              setTimeout(A, 300))
           }
         }
       if (!n.umami) {
         var _ = function (t) {
           return x(t)
         }
-        ;(_.trackView = P),
+        ;((_.trackView = P),
           (_.trackEvent = x),
           (_.addEvents = A),
           (_.removeEvents = H),
-          (n.umami = _)
+          (n.umami = _))
       }
       S &&
         !T &&
