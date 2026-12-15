@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest"
 
 import defaultExtensionOptions from "@shared/defaultExtensionOptions"
 import ActivityPage from "../ActivityPage"
-import { createMemoryPageStorage } from "../../tracking/pageStorage"
+import { createMemoryPageStorage } from "../../tracking/tests/memoryPageStorage"
 
 const activityLink = "https://moodle.example.edu/mod/assign/view.php?id=8"
 const brief = "https://moodle.example.edu/pluginfile.php/1/mod_assign/intro/brief.pdf"

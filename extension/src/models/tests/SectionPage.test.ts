@@ -6,7 +6,7 @@ import { SECTION_NUMBERING, SectionNumbering } from "@shared/sectionNumbering"
 import { ExtensionStorage } from "types"
 import CoursePage from "../CoursePage"
 import SectionPage from "../SectionPage"
-import { createMemoryPageStorage } from "../../tracking/pageStorage"
+import { createMemoryPageStorage } from "../../tracking/tests/memoryPageStorage"
 
 function createDocument(main = '<main id="region-main"></main>'): Document {
   return parseHTML(`

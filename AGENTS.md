@@ -16,6 +16,7 @@
 - Generally prefer if statements with brackets rather than one-liners. Very short one-liners up to roughly 30 characters are acceptable.
 - Try to avoid complex logic or fallbacks inside HTML templates (Vue, TSX, etc.).
 - Avoid comments at all cost, especially for obvious things. Let variable and function names speak for themselves. Only add comments for weird edge cases or special additional context.
+- Test code lives in test files. Helpers, fakes and fixtures that only tests use go into a file in a test folder (`tests/`, `test/`, `e2e/`), never into a production file. Test files may import from production code, but production code never imports from test files.
 
 ## Changing things safely
 

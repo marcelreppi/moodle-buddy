@@ -12,7 +12,7 @@ import ActivityPage from "@/models/ActivityPage"
 import CoursePage from "@/models/CoursePage"
 import MoodlePage from "@/models/MoodlePage"
 import SectionPage from "@/models/SectionPage"
-import { createMemoryPageStorage } from "@/tracking/pageStorage"
+import { createMemoryPageStorage } from "@/tracking/tests/memoryPageStorage"
 import defaultExtensionOptions from "@shared/defaultExtensionOptions"
 import {
   getDownloadButton,
