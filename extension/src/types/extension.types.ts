@@ -1,4 +1,5 @@
-import { CourseData } from "./course.types"
+import type { SectionNumbering } from "@shared/sectionNumbering"
+import { CourseContext, CourseData } from "./course.types"
 
 export type FolderStructure = "CourseFile" | "CourseSectionFile"
 
@@ -39,6 +40,8 @@ export interface ExtensionOptions {
 
 export type StoredCourseData = Record<string, CourseData>
 
+export type CourseContextByCourseLink = Record<string, CourseContext>
+
 export interface ExtensionStorage {
   options: ExtensionOptions
   browserId: string
@@ -48,6 +51,8 @@ export interface ExtensionStorage {
   totalDownloadedFiles: number
   rateHintLevel: number
   courseData: StoredCourseData
+  // Missing in a storage written by version 1.59 or before
+  sectionNumbering?: SectionNumbering
   /**
    * Timestamp of last background scan in milliseconds
    */

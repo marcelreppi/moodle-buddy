@@ -1,7 +1,8 @@
-import { ExtensionOptions, Resource } from "types"
+import { CourseContext, ExtensionOptions, Resource } from "types"
 import * as parser from "@shared/parser"
 import { getMoodleBaseURL } from "@shared/regexHelpers"
 import logger from "@shared/logger"
+import { PageStorage } from "../tracking/pageStorage"
 import MoodlePage from "./MoodlePage"
 
 class CoursePage extends MoodlePage {
@@ -31,6 +32,25 @@ class CoursePage extends MoodlePage {
       }
       this.resources = Array.from(uniqueResourcesMap.values())
     }
+  }
+
+  protected async afterDetection(storage: PageStorage): Promise<void> {
+    try {
+      await storage.setCourseContext(this.link, this.sections.getCourseContext())
+    } catch (error) {
+      logger.debug({ error }, `Could not store the course context of ${this.link}`)
+    }
+  }
+
+  // Unlike scan(), this stores nothing and marks nothing as seen
+  async readCourseContext(): Promise<CourseContext | undefined> {
+    if (!this.mainHTML) {
+      return undefined
+    }
+
+    const optionsWithoutFileRequests = { ...this.options, detectFileUpdates: false }
+    await this.detectResourcesAndActivities(optionsWithoutFileRequests)
+    return this.sections.getCourseContext()
   }
 
   private async processTiles(): Promise<void> {

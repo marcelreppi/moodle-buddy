@@ -41,3 +41,17 @@ export interface CourseData {
   newActivities: string[]
   lastModifiedHeaders?: Record<string, string | undefined>
 }
+
+export interface SectionOfModule {
+  name: string
+  moodleNumber?: number
+}
+
+// What the course page shows and its section and activity pages do not. A position counts the
+// sections with content from 1, and sections with the same name share one.
+export interface CourseContext {
+  positionBySectionName: Record<string, number>
+  positionByMoodleNumber: Record<number, number>
+  sectionByModuleKey: Record<string, SectionOfModule>
+  updatedAt: number
+}

@@ -17,6 +17,10 @@ export function isCourseTilesFormat(document: Document): boolean {
  * Custom selectors are typed in by the user. An invalid selector is treated like one that
  * matches nothing so that it cannot break the scan.
  */
+const UNKNOWN_COURSE_SHORTCUT = "Unknown Shortcut"
+const NAVBAR_SELECTOR = "#page-navbar"
+const BREADCRUMB_LINK_SELECTOR = "li a"
+
 function queryCustomSelector(root: ParentNode, selector: string): Element | null {
   try {
     return root.querySelector(selector)
@@ -44,7 +48,7 @@ export function parseCourseShortcut(document: Document, options: ExtensionOption
     }
   }
 
-  return "Unknown Shortcut"
+  return UNKNOWN_COURSE_SHORTCUT
 }
 
 export function parseCourseNameFromCoursePage(
@@ -107,7 +111,7 @@ export function parseCourseNameFromCoursePage(
   }
 
   const shortcut = parseCourseShortcut(document, options)
-  if (shortcut !== "" && shortcut !== "Unknown Shortcut") {
+  if (shortcut !== "" && shortcut !== UNKNOWN_COURSE_SHORTCUT) {
     return shortcut
   }
 
@@ -125,6 +129,14 @@ function findCourseBreadcrumb(navbar: Element): Element | null {
   return (
     links.find((link) => /\/course\/view\.php\?id=\d/.test(link.getAttribute("href") ?? "")) ?? null
   )
+}
+
+// Without a link to the course, the first breadcrumb is only the course when it has the course
+// name as its title. Otherwise it is a category, the dashboard or the section.
+function findFirstBreadcrumbWithTitle(navbar: Element): Element | null {
+  const firstBreadcrumb = navbar.querySelector(BREADCRUMB_LINK_SELECTOR)
+  const hasTitle = Boolean(firstBreadcrumb?.getAttribute("title")?.trim())
+  return hasTitle ? firstBreadcrumb : null
 }
 
 export function parseCourseNameFromNavBar(document: Document, options: ExtensionOptions): string {
@@ -165,17 +177,13 @@ export function parseCourseShortcutFromNavBar(
     }
   }
 
-  const navbar = document.querySelector("#page-navbar")
-  const breadcrumbs = navbar?.querySelectorAll("li")
-  if (navbar && breadcrumbs && breadcrumbs.length > 0) {
-    const courseBreadcrumb = findCourseBreadcrumb(navbar)?.closest("li") ?? breadcrumbs[0]
-    const textContent = courseBreadcrumb?.textContent?.trim()
-    if (textContent) {
-      return textContent
-    }
+  const navbar = document.querySelector(NAVBAR_SELECTOR)
+  if (!navbar) {
+    return UNKNOWN_COURSE_SHORTCUT
   }
 
-  return "Unknown Course Shortcut"
+  const courseBreadcrumb = findCourseBreadcrumb(navbar) ?? findFirstBreadcrumbWithTitle(navbar)
+  return courseBreadcrumb?.textContent?.trim() || UNKNOWN_COURSE_SHORTCUT
 }
 
 export function parsePageTitle(document: Document, options: ExtensionOptions): string {
@@ -204,6 +212,103 @@ export function parsePageLink(href: string): string {
 
   const query = params.toString()
   return `${url.origin}${url.pathname}${query ? `?${query}` : ""}`
+}
+
+function parseURL(href: string | null | undefined): URL | undefined {
+  try {
+    return href ? new URL(href) : undefined
+  } catch {
+    return undefined
+  }
+}
+
+const SITE_COURSE_ID = 1
+const COURSE_ID_IN_BODY_CLASS_REGEX = /(?:^|\s)course-(\d+)(?:\s|$)/
+const COURSE_ID_IN_SCRIPT_REGEX = /"courseId":(\d+)/
+
+function isIdOfCourse(id: string | undefined): id is string {
+  return id !== undefined && Number(id) > SITE_COURSE_ID
+}
+
+export function parseCourseId(document: Document): string | undefined {
+  const idInBodyClass = document.body?.className?.match(COURSE_ID_IN_BODY_CLASS_REGEX)?.[1]
+  if (isIdOfCourse(idInBodyClass)) {
+    return idInBodyClass
+  }
+
+  for (const script of Array.from(document.querySelectorAll("script"))) {
+    const idInScript = script.textContent?.match(COURSE_ID_IN_SCRIPT_REGEX)?.[1]
+    if (isIdOfCourse(idInScript)) {
+      return idInScript
+    }
+  }
+
+  return undefined
+}
+
+const COURSE_PAGE_PATH = "/course/view.php"
+const ID_PARAMETER = "id"
+const MOODLE_BASE_PATH_REGEX = /^(.*?)\/(?:course|mod)\//
+
+function getCourseLink(origin: string, coursePagePath: string, courseId: string): string {
+  return `${origin}${coursePagePath}?${ID_PARAMETER}=${courseId}`
+}
+
+// On course/view.php the id parameter is the course id. On course/section.php and on activity
+// pages it is not.
+function getCourseLinkOfCoursePage(pageURL: URL): string | undefined {
+  const pageId = pageURL.searchParams.get(ID_PARAMETER)
+  const isCoursePage = pageURL.pathname.endsWith(COURSE_PAGE_PATH)
+  if (!isCoursePage || !pageId) {
+    return undefined
+  }
+  return getCourseLink(pageURL.origin, pageURL.pathname, pageId)
+}
+
+function getCourseLinkOfCourseId(pageURL: URL, document: Document): string | undefined {
+  const moodleBasePath = pageURL.pathname.match(MOODLE_BASE_PATH_REGEX)?.[1]
+  const courseId = parseCourseId(document)
+  if (moodleBasePath === undefined || !courseId) {
+    return undefined
+  }
+  return getCourseLink(pageURL.origin, `${moodleBasePath}${COURSE_PAGE_PATH}`, courseId)
+}
+
+function getCourseLinkOfBreadcrumb(pageURL: URL, document: Document): string | undefined {
+  const navbar = document.querySelector(NAVBAR_SELECTOR)
+  const breadcrumbURL = parseURL(navbar && findCourseBreadcrumb(navbar)?.getAttribute("href"))
+  const breadcrumbId = breadcrumbURL?.searchParams.get(ID_PARAMETER)
+  const isSameSite = breadcrumbURL?.origin === pageURL.origin
+  if (!breadcrumbURL || !breadcrumbId || !isSameSite) {
+    return undefined
+  }
+  return getCourseLink(breadcrumbURL.origin, breadcrumbURL.pathname, breadcrumbId)
+}
+
+export function parseCourseLinkFromPage(document: Document, pageLink: string): string | undefined {
+  const pageURL = parseURL(pageLink)
+  if (!pageURL) {
+    return undefined
+  }
+
+  return (
+    getCourseLinkOfCoursePage(pageURL) ??
+    getCourseLinkOfCourseId(pageURL, document) ??
+    getCourseLinkOfBreadcrumb(pageURL, document)
+  )
+}
+
+const MODULE_TYPE_REGEX = /\/mod\/([^/]+)\//
+
+// "assign:7" for /mod/assign/view.php?id=7
+export function getModuleKey(href: string): string | undefined {
+  const url = parseURL(href)
+  const moduleType = url?.pathname.match(MODULE_TYPE_REGEX)?.[1]
+  const moduleId = url?.searchParams.get(ID_PARAMETER)
+  if (!moduleType || !moduleId) {
+    return undefined
+  }
+  return `${moduleType}:${moduleId}`
 }
 
 export function parseCourseLink(htmlString: string): string {
@@ -588,6 +693,18 @@ export function parseDeclaredSectionName(node: HTMLElement, document: Document):
   }
 
   return ""
+}
+
+export const SECTION_SELECTOR = "li[id^='section-']"
+const SECTION_NUMBER_IN_ID_REGEX = /^section-(\d+)$/
+
+export function parseSectionNumber(node: HTMLElement): number | undefined {
+  const section = node.closest(SECTION_SELECTOR)
+  const sectionNumber = section?.id.match(SECTION_NUMBER_IN_ID_REGEX)?.[1]
+  if (sectionNumber === undefined) {
+    return undefined
+  }
+  return Number(sectionNumber)
 }
 
 export function getDownloadButton(node: HTMLElement): HTMLFormElement | null {

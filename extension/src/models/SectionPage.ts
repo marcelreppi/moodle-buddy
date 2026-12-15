@@ -1,8 +1,32 @@
-import { ExtensionOptions } from "types"
+import { CourseContext, ExtensionOptions } from "types"
 import * as parser from "@shared/parser"
+import { SECTION_NUMBERING, getSectionIndexOfMoodleNumber } from "@shared/sectionNumbering"
+import { getPositionInCourse, resolveCourseContext } from "../course-context/courseContext"
+import { loadCourseContext } from "../course-context/loadCourseContext"
+import { PageStorage } from "../tracking/pageStorage"
 import CoursePage from "./CoursePage"
 
 class SectionPage extends CoursePage {
+  private courseContext: CourseContext | undefined
+
+  protected async beforeDetection(storage: PageStorage): Promise<void> {
+    this.courseContext = undefined
+
+    const needsPositionsOfCoursePage = this.sectionNumbering === SECTION_NUMBERING.COURSE
+    if (!needsPositionsOfCoursePage) {
+      return
+    }
+
+    this.courseContext = await resolveCourseContext(
+      parser.parseCourseLinkFromPage(this.HTMLDocument, this.link),
+      storage,
+      (courseLink) => loadCourseContext(courseLink, storage, this.options)
+    )
+  }
+
+  // The context of a course is what its course page shows, not what one of its sections shows
+  protected async afterDetection(): Promise<void> {}
+
   protected parseCourseName(HTMLDocument: Document, options: ExtensionOptions): string {
     const navbarName = parser.parseCourseNameFromNavBar(HTMLDocument, options)
     if (navbarName !== "Unknown Course") return navbarName
@@ -11,15 +35,6 @@ class SectionPage extends CoursePage {
   }
 
   protected parseCourseShortcut(HTMLDocument: Document, options: ExtensionOptions): string {
-    if (!options.customSelectorCourseShortcut) {
-      const sectionBreadcrumb = HTMLDocument.querySelector(
-        "#page-navbar [data-section-name-for], #page-navbar .breadcrumb-item:last-child, #region-main [data-section-name-for], #region-main .nav-link.active[title]"
-      )
-      const sectionName =
-        sectionBreadcrumb?.getAttribute("title")?.trim() ?? sectionBreadcrumb?.textContent?.trim()
-      if (sectionName) return sectionName
-    }
-
     return parser.parseCourseShortcutFromNavBar(HTMLDocument, options)
   }
 
@@ -42,22 +57,24 @@ class SectionPage extends CoursePage {
   }
 
   /**
-   * The number Moodle gives the section an item is in.
-   *
    * A section page can show more than one section: the general section above the selected one
    * (before Moodle 4.4) and the subsections inside the selected one (since Moodle 4.5).
    */
   protected getSectionIndex(section: string, node: HTMLElement): number {
-    const sectionSelector = "li[id^='section-']"
     const sectionNode =
-      node.closest<HTMLElement>(sectionSelector) ??
-      this.HTMLDocument.querySelector<HTMLElement>(sectionSelector)
-    if (!sectionNode) return -1
+      node.closest<HTMLElement>(parser.SECTION_SELECTOR) ??
+      this.HTMLDocument.querySelector<HTMLElement>(parser.SECTION_SELECTOR)
+    const moodleNumber = sectionNode ? parser.parseSectionNumber(sectionNode) : undefined
 
-    const sectionId = sectionNode.id.split("-").pop()
-    if (!sectionId) return -1
-
-    return parseInt(sectionId, 10)
+    const positionInCourse =
+      this.courseContext && getPositionInCourse(this.courseContext, { name: section, moodleNumber })
+    if (positionInCourse !== undefined) {
+      return positionInCourse
+    }
+    if (moodleNumber === undefined) {
+      return this.sections.getPosition(section)
+    }
+    return getSectionIndexOfMoodleNumber(moodleNumber)
   }
 }
 

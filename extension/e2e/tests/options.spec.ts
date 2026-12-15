@@ -1,4 +1,5 @@
 import { expect, test } from "../support/fixtures"
+import { SECTION_NUMBERING } from "../../src/shared/sectionNumbering"
 import { MOODLE_ORIGIN } from "../support/site"
 
 test("shows the default settings after installation", async ({ extension }) => {
@@ -48,6 +49,32 @@ test("keeps changed settings and uses them for the next download", async ({ exte
     "Moodle/Statistics Basics/Descriptive statistics/Dataset description.xlsx",
     "Moodle/Statistics Basics/Descriptive statistics/Formula sheet.pdf",
   ])
+})
+
+test("keeps the old section numbering only as long as section numbers are in use", async ({
+  extension,
+}) => {
+  expect((await extension.storage()).sectionNumbering).toBe(SECTION_NUMBERING.MOODLE)
+
+  // A user of version 1.59 with section numbers in the folder names, after the update
+  await extension.setOptions({ prependSectionIndexToFolderName: true })
+  await extension.setStorage({ sectionNumbering: SECTION_NUMBERING.COURSE })
+
+  const options = await extension.openOptionsPage()
+  await options.locator("#saveToMoodleFolder").check()
+  await expect.poll(async () => (await extension.storage()).options.saveToMoodleFolder).toBe(true)
+  expect((await extension.storage()).sectionNumbering).toBe(SECTION_NUMBERING.COURSE)
+
+  await options.locator("#prependSectionIndexToFolderName").uncheck()
+  await expect
+    .poll(async () => (await extension.storage()).sectionNumbering)
+    .toBe(SECTION_NUMBERING.MOODLE)
+
+  await options.locator("#prependSectionIndexToFolderName").check()
+  await expect
+    .poll(async () => (await extension.storage()).options.prependSectionIndexToFolderName)
+    .toBe(true)
+  expect((await extension.storage()).sectionNumbering).toBe(SECTION_NUMBERING.MOODLE)
 })
 
 test("warns about a Moodle address that is not a URL", async ({ extension }) => {
