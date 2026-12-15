@@ -152,7 +152,7 @@ async function updateSectionNumbering(changedOptions: ExtensionOptions) {
 chrome.storage.onChanged.addListener(async (changes, areaName) => {
   const haveOptionsChanged = areaName === LOCAL_STORAGE_AREA && changes.options !== undefined
   if (haveOptionsChanged) {
-    await updateSectionNumbering(changes.options.newValue)
+    await updateSectionNumbering(changes.options.newValue as ExtensionOptions)
   }
 })
 

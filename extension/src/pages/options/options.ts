@@ -5,8 +5,9 @@ import { COMMANDS } from "@shared/constants"
 let restoredOptions: ExtensionOptions
 
 async function restore() {
-  chrome.storage.local.get("options").then(({ options }) => {
-    restoredOptions = options as ExtensionOptions
+  chrome.storage.local.get("options").then((storage) => {
+    const options = storage.options as ExtensionOptions & Record<string, unknown>
+    restoredOptions = options
     const inputs = document.querySelectorAll("input")
     inputs.forEach((input) => {
       switch (input.type) {
