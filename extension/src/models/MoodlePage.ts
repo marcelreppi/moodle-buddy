@@ -363,7 +363,7 @@ class MoodlePage {
       await Promise.all(activities.map((n) => this.addActivityNode(n)))
     }
 
-    logger.debug("Resource and activity detection finished", { course: this })
+    logger.debug({ course: this }, "Resource and activity detection finished")
   }
 
   async scan(storage: PageStorage = chromePageStorage): Promise<void> {
@@ -397,7 +397,7 @@ class MoodlePage {
     this.resources = resources
     this.activities = activities
 
-    logger.debug(`Storing page data in local storage for ${this.link}`, { data })
+    logger.debug({ data }, `Storing page data in local storage for ${this.link}`)
     await storage.setPageData(this.link, data)
   }
 

@@ -252,7 +252,7 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
     const course = courses.find((c) => c.link === link)
 
     if (course === undefined) {
-      logger.error(`Course with link ${link} is undefined. Failed to process message.`, message)
+      logger.error({ message }, `Course with link ${link} is undefined. Failed to process message.`)
       return
     }
 
