@@ -22,7 +22,15 @@ function getEnvFile() {
   return IS_PROD ? ".env" : ".env.dev"
 }
 
-const BUILD_DIR = join(__dirname, IS_E2E ? "build-e2e" : "build")
+// Development builds get their own directory per browser. A production build (for example from
+// `npm run verify`) deletes its output directory first, which would break a running dev session.
+function getBuildDirectory() {
+  if (IS_E2E) return "build-e2e"
+  if (IS_PROD) return "build"
+  return join("build-dev", process.env.TARGET)
+}
+
+const BUILD_DIR = join(__dirname, getBuildDirectory())
 
 console.log(`Webpack is in ${process.env.NODE_ENV || "development"} mode`)
 
