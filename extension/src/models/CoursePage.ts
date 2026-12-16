@@ -100,7 +100,7 @@ class CoursePage extends MoodlePage {
           hiddenContainer.appendChild(wrapper)
         }
       } catch (error) {
-        logger.error("Failed to fetch tile content", error)
+        logger.error(error, "Failed to fetch tile content")
       }
     })
 
