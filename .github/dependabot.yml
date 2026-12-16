@@ -1,4 +1,4 @@
-# Weekly dependency updates.
+# Monthly dependency updates.
 #
 # Minor and patch updates come as one pull request per directory. Major updates come as
 # separate pull requests, because they need a closer look. New versions have to be a few
@@ -8,8 +8,7 @@ updates:
   - package-ecosystem: npm
     directory: /extension
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
     cooldown:
       default-days: 7
     open-pull-requests-limit: 5
@@ -25,8 +24,7 @@ updates:
   - package-ecosystem: npm
     directory: /website
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
     cooldown:
       default-days: 7
     open-pull-requests-limit: 5
@@ -48,8 +46,7 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
     cooldown:
       default-days: 7
     groups:
