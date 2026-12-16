@@ -84,17 +84,29 @@ npm install
 
 ## Development
 
-1. Open one terminal and run `npm run dev`
-   - This runs webpack and reloads the bundle on every file change.
-2. Open a second terminal and run `npm start`
-   - This starts **Firefox Nightly** with the plugin installed and reloads the plugin on every file change.
-   - Alternatively, run `npm run start:ff` to use regular Firefox
-   - If you want to use Chrome for the development you can load an unpacked extension pointing to the `build` directory. Make sure to reload the extension after every file change.
+Run one command for the browser you want to develop in:
+
+| Command               | Browser         |
+| --------------------- | --------------- |
+| `npm run dev:chrome`  | Chrome          |
+| `npm run dev:ff`      | Firefox         |
+| `npm run dev:nightly` | Firefox Nightly |
+
+`npm run dev` is short for `npm run dev:ff`.
+
+The command builds the extension, opens the browser with the extension installed and keeps running. Every time you save a file it rebuilds and reloads the extension in the browser. Press `Ctrl + C` or close the browser to stop.
+
+- The browser uses its own profile in `extension/.dev-profiles`, separate from your normal browser. It is kept between runs, so you stay logged in to your Moodle.
+- The development build is written to `extension/build-dev`, one directory per browser. You can run a production build, `npm run verify` or a second browser while a dev command is running.
+- To open a page on start, pass its URL: `npm run dev:chrome -- https://moodle.example.com`
+- A reload restarts the whole extension. An open popup closes, and a Moodle tab that is already open keeps the old content script until you refresh it.
+- Press `R` in the terminal to reload the extension by hand.
 
 ## Debugging
 
-- When using Firefox I suggest opening the _Browser Console_ with the shortcut `CTRL + Shift + J`
-- Make sure to click the Cog Icon and enable _Show Content Messages_. This makes the log statements from the code show up in the console.
+- When using Firefox the _Browser Console_ opens together with the browser. Click the Cog Icon and enable _Show Content Messages_. This makes the log statements from the code show up in the console.
+- When using Chrome open `chrome://extensions` and click _service worker_ on the Moodle Buddy card to see the logs of the background script. The logs of the popup are in its own DevTools: right-click the popup and choose _Inspect_.
+- `npm run debug:ff` is `npm run dev:ff` with `NODE_ENV=debug`.
 
 ## Verify
 

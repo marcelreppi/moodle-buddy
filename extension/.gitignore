@@ -2,8 +2,12 @@
 /src/models/*.test.ts
 /src/models/fixtures/
 
+# Browser profiles of the dev commands
+/.dev-profiles/
+
 # Build output
 /build/
+/build-dev/
 /dist/
 
 # End-to-end tests
