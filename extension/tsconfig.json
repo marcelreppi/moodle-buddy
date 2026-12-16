@@ -1,13 +1,12 @@
 {
   "compilerOptions": {
-    "baseUrl": "src",
-    "typeRoots": ["node_modules/@types"],
+    "types": ["node", "chrome"],
     "target": "esnext",
     "module": "esnext",
     "lib": ["dom", "ES2019"],
     "sourceMap": true,
     "outDir": "./dist",
-    "moduleResolution": "node",
+    "moduleResolution": "bundler",
     "removeComments": true,
     "noImplicitAny": false, // false because of compiler producing bullshit
     "strictNullChecks": true,
@@ -18,14 +17,16 @@
     "noImplicitReturns": true,
     "noFallthroughCasesInSwitch": true,
     "strictPropertyInitialization": true,
+    "useUnknownInCatchVariables": false,
     "allowSyntheticDefaultImports": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
     "paths": {
-      "@/*": ["./*"],
-      "@shared/*": ["./shared/*"],
-      "@types": ["./types"],
-      "@types/*": ["./types/*"]
+      "@/*": ["./src/*"],
+      "@shared/*": ["./src/shared/*"],
+      "@types": ["./src/types"],
+      "@types/*": ["./src/types/*"],
+      "types": ["./src/types"]
     }
   },
   "exclude": ["node_modules"],

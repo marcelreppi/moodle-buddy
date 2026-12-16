@@ -9,12 +9,12 @@
     "noEmit": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
-    "baseUrl": "../src",
     "paths": {
-      "@/*": ["./*"],
-      "@shared/*": ["./shared/*"],
-      "@types": ["./types"],
-      "@types/*": ["./types/*"]
+      "@/*": ["../src/*"],
+      "@shared/*": ["../src/shared/*"],
+      "@types": ["../src/types"],
+      "@types/*": ["../src/types/*"],
+      "types": ["../src/types"]
     }
   },
   "include": ["./**/*.ts"]
