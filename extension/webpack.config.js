@@ -6,7 +6,6 @@ const { VueLoaderPlugin } = require("vue-loader")
 const TerserPlugin = require("terser-webpack-plugin")
 const Dotenv = require("dotenv-webpack")
 const CreateFileWebpack = require("create-file-webpack")
-const WatchExternalFilesPlugin = require("webpack-watch-external-files-plugin")
 
 const { IS_PROD } = require("./scripts/utils")
 const getManifest = require("./src/manifest")
