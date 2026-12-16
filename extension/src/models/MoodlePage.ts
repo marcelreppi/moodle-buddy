@@ -108,7 +108,7 @@ class MoodlePage {
       })
       return headResponse.headers.get("last-modified") ?? undefined
     } catch (error) {
-      logger.debug(`Could not look up the date of ${href}`, error)
+      logger.debug(error, `Could not look up the date of ${href}`)
       this.unknownLastModified.add(href)
       return undefined
     }
