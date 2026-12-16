@@ -112,7 +112,10 @@ test("uninstall and feedback preserve the browser and ID", async ({ page, browse
     expect.arrayContaining([
       uninstall,
       { path: "/event", body: { ...metadata, event: "feedback" } },
-      { path: "/feedback", body: { subject: "Uninstall", content: "Test feedback" } },
+      {
+        path: "/feedback",
+        body: { ...metadata, subject: "Uninstall", content: "Test feedback" },
+      },
     ])
   )
   await expect.poll(() => page.evaluate(() => window.events.length)).toBeGreaterThan(0)

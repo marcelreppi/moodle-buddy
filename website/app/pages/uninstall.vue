@@ -111,13 +111,16 @@ async function sendToLambda(path: string, body: object) {
   if (!response.ok) throw new Error(`${path} failed with status ${response.status}`)
 }
 
-function sendEvent(event: string) {
-  return sendToLambda("/event", {
-    event,
+function getSenderMetadata() {
+  return {
     browser: isFirefox.value ? "firefox" : "chrome",
     browserId: browserId.value,
     dev: false,
-  })
+  }
+}
+
+function sendEvent(event: string) {
+  return sendToLambda("/event", { event, ...getSenderMetadata() })
 }
 
 function openExtensionStore() {
@@ -132,6 +135,7 @@ async function submitForm() {
       await sendToLambda("/feedback", {
         subject: "Uninstall",
         content: formContent.value,
+        ...getSenderMetadata(),
       })
       showSuccess.value = true
       // The feedback has arrived, so a failed analytics event must not turn it into an error.
