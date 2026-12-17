@@ -80,7 +80,6 @@ interface FooterLink {
 
 const LINKS: FooterLink[] = [
   { label: "Guide", to: GUIDE_PATHS.en },
-  { label: "Anleitung (Deutsch)", to: GUIDE_PATHS.de },
   { label: "Chrome Web Store", href: CHROME_STORE_URL, event: "chrome-download" },
   { label: "Firefox Add-ons", href: FIREFOX_STORE_URL, event: "firefox-download" },
   { label: "GitHub", href: GITHUB_URL, event: "github" },
