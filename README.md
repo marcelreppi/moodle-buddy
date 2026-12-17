@@ -1,6 +1,6 @@
 <p align="center">
    <a href="https://moodlebuddy.com">
-      <img src="website/public/mb-128.png" alt="Moodle Buddy">
+      <img src="website/public/mb-128.png" alt="Moodle Buddy" width="32">
    </a>
    <h2 align="center">MoodleBuddy</h2>
    <p style="width: 600px; margin: auto; text-align: center;">
