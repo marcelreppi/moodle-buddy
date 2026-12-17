@@ -1,6 +1,6 @@
-<p style="display: flex; flex-direction: column; align-items: center;">
+<p align="center">
    <a href="https://moodlebuddy.com">
-      <img src="website/assets/images/mb.png">
+      <img src="website/public/mb-128.png" alt="Moodle Buddy">
    </a>
    <h2 align="center">MoodleBuddy</h2>
    <p style="width: 600px; margin: auto; text-align: center;">
@@ -15,7 +15,7 @@ The plugin is available for both **Chrome** and **Firefox**.
 <a href="https://chrome.google.com/webstore/detail/moodle-buddy/nomahjpllnbcpbggnpiehiecfbjmcaeo"><img src="https://user-images.githubusercontent.com/585534/107280622-91a8ea80-6a26-11eb-8d07-77c548b28665.png" alt="Get Moodle Buddy for Chromium"></a>
 
 ![Version](https://img.shields.io/chrome-web-store/v/nomahjpllnbcpbggnpiehiecfbjmcaeo)
-![Users](https://img.shields.io/chrome-web-store/users/nomahjpllnbcpbggnpiehiecfbjmcaeo)
+![Users](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fmoodlebuddy.com%2Fapi%2Fstore-stats&query=%24.chrome.users&label=users&color=blue)
 ![Ratings](https://img.shields.io/chrome-web-store/rating/nomahjpllnbcpbggnpiehiecfbjmcaeo)
 
 <a href="https://addons.mozilla.org/addon/moodle-buddy/"><img src="https://user-images.githubusercontent.com/585534/107280546-7b9b2a00-6a26-11eb-8f9f-f95932f4bfec.png" alt="Get Moodle Buddy for Firefox"></a>
