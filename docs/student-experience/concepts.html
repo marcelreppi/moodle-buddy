@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Moodle Buddy • Student experience prototypes</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:760px;color:var(--foreground,#202835);font:15px/1.5 var(--font-sans,system-ui)}
+main{--line:var(--border,#d9dfe6);--quiet:var(--muted-foreground,#566274);--tint:var(--secondary,#f3f5f8);--paper:var(--card,#fff);--round:var(--radius,14px)}
+nav,header,footer,.row{display:flex;align-items:center;gap:10px}
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding-block:6px 16px}
+button{color:inherit;background:transparent;font:inherit;font-weight:600;cursor:pointer;border:1px solid var(--line);border-radius:8px;padding:9px 12px}
+button:hover{background:var(--tint)}
+button:focus-visible{outline:3px solid var(--ring,#3a77c5);outline-offset:2px}
+nav button{font-size:13px;padding:9px 2px;border-color:transparent;color:var(--quiet)}
+nav [aria-pressed=true]{background:var(--tint);border-color:var(--line);color:inherit}
+article{display:grid;grid-template-columns:2fr 3fr;gap:22px;align-items:start}
+aside{padding-block:10px}
+small,.meta,footer{font-size:12px;color:var(--quiet)}
+small{font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+h1{font-size:clamp(23px,3.8vw,30px);letter-spacing:-.04em;line-height:1.13;margin:12px 0}
+p{margin:8px 0;color:var(--quiet);font-size:14px}
+section{padding:16px;border:1px solid var(--line);border-radius:var(--round);background:var(--paper);box-shadow:0 6px 18px #1319250a}
+header{font-weight:700;border-bottom:1px solid var(--line);padding-bottom:12px;font-size:14px}
+header .meta{margin-left:auto;font-weight:400}
+svg{width:26px;height:26px;flex-shrink:0}
+h2{font-size:19px;letter-spacing:-.025em;margin:16px 0 0}
+.row{margin-top:14px;border-radius:9px;background:var(--tint);padding:12px;font-size:14px}
+.row strong{overflow-wrap:anywhere}
+.primary{display:block;width:100%;margin-top:16px;background:#c50e20;color:white;border:0;font-size:14px}
+.primary:hover{background:#a50c1b}
+footer{justify-content:space-between;margin-top:14px;gap:8px}
+footer button{border:0;padding:6px;font-size:12px}
+progress{display:block;width:100%;height:7px;margin:12px 0;accent-color:var(--success,#15826b)}
+@media(max-width:550px){article{display:block}aside{padding:0 0 8px}nav{padding-bottom:8px}nav button{font-size:12px}h1{margin:5px 0}section{padding:16px}footer{margin-top:6px}}
+</style>
+<main>
+<nav aria-label="Choose a concept"></nav>
+<article>
+<aside><small id="where"></small><h1 id="question"></h1><p id="idea"></p></aside>
+<section aria-label="Simulated extension">
+<header><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#c50e20"/><path d="M7 23V10l9 9 9-9v13" stroke="white" fill="none" stroke-width="3" stroke-linejoin="round"/></svg>Moodle Buddy<span class="meta">Urban design</span></header>
+<div aria-live="polite" id="screen"></div>
+<button class="primary" id="action"></button>
+</section>
+</article>
+<footer><span>Interactive sketch · Fictional data · No live actions</span><button id="restart">↺ Reset</button></footer>
+</main>
+<script>
+const concepts = [
+  {
+    label:"Downloads", where:"After a batch",
+    question:"“Which two files am I missing?”",
+    idea:"Keep a short list of failed downloads even after the popup closes. Recheck Moodle before offering a retry.",
+    steps:[
+      {title:"46 of 48 saved",detail:"Your Moodle session ended. Sign in again to check the two remaining files.",count:46,item:"Site plan.pdf · Survey.xlsx",note:"Week 4 · Fieldwork",action:"Simulate signing back in"},
+      {title:"One file can be retried",detail:"Site plan.pdf still matches. Survey.xlsx is no longer listed in this section.",count:46,item:"Site plan.pdf",note:"Only this file will download",action:"Retry 1 file"},
+      {title:"47 of 48 saved",detail:"The other 46 files were left alone. Check the course for the remaining file.",count:47,item:"Survey.xlsx",note:"No matching link on the latest scan",action:"Show course section"},
+      {title:"Week 4 · Fieldwork",detail:"Moodle now lists a different spreadsheet. You decide whether it replaces the missing one.",item:"Field survey 2026.xlsx",note:"New link · No automatic download"}
+    ]
+  },
+  {
+    label:"Bookmark",where:"Inside a Book",
+    question:"“Where did I stop yesterday?”",
+    idea:"Pin a chapter on purpose. Browsing ahead or opening the Book from a different tab leaves the pin alone.",
+    steps:[
+      {title:"Field guide",detail:"You’re viewing chapter 7 of 12.",item:"07   Street sections",note:"Week 4 · Moodle Book",action:"Keep my place"},
+      {title:"Place saved on this device",detail:"Later, you reopen the Book from your course. Moodle starts at the beginning.",item:"01   Introduction",note:"Current chapter",action:"Return to chapter 7"},
+      {title:"Back at chapter 7",detail:"Moodle opened the saved chapter. Your course completion settings are unchanged by the pin.",item:"07   Street sections",note:"Pinned · Field guide",action:"Remove bookmark"},
+      {title:"Bookmark removed",detail:"You’re still on this page. No reading history was kept.",item:"07   Street sections",note:"Current chapter"}
+    ]
+  },
+  {
+    label:"Availability",where:"On a course page",
+    question:"“Is the sign-up link there yet?”",
+    idea:"Watch one visible, locked activity. Show a single update when its link appears on a normal course scan.",
+    steps:[
+      {title:"Studio sign-up",detail:"Moodle lists this activity but doesn’t show a link yet.",item:"Week 5 · Studio groups",note:"Restricted on the course page",action:"Watch for a link"},
+      {title:"Watching this activity",detail:"A scan of the course overview didn’t include Week 5. Your watch stays in place.",item:"Studio sign-up",note:"Last checked yesterday · No new information",action:"Simulate a Week 5 scan"},
+      {title:"A link appeared",detail:"Moodle now shows a link for Studio sign-up. Check the activity for available places.",item:"Studio sign-up",note:"Week 5 · Just checked · Watch ended",action:"View course row"},
+      {title:"Week 5 · Studio groups",detail:"You’re back at the original course row. Moodle handles access and registration.",item:"Studio sign-up ↗",note:"No place has been reserved"}
+    ]
+  },
+  {
+    label:"Draft check",where:"On an assignment",
+    question:"“Did uploading the file finish the job?”",
+    idea:"When Moodle shows a draft and a final submit action, point to the official controls. Keep the decision with the student.",
+    steps:[
+      {title:"Moodle shows a draft",detail:"There’s a separate submission step on this page. Review it before leaving.",item:"Site analysis · Attempt 2",note:"Draft · Checked on this page",action:"Show Moodle’s controls"},
+      {title:"Submission status",detail:"The page has scrolled to Moodle’s own submission area. No action has been taken.",item:"Draft (not submitted)",note:"Moodle offers “Submit assignment” here",action:"Simulate returning after submission"},
+      {title:"Draft reminder cleared",detail:"The refreshed page shows a submitted status. Moodle remains the official record.",item:"Site analysis · Attempt 2",note:"Submitted for grading · Shown by Moodle"}
+    ]
+  }
+]
+const firstStep = 0
+const batchSize = 48
+const screenContent = document.querySelector("#screen")
+const action = document.querySelector("#action")
+const navigation = document.querySelector("nav")
+let currentConcept = concepts[0]
+let currentStep = firstStep
+function showStep(index) {
+  currentStep = index
+  const step = currentConcept.steps[index]
+  const progress = step.count ? `<progress aria-label="Files saved" max="${batchSize}" value="${step.count}"></progress>` : ""
+  screenContent.innerHTML = `<h2>${step.title}</h2>${progress}<p>${step.detail}</p><div class="row"><div><strong>${step.item}</strong><div class="meta">${step.note}</div></div></div>`
+  action.textContent = step.action ?? "Try again"
+}
+function selectConcept(concept) {
+  currentConcept = concept
+  for (const button of navigation.children) {
+    button.setAttribute("aria-pressed", String(button.textContent === concept.label))
+  }
+  document.querySelector("#where").textContent = concept.where
+  document.querySelector("#question").textContent = concept.question
+  document.querySelector("#idea").textContent = concept.idea
+  showStep(firstStep)
+}
+for (const concept of concepts) {
+  const button = document.createElement("button")
+  button.textContent = concept.label
+  button.onclick = () => selectConcept(concept)
+  navigation.append(button)
+}
+action.onclick = () => showStep((currentStep + 1) % currentConcept.steps.length)
+document.querySelector("#restart").onclick = () => showStep(firstStep)
+selectConcept(currentConcept)
+</script>
+</html>
