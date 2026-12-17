@@ -2,7 +2,7 @@ export const DOMAIN = "moodlebuddy.com"
 
 export const SITE_URL = `https://${DOMAIN}`
 
-export const TITLE = "Moodle Buddy: Download All Files from a Moodle Course"
+export const TITLE = "Moodle Buddy | Mass file download and notifications for Moodle"
 
 export const DESCRIPTION =
   "Free browser extension for Chrome and Firefox that downloads all files of a Moodle course in one click and notifies you when something new is added."

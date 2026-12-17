@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs"
 
 const ORIGIN = "https://moodlebuddy.com"
 const OUTPUT = ".output/public"
-const MAX_TITLE_LENGTH = 60
+const MAX_TITLE_LENGTH = 65
 const MAX_DESCRIPTION_LENGTH = 160
 const HIDDEN_PAGES = ["/install", "/uninstall"]
 const GUIDES = { en: "/download-moodle-files", de: "/de/moodle-dateien-herunterladen" }

@@ -4,13 +4,12 @@
     eyebrow="Guide"
     heading="How to download all files from a Moodle course"
     title="How to Download All Files from a Moodle Course"
-    description="Two ways to download a whole Moodle course as a student: the free Moodle Buddy browser extension, or Moodle's own course download if your university enabled it."
+    description="Download a whole Moodle course in one click with Moodle Buddy, the free browser extension for Chrome and Firefox. Step by step, with help if something fails."
   >
     <p class="text-xl leading-relaxed">
-      The quickest way that does not depend on your university's settings is a browser extension:
+      The quickest way is a browser extension:
       <strong>Moodle Buddy</strong>
-      for Chrome and Firefox finds every file of a course and downloads them all in one click. Some
-      universities also turn on Moodle's own course download.
+      for Chrome and Firefox finds the files of a course and downloads them all in one click.
     </p>
 
     <h2>Download a course with Moodle Buddy</h2>
@@ -33,28 +32,6 @@
     <p>
       The files are saved in the download folder of your browser, in a folder named after the
       course. In the options you can also sort them by section and number the files.
-    </p>
-
-    <h2>Use Moodle's own course download</h2>
-    <p>
-      Moodle can pack a course into a ZIP file. If it is available, you find
-      <strong>Download course content</strong>
-      in the
-      <strong>More</strong>
-      menu of the course.
-    </p>
-    <ul>
-      <li>
-        It only appears if the administrators of your Moodle allow it and your teacher turned it on
-        for the course.
-      </li>
-      <li>It includes files, folders, pages, and text and media areas.</li>
-      <li>Administrators can limit the size of the files that are included.</li>
-    </ul>
-    <!-- prettier-ignore -->
-    <p>
-      Details are in the
-      <a href="https://docs.moodle.org/en/Download_course_content" class="text-link">Moodle documentation</a>.
     </p>
 
     <h2>Download only the new files</h2>

@@ -4,14 +4,13 @@
     eyebrow="Anleitung"
     heading="Alle Dateien aus einem Moodle-Kurs herunterladen"
     title="Alle Dateien aus einem Moodle-Kurs herunterladen"
-    description="So lädst du einen ganzen Moodle-Kurs auf einmal herunter: mit der kostenlosen Browser-Erweiterung Moodle Buddy oder mit der Download-Funktion von Moodle."
+    description="Lade einen ganzen Moodle-Kurs mit einem Klick herunter: mit Moodle Buddy, der kostenlosen Browser-Erweiterung für Chrome und Firefox. Mit Anleitung."
   >
     <p class="text-xl leading-relaxed">
-      Am schnellsten und unabhängig von den Einstellungen deiner Uni geht es mit einer
-      Browser-Erweiterung:
+      Am schnellsten geht es mit einer Browser-Erweiterung:
       <strong>Moodle Buddy</strong>
-      für Chrome und Firefox findet alle Dateien eines Kurses und lädt sie mit einem Klick herunter.
-      Manche Unis schalten außerdem die Download-Funktion von Moodle selbst frei.
+      für Chrome und Firefox findet die Dateien eines Kurses und lädt sie alle mit einem Klick
+      herunter.
     </p>
 
     <h2>Einen Kurs mit Moodle Buddy herunterladen</h2>
@@ -35,29 +34,6 @@
       Die Dateien landen im Download-Ordner deines Browsers, in einem Ordner mit dem Namen des
       Kurses. In den Optionen kannst du sie auch nach Abschnitten sortieren und nummerieren lassen.
       Die Oberfläche von Moodle Buddy ist auf Englisch.
-    </p>
-
-    <h2>Die Download-Funktion von Moodle nutzen</h2>
-    <p>
-      Moodle kann einen Kurs als ZIP-Datei bereitstellen. Wenn die Funktion verfügbar ist, findest
-      du
-      <strong>Kursinhalt herunterladen</strong>
-      im Menü
-      <strong>Mehr</strong>
-      des Kurses, in älteren Versionen oben rechts auf der Kursseite.
-    </p>
-    <ul>
-      <li>
-        Sie erscheint nur, wenn die Administration deines Moodles sie erlaubt und deine Lehrperson
-        sie im Kurs aktiviert hat.
-      </li>
-      <li>Enthalten sind Dateien, Verzeichnisse, Textseiten und Textfelder.</li>
-      <li>Die Administration kann die Größe der enthaltenen Dateien begrenzen.</li>
-    </ul>
-    <!-- prettier-ignore -->
-    <p>
-      Mehr dazu steht in der
-      <a href="https://docs.moodle.org/de/Kursinhalt_herunterladen" class="text-link">Moodle-Dokumentation</a>.
     </p>
 
     <h2>Nur die neuen Dateien herunterladen</h2>
