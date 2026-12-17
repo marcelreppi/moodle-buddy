@@ -57,7 +57,11 @@ export interface ExtensionStorage {
    * Timestamp of last background scan in milliseconds
    */
   lastBackgroundScanMillis: number
+  popupDesign?: string
+  popupTheme?: PopupTheme
 }
+
+export type PopupTheme = "system" | "light" | "dark"
 
 export type SupportedPage = "course" | "activity" | "dashboard" | "videoservice"
 

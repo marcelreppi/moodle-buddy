@@ -1,118 +1,56 @@
-html,
-body {
-  font-family:
-    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif,
-    "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol";
-  font-weight: 350;
-  font-size: 16px;
-  display: flex;
-  justify-content: center;
+.feature-grid,
+.action-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
 }
 
-.container {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  padding: 5px 20px;
-  width: 700px;
+.action-grid {
+  margin-top: 36px;
 }
 
-.title {
-  font-size: 24px;
-  text-align: center;
-  margin-bottom: 20px;
-  margin-top: 5px;
+.feature-section,
+.card-title {
+  margin: 0 0 8px;
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.35;
 }
 
-.title-icon {
-  width: 20px;
-  height: 20px;
-  margin: 0px 5px;
+.feature-grid ul {
+  color: var(--muted);
 }
 
-.content-container {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
+.action-grid p {
+  color: var(--muted);
 }
 
-.section-title {
-  font-size: 20px;
-  font-weight: bold;
+.faq {
+  padding: 4px 20px;
 }
 
-.section-content {
-  margin-bottom: 15px;
+.faq-item {
+  border-top: 1px solid var(--border);
 }
 
-.screenshot-container {
-  display: flex;
-  flex-direction: row;
-  justify-content: center;
-  margin-top: 20px;
-  font-weight: bold;
+.faq-item:first-child {
+  border-top: 0;
 }
 
-.screenshot-container > div > div {
-  margin-bottom: 10px;
-}
-
-.feature-section {
-  font-weight: bold;
-  margin-bottom: 5px;
-  margin-left: -30px;
-}
-
-.feature-section:nth-of-type(n + 2) {
-  margin-top: 15px;
-}
-
-.footer {
-  display: flex;
-  flex-direction: column;
-  margin-top: 30px;
-  font-size: 14px;
-  width: 100%;
-  color: #8f8f8f;
-}
-
-.footer-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-weight: 500;
-  color: #8f8f8f;
-  margin-bottom: 10px;
-}
-
-#version {
-  margin-right: 5px;
-}
-
-.footer-right-section {
-  display: flex;
-  align-items: center;
-}
-
-.center {
-  text-align: center;
-}
-
-a,
-a:hover,
-a:focus,
-a:active {
-  text-decoration: none;
-  color: inherit;
-}
-
-.link {
-  color: #2563eb;
-}
-
-.link:hover {
+.faq-item summary {
+  padding: 14px 0;
   cursor: pointer;
-  color: #1948ae;
+}
+
+.faq-item summary::marker {
+  color: var(--subtle);
+}
+
+.faq-item p {
+  margin: 0 0 16px;
+  color: var(--muted);
+}
+
+.footer-links {
+  justify-content: flex-start;
 }

@@ -1,0 +1,248 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Moodle Buddy design lab</title>
+    <style>
+      :root {
+        --page: #f4f4f5;
+        --panel: #ffffff;
+        --line: #e4e4e7;
+        --ink: #18181b;
+        --dim: #71717a;
+        --brand: #c50e20;
+        --stage: #e4e4e7;
+      }
+      :root[data-lab-theme="dark"] {
+        --page: #09090b;
+        --panel: #18181b;
+        --line: #27272a;
+        --ink: #fafafa;
+        --dim: #a1a1aa;
+        --brand: #f0485a;
+        --stage: #000000;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family:
+          system-ui,
+          -apple-system,
+          "Segoe UI",
+          Roboto,
+          sans-serif;
+        font-size: 14px;
+        color: var(--ink);
+        background: var(--page);
+      }
+      header {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        padding: 14px clamp(16px, 3vw, 24px) 12px;
+        background: var(--panel);
+        border-bottom: 1px solid var(--line);
+      }
+      h1 {
+        margin: 0 0 10px;
+        font-size: 17px;
+        font-weight: 650;
+      }
+      h1 span {
+        font-weight: 400;
+        color: var(--dim);
+      }
+      .controls {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px 22px;
+        align-items: center;
+      }
+      .control {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .control > span {
+        font-size: 12px;
+        color: var(--dim);
+      }
+      .segments {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px;
+        padding: 2px;
+        background: var(--page);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+      }
+      .segments button {
+        padding: 4px 10px;
+        font: inherit;
+        font-size: 13px;
+        color: var(--dim);
+        background: none;
+        border: 0;
+        border-radius: 6px;
+        cursor: pointer;
+      }
+      .segments button[aria-pressed="true"] {
+        color: var(--ink);
+        background: var(--panel);
+        box-shadow: 0 0 0 1px var(--line);
+        font-weight: 600;
+      }
+      select {
+        padding: 5px 8px;
+        font: inherit;
+        font-size: 13px;
+        color: var(--ink);
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+      }
+      main {
+        padding: 20px clamp(16px, 3vw, 24px) 60px;
+      }
+      .design {
+        padding: 22px 0 30px;
+        border-top: 1px solid var(--line);
+      }
+      .design-heading {
+        max-width: 760px;
+        margin-bottom: 16px;
+      }
+      .design-heading h2 {
+        margin: 0;
+        font-size: 20px;
+        font-weight: 650;
+      }
+      .design-heading p {
+        margin: 2px 0 0;
+        color: var(--dim);
+      }
+      .design-heading ul {
+        margin: 8px 0;
+        padding-left: 18px;
+      }
+      .text-button {
+        padding: 0;
+        font: inherit;
+        font-weight: 600;
+        color: var(--brand);
+        background: none;
+        border: 0;
+        cursor: pointer;
+      }
+      .text-button:hover {
+        text-decoration: underline;
+      }
+      button:focus-visible,
+      select:focus-visible,
+      a:focus-visible {
+        outline: 2px solid var(--brand);
+        outline-offset: 2px;
+      }
+      .intro {
+        max-width: 760px;
+        margin: 0 0 18px;
+      }
+      .intro h2 {
+        margin: 0 0 2px;
+        font-size: 22px;
+        font-weight: 650;
+      }
+      .intro p {
+        margin: 0 0 6px;
+        color: var(--dim);
+      }
+      .intro ul {
+        margin: 6px 0 0;
+        padding-left: 18px;
+      }
+      .frames {
+        display: flex;
+        flex-wrap: wrap;
+        max-width: 100%;
+        gap: 28px 24px;
+        align-items: flex-start;
+      }
+      figure {
+        margin: 0;
+        max-width: 100%;
+      }
+      .stage {
+        max-width: 100%;
+        overflow-x: auto;
+      }
+      figcaption {
+        margin-bottom: 8px;
+        max-width: 440px;
+      }
+      figcaption strong {
+        display: block;
+        text-wrap: balance;
+        font-size: 14px;
+      }
+      figcaption span {
+        font-size: 12px;
+        color: var(--dim);
+      }
+      figcaption a {
+        font-size: 12px;
+        color: var(--brand);
+      }
+      .stage {
+        display: inline-block;
+        padding: 0;
+        border-radius: 8px;
+        overflow: hidden;
+        box-shadow:
+          0 0 0 1px var(--line),
+          0 12px 32px -12px rgb(0 0 0 / 0.35);
+        background: var(--stage);
+        line-height: 0;
+      }
+      iframe {
+        display: block;
+        border: 0;
+        height: 320px;
+      }
+      #toast {
+        position: fixed;
+        left: 50%;
+        bottom: 24px;
+        transform: translateX(-50%);
+        padding: 8px 14px;
+        font-size: 13px;
+        color: #fafafa;
+        background: #18181b;
+        border-radius: 8px;
+        opacity: 0;
+        transition: opacity 0.2s;
+        pointer-events: none;
+      }
+      #toast.visible {
+        opacity: 1;
+      }
+    </style>
+  </head>
+
+  <body>
+    <header>
+      <h1>
+        Moodle Buddy design lab
+        <span>· the real popup code with made-up Moodle data, nothing is downloaded</span>
+      </h1>
+      <div class="controls" id="controls"></div>
+    </header>
+    <main>
+      <div id="content"></div>
+    </main>
+    <div id="toast"></div>
+    <script src="gallery.js"></script>
+  </body>
+</html>

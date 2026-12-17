@@ -3,37 +3,56 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta http-equiv="X-UA-Compatible" content="ie=edge" />
+    <link rel="stylesheet" href="../shared/pages.css" />
     <link rel="stylesheet" href="./install.css" />
     <link rel="shortcut icon" type="image/png" href="../../icons/48.png" />
-    <title>Moodle Buddy</title>
+    <title>Welcome to Moodle Buddy</title>
   </head>
 
   <body>
     <div class="container">
-      <div class="title">
+      <header class="title">
         Moodle Buddy
-        <img class="title-icon" src="../../icons/48.png" />
-      </div>
+        <img class="title-icon" src="../../icons/48.png" alt="" />
+      </header>
 
-      <div class="content-container">
-        <div class="thank-you">Thank you very much for installing Moodle Buddy!</div>
-        <div class="section-title">How to use</div>
-        <div class="section-content">
-          <ol>
+      <main class="content-container">
+        <div class="hero">
+          <h1 class="thank-you">Thank you very much for installing Moodle Buddy!</h1>
+          <p class="lead">
+            Download all learning materials of a course with one click and see what is new in your
+            courses. Here is how to start.
+          </p>
+        </div>
+
+        <h2 class="section-title">How to use</h2>
+        <div class="section-content card">
+          <ol class="steps">
             <li>Log into your university's Moodle system</li>
             <li>
               <div>Visit any of the following Moodle webpages:</div>
               <ul>
-                <li>Moodle Dashboard/Course Overview (URL ending on /my)</li>
-                <li>Any Moodle course page (URL includes /course)</li>
-                <li>Course activity pages (e.g. URL includes /mod/assign)</li>
-                <li>Moodle video page (URL includes /videoservice)</li>
+                <li>
+                  Moodle Dashboard/Course Overview – URL ending on
+                  <code>/my</code>
+                </li>
+                <li>
+                  Any Moodle course page – URL includes
+                  <code>/course</code>
+                </li>
+                <li>
+                  Course activity pages – e.g. URL includes
+                  <code>/mod/assign</code>
+                </li>
+                <li>
+                  Moodle video page – URL includes
+                  <code>/videoservice</code>
+                </li>
               </ul>
             </li>
             <li>
               Click on the Moodle Buddy logo
-              <img class="title-icon" src="../../icons/48.png" />
+              <img class="title-icon" src="../../icons/48.png" alt="" />
               in the extension bar
             </li>
             <li>Explore all the features Moodle Buddy has to offer</li>
@@ -42,34 +61,44 @@
 
         <div class="section-content">
           <div class="screenshot-container">
-            <div>
-              <div class="center">Course Page UI</div>
-              <img src="../../screenshots/coursepage.png" width="300px" height="310px" />
-            </div>
-            <div>
-              <div class="center">Dashboard UI</div>
-              <img src="../../screenshots/dashboardpage.png" width="300px" height="310px" />
-            </div>
+            <figure>
+              <figcaption>Course Page UI</figcaption>
+              <img
+                src="../../screenshots/coursepage.png"
+                width="300"
+                height="310"
+                alt="Moodle Buddy on a course page"
+              />
+            </figure>
+            <figure>
+              <figcaption>Dashboard UI</figcaption>
+              <img
+                src="../../screenshots/dashboardpage.png"
+                width="300"
+                height="310"
+                alt="Moodle Buddy on the dashboard"
+              />
+            </figure>
           </div>
         </div>
 
-        <div>
+        <p class="more-info">
           Further information you can find
           <span class="link" id="info">here</span>
-        </div>
-      </div>
+        </p>
+      </main>
 
-      <div class="footer">
+      <footer class="footer">
         <div class="footer-row">
           <span>
-            Inofficial Plugin made by
+            Unofficial plugin made by
             <a class="link" href="https://twitter.com/marcelreppi">marcelreppi</a>
           </span>
           <span class="footer-right-section">
             <span id="version"></span>
           </span>
         </div>
-      </div>
+      </footer>
     </div>
 
     <script src="install.js"></script>

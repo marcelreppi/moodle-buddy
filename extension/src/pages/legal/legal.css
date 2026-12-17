@@ -1,80 +1,18 @@
-html,
-body {
-  font-family:
-    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif,
-    "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol";
-  font-weight: 350;
-  font-size: 16px;
-  display: flex;
-  justify-content: center;
+.promises {
+  margin-bottom: 16px;
+  padding: 0;
+  list-style: none;
 }
 
-.container {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  padding: 5px 20px;
-  min-width: 500px;
-  max-width: 1000px;
+.promises li {
+  position: relative;
+  padding-left: 26px;
+  font-weight: 600;
 }
 
-.title {
-  font-size: 24px;
-  text-align: center;
-  margin-bottom: 20px;
-  margin-top: 5px;
-}
-
-.title-icon {
-  width: 20px;
-  height: 20px;
-  margin: 0px 5px;
-}
-
-.content-container {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-}
-
-.section-title {
-  font-size: 18px;
-  font-weight: bold;
-  margin-bottom: 5px;
-}
-
-.section-content {
-  margin-bottom: 15px;
-  display: flex;
-  flex-direction: column;
-}
-
-.footer {
-  display: flex;
-  flex-direction: column;
-  margin-top: 30px;
-  font-size: 14px;
-  width: 100%;
-  font-weight: 500;
-  color: #8f8f8f;
-}
-
-.footer-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-weight: 500;
-  color: #8f8f8f;
-  margin-bottom: 10px;
-}
-
-.footer-right-section {
-  display: flex;
-  align-items: center;
-}
-
-.version {
-  margin-right: 5px;
+.promises li::before {
+  content: "✓";
+  position: absolute;
+  left: 2px;
+  color: var(--success);
 }

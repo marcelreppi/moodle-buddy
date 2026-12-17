@@ -3,57 +3,67 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta http-equiv="X-UA-Compatible" content="ie=edge" />
+    <link rel="stylesheet" href="../shared/pages.css" />
     <link rel="stylesheet" href="./contact.css" />
     <link rel="shortcut icon" type="image/png" href="../../icons/48.png" />
-    <title>Moodle Buddy</title>
+    <title>Contact Moodle Buddy</title>
   </head>
 
   <body>
     <div class="container">
-      <div class="title">
+      <header class="title">
         Moodle Buddy
-        <img class="title-icon" src="../../icons/48.png" />
-      </div>
+        <img class="title-icon" src="../../icons/48.png" alt="" />
+      </header>
 
-      <div class="content-container">
-        <div class="section-title">Report a bug or submit a feature request</div>
-        <div class="section-content">
-          <p>
+      <main class="content-container">
+        <div class="hero">
+          <h1 class="section-title">Report a bug or submit a feature request</h1>
+          <p class="lead">
             Send an email to
             <a class="link" href="mailto:hello@moodlebuddy.com">hello@moodlebuddy.com</a>
+            or submit the form below.
           </p>
-          <div>or</div>
-          <p>submit the form below.</p>
-          <p>
-            If the plugin does not work on your Moodle platform I will need your help to support it
-            because I do not have any login credentials to test the plugin. Otherwise, I will most
-            likely not be able add support for your Moodle platform.
-          </p>
-          <p>
-            It would be extremely helpful if you leave your E-Mail, so I can contact you for some
-            assistance.
-          </p>
-          <div class="form">
-            <div>E-Mail</div>
+        </div>
+
+        <div class="section-content">
+          <div class="notice help-notice">
+            <p>
+              If the plugin does not work on your Moodle platform I will need your help to support
+              it because I do not have any login credentials to test the plugin. Otherwise, I will
+              most likely not be able add support for your Moodle platform.
+            </p>
+            <p>
+              It would be extremely helpful if you leave your E-Mail, so I can contact you for some
+              assistance.
+            </p>
+          </div>
+
+          <div class="form card">
+            <label for="form-email">
+              E-Mail
+              <span class="field-hint">· optional</span>
+            </label>
             <input type="email" id="form-email" placeholder="Not required but recommended" />
-            <div>Moodle Platform / URL</div>
+
+            <label for="form-platform">Moodle Platform / URL</label>
             <input
               type="text"
               id="form-platform"
               placeholder="E.g. Technical University of Berlin"
             />
-            <div>Subject</div>
+
+            <label for="form-subject">Subject</label>
             <input type="text" id="form-subject" placeholder="Something is not working..." />
-            <div>Content</div>
+
+            <label for="form-content">Content</label>
             <textarea
               id="form-content"
-              cols="60"
-              rows="10"
+              rows="8"
               placeholder="Please explain what is happening..."
             ></textarea>
 
-            <div class="missing">
+            <div class="missing notice" role="alert">
               <div>Please fill out all the fields</div>
             </div>
 
@@ -61,23 +71,24 @@
           </div>
         </div>
 
-        <div class="success">
-          <div>Success!</div>
+        <div class="success card" role="status">
+          <div class="success-mark" aria-hidden="true">✓</div>
+          <div class="success-title">Success!</div>
           <div>Thank you very much for your feedback!</div>
         </div>
-      </div>
+      </main>
 
-      <div class="footer">
+      <footer class="footer">
         <div class="footer-row">
           <span>
-            Inofficial Plugin made by
+            Unofficial plugin made by
             <a class="link" href="https://twitter.com/marcelreppi">marcelreppi</a>
           </span>
           <span class="footer-right-section">
             <span id="version"></span>
           </span>
         </div>
-      </div>
+      </footer>
     </div>
 
     <script src="contact.js"></script>

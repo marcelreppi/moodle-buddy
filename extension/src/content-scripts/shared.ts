@@ -15,6 +15,8 @@ function sendScanResults(page: MoodlePage) {
     command: COMMANDS.SCAN_RESULT,
     resources: page.resources,
     activities: page.activities,
+    courseName: page.name,
+    courseShortcut: page.shortcut,
   } satisfies PageScanResultMessage)
 }
 

@@ -1,133 +1,18 @@
-html,
-body {
-  font-family:
-    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif,
-    "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol";
-  font-weight: 350;
-  font-size: 16px;
-  display: flex;
-  justify-content: center;
+.version-badge {
+  display: inline-block;
+  padding: 0 10px;
+  color: var(--accent-text);
+  background: var(--accent-soft);
+  border-radius: 8px;
+  font-variant-numeric: tabular-nums;
 }
 
-.container {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  padding: 5px 20px;
-  width: 600px;
+.change-text {
+  margin-top: 4px;
+  color: var(--muted);
 }
 
-.title {
-  font-size: 24px;
-  text-align: center;
-  margin-bottom: 20px;
-  margin-top: 5px;
-}
-
-.title-icon {
-  width: 20px;
-  height: 20px;
-  margin: 0px 5px;
-}
-
-li {
-  margin-bottom: 20px;
-}
-
-.content-container {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-}
-
-.section-title {
-  font-size: 22px;
-  font-weight: bold;
-}
-
-.section-content {
-  margin-bottom: 15px;
-}
-
-.screenshot-container {
-  display: flex;
-  flex-direction: row;
-  margin-top: 20px;
-  font-weight: bold;
-}
-
-.screenshot-container > div > div {
-  margin-bottom: 10px;
-}
-
-.footer {
-  display: flex;
-  flex-direction: column;
-  margin-top: 30px;
-  font-size: 14px;
-  width: 100%;
-  color: #8f8f8f;
-}
-
-.footer-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-weight: 500;
-  color: #8f8f8f;
-  margin-bottom: 10px;
-}
-
-#version {
-  margin-right: 5px;
-}
-
-.footer-right-section {
-  display: flex;
-  align-items: center;
-}
-
-.center {
-  text-align: center;
-}
-
-a,
-a:hover,
-a:focus,
-a:active {
-  text-decoration: none;
-  color: inherit;
-}
-
-.link {
-  color: #2563eb;
-}
-
-.link:hover {
-  cursor: pointer;
-  color: #1948ae;
-}
-
-.thank-you {
-  font-size: 24px;
-  font-weight: bold;
-  text-align: center;
-  margin-bottom: 30px;
-  margin-top: 30px;
-}
-
-li div {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  align-items: center;
-}
-
-li div img {
-  width: 300px;
-  margin: 10px 0px;
-  border: 1px solid #f0ecec;
-  border-radius: 5px;
+.feedback {
+  margin-top: 24px;
+  color: var(--muted);
 }

@@ -1,12 +1,13 @@
 import { createApp, Plugin } from "vue"
 import VueTippy, { setDefaultProps } from "vue-tippy"
 
-import App from "./App.vue"
+import PopupRoot from "./PopupRoot.vue"
 
 import "./index.css"
+import "./designs/accents.css"
 import "tippy.js/dist/tippy.css"
 
-const app = createApp(App)
+const app = createApp(PopupRoot)
 
 app.use(VueTippy)
 setDefaultProps({

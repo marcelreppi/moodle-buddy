@@ -119,6 +119,13 @@ Run `npm run verify` before you open a pull request. It runs the type check, the
   built extension, open pages of a fake Moodle and check the popup and the downloaded files. Run
   `npx playwright install chromium` once before. See [extension/e2e/README.md](extension/e2e/README.md).
 
+## Design lab
+
+`npm run build:lab` writes the design lab to `build-lab`. Open `build-lab/lab/index.html` in a
+browser: it shows the popup in every design and every situation, with made-up Moodle data and
+without a browser extension or a Moodle. The designs live in `src/popup/designs`, the lab itself
+in `src/lab`. `node scripts/lab-shot.mjs <out.png> "design=slate&theme=dark"` takes a picture of it.
+
 ## Build
 
 Requirements: Node.js 24 with npm 11. Other current versions usually work too, CI and the release builds use these.

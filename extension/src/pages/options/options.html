@@ -1,287 +1,446 @@
 <!doctype html>
 
-<html>
+<html lang="en">
   <head>
     <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Moodle Buddy options</title>
     <link rel="stylesheet" href="./options.css" />
   </head>
 
   <body>
-    <div class="container">
-      <div class="form-section">Your personal Moodle URL</div>
-      <div>
-        <p>
-          This should point to your Moodle dashboard where you can see all your current courses.
-          <br />
-          URL ending usually on
-          <i>/my</i>
-          , for example https://mymoodle.com/my. In newer Moodles it seems to be ending in
-          <i>/my/courses.php</i>
-          .
-        </p>
-
-        <input class="url-input" type="text" id="defaultMoodleURL" />
-      </div>
-      <div id="invalid-url">Invalid URL</div>
-      <div>
-        <p>
-          If the automatic detection doesn't work for your Moodle, you should turn it off and set
-          the URL above manually.
-        </p>
-        <input type="checkbox" id="autoSetMoodleURL" />
-        <label for="autoSetMoodleURL">Automatically detect Moodle URL</label>
-      </div>
-
-      <div class="form-section">Background Scanning</div>
-      <div>
-        When background scanning is enabled Moodle Buddy will periodically crawl your Moodle course
-        overview page for any updates and notify you when there is anything new.
-
-        <p>To ensure it works properly you must do the following:</p>
-
-        <ul>
-          <li>
-            Log into your Moodle account and make sure
-            <b>to be remembered</b>
-          </li>
-          <li>
-            Open the Moodle dashboard page
-            <br />
-            (URL ending on
-            <i>/my</i>
-            , for example https://mymoodle.com/my)
-          </li>
-          <li>Customize your overview to show all the courses that you want to have scanned</li>
-          <li>Refresh the overview page</li>
-          <li>Open Moodle Buddy and wait for one full scan</li>
-          <li>Tick the checkbox below</li>
-        </ul>
-      </div>
-      <div class="interval">
-        <label>Scan interval (minutes)</label>
-        <input type="number" id="backgroundScanInterval" min="15" step="5" />
-      </div>
-      <div>
-        <input type="checkbox" id="enableBackgroundScanning" />
-        <label for="enableBackgroundScanning">Enable background scanning</label>
-      </div>
-
-      <div class="form-section">Notifications</div>
-      <div>
-        <button id="clear-button" class="clear-button">Clear stored course data</button>
-      </div>
-
-      <div class="form-section">File detection options</div>
-      <div>
-        <input type="checkbox" id="includeVideo" />
-        <label for="includeVideo">Include embedded videos</label>
-      </div>
-      <div>
-        <input type="checkbox" id="includeAudio" />
-        <label for="includeAudio">Include embedded audios</label>
-      </div>
-      <div>
-        <input type="checkbox" id="includeImage" />
-        <label for="includeImage">Include embedded images</label>
-      </div>
-      <div>
-        <input type="checkbox" id="detectFileUpdates" />
-        <label for="detectFileUpdates">
-          Detect updates for previously scanned files
-          <br />
-          (Hint: This decreases performance due to increased amount of background network request (1
-          request per resource). Does not 100% guarantee that the file behind the URL has actually
-          changed.)
-        </label>
-      </div>
-
-      <div class="form-section">Default download options</div>
-
-      <div>
-        <label for="maxConcurrentDownloads">Maximum concurrent downloads</label>
-        <input type="number" id="maxConcurrentDownloads" min="1" step="1" />
-      </div>
-      <div>
-        <input type="checkbox" id="onlyNewResources" />
-        <label for="onlyNewResources">
-          When new resources are available only download the new ones
-        </label>
-      </div>
-      <div>
-        <input type="checkbox" id="downloadFolderAsZip" />
-        <label for="downloadFolderAsZip">
-          Download Moodle folders as ZIP files whenever possible
-        </label>
-      </div>
-
-      <div class="form-subsection">Download organization</div>
-      <div>
-        <input type="checkbox" id="saveToMoodleFolder" />
-        <label for="saveToMoodleFolder">Download everything into a "Moodle" subfolder</label>
-      </div>
-      <div style="margin-top: 10px">
-        <div style="margin-left: 5px">Possible subfolder structures:</div>
-        <input type="radio" id="fs1" name="folderStructure" value="CourseFile" />
-        <label for="fs1">Course name / File</label>
-        <br />
-        <input type="radio" id="fs2" name="folderStructure" value="CourseSectionFile" />
-        <label for="fs2">Course name / Section name / File</label>
-        <br />
-        <input type="radio" id="fs3" name="folderStructure" value="None" />
-        <label for="fs3">No subfolders</label>
-        <br />
-      </div>
-      <div style="margin-top: 10px">
-        <div class="form-subsection">Custom name detection</div>
-        <div style="margin-left: 5px">
-          <div>
-            Moodle Buddy tries to detect the name of the course and the sections automatically. This
-            works for most Moodle installations but not all.
-          </div>
-          <div>
-            If you encounter issues where Moodle Buddy detects the wrong name for things (e.g.
-            course name, section name, etc.), you can provide custom CSS selectors to identify the
-            correct DOM element for your specific Moodle platform. Slight technical knowledge is
-            required to find the correct selector but you can use the Browser
-            <code>DevTools</code>
-            to inspect the elements on the page and find the correct selector (or use AI to help you
-            with that 😄).
-          </div>
-          <div class="custom-selectors">
-            <label for="customSelectorCourseName">Course name:</label>
-            <input type="text" id="customSelectorCourseName" />
-            <div class="explanation">
-              CSS selector used on the whole document to look for the course name (e.g.
-              <code>.page-header-headings</code>
-              )
-            </div>
-
-            <label for="customSelectorCourseShortcut">Course shortcut:</label>
-            <input type="text" id="customSelectorCourseShortcut" />
-            <div class="explanation">
-              CSS selector used on the whole document to look for the course shortcut (e.g.
-              <code>a[aria-current='page']</code>
-              )
-            </div>
-
-            <label for="customSelectorSectionElement">Section element:</label>
-            <input type="text" id="customSelectorSectionElement" />
-            <div class="explanation">
-              CSS selector used to look for the closest section element from each detected file
-              (e.g.
-              <code>[id^='section-']</code>
-              )
-            </div>
-
-            <label for="customSelectorSectionName">Section name:</label>
-            <input type="text" id="customSelectorSectionName" />
-            <div class="explanation">
-              CSS selector used to extract the section name from the section element above (e.g.
-              <code>.sectionname</code>
-              )
-            </div>
-          </div>
+    <header class="page-header">
+      <div class="page-header-inner">
+        <img class="logo" src="../../icons/48.png" alt="" />
+        <h1>Moodle Buddy options</h1>
+        <div id="save-status" class="save-status" role="status" aria-live="polite">
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <path
+              fill="currentColor"
+              d="M16.7 5.3a1 1 0 0 1 0 1.4l-7.5 7.5a1 1 0 0 1-1.4 0L3.3 9.7a1 1 0 1 1 1.4-1.4l3.8 3.8 6.8-6.8a1 1 0 0 1 1.4 0Z"
+            />
+          </svg>
+          Saved
         </div>
       </div>
+    </header>
 
-      <div class="form-subsection">File and folder names</div>
-      <div>
-        <input type="checkbox" id="showDownloadOptions" />
-        <label for="showDownloadOptions">
-          Show the download options to modify file and folder names
-        </label>
-      </div>
-      <div class="form-option-group-heading">File name modifications</div>
-      <div>
-        <input type="checkbox" id="useMoodleFileName" />
-        <label for="useMoodleFileName">Use Moodle file name as actual file name</label>
-      </div>
-      <div>
-        <input type="checkbox" id="prependCourseShortcutToFileName" />
-        <label for="prependCourseShortcutToFileName">
-          Prepend course shortcut to each file name
-        </label>
-      </div>
-      <div>
-        <input type="checkbox" id="prependCourseNameToFileName" />
-        <label for="prependCourseNameToFileName">Prepend course name to each file name</label>
-      </div>
-      <div>
-        <input type="checkbox" id="prependSectionToFileName" />
-        <label for="prependSectionToFileName">Prepend course section names to each file name</label>
-      </div>
-      <div>
-        <input type="checkbox" id="prependSectionIndexToFileName" />
-        <label for="prependSectionIndexToFileName">
-          Prepend section index to each file name
-          <br />
-          (A number in the order that the sections appear in the course)
-          <br />
-          (Hint: The index may not always be 100% correct)
-        </label>
-      </div>
-      <div>
-        <input type="checkbox" id="prependFileIndexToFileName" />
-        <label for="prependFileIndexToFileName">
-          Prepend file index to each file name
-          <br />
-          (A number in the order that the files appear in the course)
-          <br />
-          (Hint: The index may not always be 100% correct)
-        </label>
-      </div>
-      <div>
-        <input type="checkbox" id="prependLastModifiedToFileName" />
-        <label for="prependLastModifiedToFileName">
-          Prepend Moodle's last modified timestamp to each file name
-          <br />
-          (Hint: This requires the option to detect updates for previously scanned files. See the
-          file detection options above.)
-        </label>
-      </div>
-      <div class="form-option-group-heading">Folder name modifications</div>
-      <div>
-        <input type="checkbox" id="prependSectionIndexToFolderName" />
-        <label for="prependSectionIndexToFolderName">
-          Prepend section index to each section folder
-          <br />
-          (A number in the order that the sections appear in the course)
-          <br />
-          (Hint: This only applies to the course/section/file subfolder structure and the index may
-          not always be 100% correct)
-        </label>
-      </div>
+    <div class="layout">
+      <nav class="section-nav" aria-label="Sections">
+        <a href="#moodle">Your Moodle</a>
+        <a href="#scan">Background scan</a>
+        <a href="#detection">File detection</a>
+        <a href="#downloads">Downloads</a>
+        <a href="#folders">Folders</a>
+        <a href="#names">File names</a>
+        <a href="#dashboard">Dashboard</a>
+        <a href="#advanced">Advanced</a>
+        <a href="#privacy">Privacy</a>
+        <p class="nav-note">Every change is saved right away.</p>
+      </nav>
 
-      <div class="form-section">Dashboard page options</div>
+      <main class="container">
+        <section class="card" id="moodle">
+          <h2>Your Moodle</h2>
+          <p class="intro">
+            Moodle Buddy opens this page when you click "Open my Moodle" and scans it in the
+            background for updates.
+          </p>
+          <div class="stacked-field">
+            <label for="defaultMoodleURL">Your personal Moodle URL</label>
+            <p class="hint">
+              The page that lists all your courses. For example https://mymoodle.com/my. It usually
+              ends on
+              <code>/my</code>
+              or
+              <code>/my/courses.php</code>
+            </p>
+            <input
+              class="text-input url-input"
+              type="text"
+              id="defaultMoodleURL"
+              placeholder="https://mymoodle.com/my"
+              spellcheck="false"
+            />
+            <div id="invalid-url" role="alert">Invalid URL</div>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <label for="autoSetMoodleURL">Automatically detect Moodle URL</label>
+              <p class="hint">
+                Switch this off and set the URL above yourself if the detection gets it wrong for
+                your Moodle.
+              </p>
+            </div>
+            <input class="switch" type="checkbox" id="autoSetMoodleURL" />
+          </div>
+        </section>
 
-      <div>
-        <label for="maxCoursesOnDashboardPage">Maximum scanned courses</label>
-        <input type="number" id="maxCoursesOnDashboardPage" min="1" step="1" />
-      </div>
-      <div>
-        <input type="checkbox" id="alwaysShowDetails" />
-        <label for="alwaysShowDetails">Always show details on new resources</label>
-      </div>
+        <section class="card" id="scan">
+          <h2>Background scan</h2>
+          <p class="intro">
+            Moodle Buddy looks at your courses from time to time and shows the number of updates on
+            its icon, even while you are on other websites.
+          </p>
+          <div class="row">
+            <div class="row-text">
+              <label for="enableBackgroundScanning">Enable background scanning</label>
+            </div>
+            <input class="switch" type="checkbox" id="enableBackgroundScanning" />
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <label for="backgroundScanInterval">Scan interval</label>
+              <p class="hint">How often your courses are checked. 15 minutes at the least.</p>
+            </div>
+            <div class="number-field">
+              <input type="number" id="backgroundScanInterval" min="15" step="5" />
+              <span>minutes</span>
+            </div>
+          </div>
+          <div class="note">
+            <div class="note-title">To make it work, do this once</div>
+            <ol class="steps">
+              <li>
+                Log into Moodle and tick the box
+                <b>to be remembered</b>
+              </li>
+              <li>
+                Open your Moodle dashboard, the page whose URL ends on
+                <code>/my</code>
+              </li>
+              <li>Set up the course overview so that it shows every course you want scanned.</li>
+              <li>Reload the page, open Moodle Buddy and wait for one full scan.</li>
+            </ol>
+          </div>
+        </section>
 
-      <div class="form-section">Anonymized usage data</div>
+        <section class="card" id="detection">
+          <h2>File detection</h2>
+          <p class="intro">What Moodle Buddy counts as a file on a course page.</p>
+          <div class="row">
+            <div class="row-text">
+              <label for="includeVideo">Include embedded videos</label>
+            </div>
+            <input class="switch" type="checkbox" id="includeVideo" />
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <label for="includeAudio">Include embedded audios</label>
+            </div>
+            <input class="switch" type="checkbox" id="includeAudio" />
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <label for="includeImage">Include embedded images</label>
+            </div>
+            <input class="switch" type="checkbox" id="includeImage" />
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <label for="detectFileUpdates">Detect updates for previously scanned files</label>
+              <p class="hint">
+                Notices when a file you already know was replaced. Slower, because every file needs
+                one extra request, and not always right.
+              </p>
+            </div>
+            <input class="switch" type="checkbox" id="detectFileUpdates" />
+          </div>
+          <div class="row row-action">
+            <div class="row-text">
+              <div class="row-title">Forget what you have seen</div>
+              <p class="hint">
+                Clears what Moodle Buddy remembers about your courses. Nothing is deleted from your
+                disk. On the next visit every course counts as seen for the first time, and updates
+                show up again from then on.
+              </p>
+              <p id="clear-confirmation" class="confirmation" role="status" hidden>
+                Done. The stored course data is cleared.
+              </p>
+            </div>
+            <button id="clear-button" class="clear-button" type="button">
+              Clear stored course data
+            </button>
+          </div>
+        </section>
 
-      <div>
-        <p>
-          A few interactions are tracked when the plugin is used such as when the plugin is
-          installed or the "Download" button is clicked.
-        </p>
-        <p>
-          The following data is collected: event name, date, time, browser type, random browser ID,
-          Moodle URL.
-        </p>
-        <p>I use this data to monitor the usage, detect errors and improve the features.</p>
-        <p>I would really appreciate it if you don't disable it! It really helps me a lot!</p>
-        <p>If you still wish to turn it off you can do it here:</p>
-        <div>
-          <input type="checkbox" id="disableInteractionTracking" />
-          <label for="disableInteractionTracking">Disable anonymized usage monitoring</label>
-        </div>
-      </div>
+        <section class="card" id="downloads">
+          <h2>Downloads</h2>
+          <p class="intro">How files are fetched from Moodle.</p>
+          <div class="row">
+            <div class="row-text">
+              <label for="onlyNewResources">
+                When new resources are available only download the new ones
+              </label>
+              <p class="hint">
+                Pre-selects just the new files when a course has updates. You can still pick others.
+              </p>
+            </div>
+            <input class="switch" type="checkbox" id="onlyNewResources" />
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <label for="downloadFolderAsZip">
+                Download Moodle folders as ZIP files whenever possible
+              </label>
+              <p class="hint">One ZIP per Moodle folder instead of many single files.</p>
+            </div>
+            <input class="switch" type="checkbox" id="downloadFolderAsZip" />
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <label for="maxConcurrentDownloads">Maximum concurrent downloads</label>
+              <p class="hint">
+                Lower this if your Moodle or your connection struggles with many files at once.
+              </p>
+            </div>
+            <div class="number-field">
+              <input type="number" id="maxConcurrentDownloads" min="1" step="1" />
+              <span>at once</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="card" id="folders">
+          <h2>Folders</h2>
+          <p class="intro">Where files land inside your browser's download folder.</p>
+          <div class="row">
+            <div class="row-text">
+              <label for="saveToMoodleFolder">Download everything into a "Moodle" subfolder</label>
+            </div>
+            <input class="switch" type="checkbox" id="saveToMoodleFolder" />
+          </div>
+          <fieldset class="choices">
+            <legend>Subfolder structure</legend>
+            <div class="choice">
+              <input type="radio" id="fs1" name="folderStructure" value="CourseFile" />
+              <div class="row-text">
+                <label for="fs1">Course name / File</label>
+                <p class="hint path">Distributed Systems / Lecture 2 slides.pdf</p>
+              </div>
+            </div>
+            <div class="choice">
+              <input type="radio" id="fs2" name="folderStructure" value="CourseSectionFile" />
+              <div class="row-text">
+                <label for="fs2">Course name / Section name / File</label>
+                <p class="hint path">Distributed Systems / Week 2 / Lecture 2 slides.pdf</p>
+              </div>
+            </div>
+            <div class="choice">
+              <input type="radio" id="fs3" name="folderStructure" value="None" />
+              <div class="row-text">
+                <label for="fs3">No subfolders</label>
+                <p class="hint path">Lecture 2 slides.pdf</p>
+              </div>
+            </div>
+          </fieldset>
+          <div class="row">
+            <div class="row-text">
+              <label for="prependSectionIndexToFolderName">
+                Prepend section index to each section folder
+              </label>
+              <p class="hint">
+                Keeps the section folders in the order of the course. Only for the structure with
+                section folders; the number may not always be right.
+              </p>
+            </div>
+            <input class="switch" type="checkbox" id="prependSectionIndexToFolderName" />
+          </div>
+        </section>
+
+        <section class="card" id="names">
+          <h2>File names</h2>
+          <p class="intro">Put extra parts in front of every file name, so files sort well.</p>
+          <div class="example" aria-live="polite">
+            <span class="example-label">Example</span>
+            <code id="file-name-example"></code>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <label for="useMoodleFileName">Use Moodle file name as actual file name</label>
+              <p class="hint">
+                The title shown in the course instead of the name the file was uploaded with.
+              </p>
+            </div>
+            <input class="switch" type="checkbox" id="useMoodleFileName" />
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <label for="prependCourseShortcutToFileName">
+                Prepend course shortcut to each file name
+              </label>
+            </div>
+            <input class="switch" type="checkbox" id="prependCourseShortcutToFileName" />
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <label for="prependCourseNameToFileName">Prepend course name to each file name</label>
+            </div>
+            <input class="switch" type="checkbox" id="prependCourseNameToFileName" />
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <label for="prependSectionIndexToFileName">
+                Prepend section index to each file name
+              </label>
+              <p class="hint">
+                The position of the section in the course. May not always be right.
+              </p>
+            </div>
+            <input class="switch" type="checkbox" id="prependSectionIndexToFileName" />
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <label for="prependSectionToFileName">
+                Prepend course section names to each file name
+              </label>
+            </div>
+            <input class="switch" type="checkbox" id="prependSectionToFileName" />
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <label for="prependFileIndexToFileName">Prepend file index to each file name</label>
+              <p class="hint">The position of the file in the course. May not always be right.</p>
+            </div>
+            <input class="switch" type="checkbox" id="prependFileIndexToFileName" />
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <label for="prependLastModifiedToFileName">
+                Prepend Moodle's last modified timestamp to each file name
+              </label>
+              <p class="hint">
+                Only works together with "Detect updates for previously scanned files", see
+                <a href="#detection">File detection</a>
+              </p>
+            </div>
+            <input class="switch" type="checkbox" id="prependLastModifiedToFileName" />
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <label for="showDownloadOptions">
+                Show the download options to modify file and folder names
+              </label>
+              <p class="hint">
+                Lets you change these parts for a single download, right in the popup.
+              </p>
+            </div>
+            <input class="switch" type="checkbox" id="showDownloadOptions" />
+          </div>
+        </section>
+
+        <section class="card" id="dashboard">
+          <h2>Dashboard</h2>
+          <p class="intro">The list of all your courses in the popup.</p>
+          <div class="row">
+            <div class="row-text">
+              <label for="maxCoursesOnDashboardPage">Maximum scanned courses</label>
+              <p class="hint">
+                Courses beyond this number are skipped, in the order of your dashboard.
+              </p>
+            </div>
+            <div class="number-field">
+              <input type="number" id="maxCoursesOnDashboardPage" min="1" step="1" />
+              <span>courses</span>
+            </div>
+          </div>
+          <div class="row">
+            <div class="row-text">
+              <label for="alwaysShowDetails">Always show details on new resources</label>
+              <p class="hint">Lists the new files of a course without an extra click.</p>
+            </div>
+            <input class="switch" type="checkbox" id="alwaysShowDetails" />
+          </div>
+        </section>
+
+        <section class="card" id="advanced">
+          <h2>Advanced</h2>
+          <p class="intro">
+            Only needed when Moodle Buddy shows wrong course or section names on your Moodle.
+          </p>
+          <details>
+            <summary>Custom name detection</summary>
+            <p class="hint details-intro">
+              Moodle Buddy finds the names of courses and sections by itself on most Moodle sites.
+              If it picks the wrong text on yours, give it CSS selectors for the right elements. You
+              can find them with the
+              <code>DevTools</code>
+              of your browser, or ask an AI to help you 😄. Leave a field empty to keep the
+              automatic detection.
+            </p>
+            <div class="stacked-field">
+              <label for="customSelectorCourseName">Course name</label>
+              <p class="hint">
+                Searched in the whole page, for example
+                <code>.page-header-headings</code>
+              </p>
+              <input
+                class="text-input code-input"
+                type="text"
+                id="customSelectorCourseName"
+                spellcheck="false"
+              />
+            </div>
+            <div class="stacked-field">
+              <label for="customSelectorCourseShortcut">Course shortcut</label>
+              <p class="hint">
+                Searched in the whole page, for example
+                <code>a[aria-current='page']</code>
+              </p>
+              <input
+                class="text-input code-input"
+                type="text"
+                id="customSelectorCourseShortcut"
+                spellcheck="false"
+              />
+            </div>
+            <div class="stacked-field">
+              <label for="customSelectorSectionElement">Section element</label>
+              <p class="hint">
+                The closest section around each detected file, for example
+                <code>[id^='section-']</code>
+              </p>
+              <input
+                class="text-input code-input"
+                type="text"
+                id="customSelectorSectionElement"
+                spellcheck="false"
+              />
+            </div>
+            <div class="stacked-field">
+              <label for="customSelectorSectionName">Section name</label>
+              <p class="hint">
+                Searched inside the section element above, for example
+                <code>.sectionname</code>
+              </p>
+              <input
+                class="text-input code-input"
+                type="text"
+                id="customSelectorSectionName"
+                spellcheck="false"
+              />
+            </div>
+          </details>
+        </section>
+
+        <section class="card" id="privacy">
+          <h2>Privacy</h2>
+          <p class="intro">
+            Moodle Buddy records a few anonymous events, such as the installation or a click on
+            "Download": event name, date, time, browser type, a random browser ID and the Moodle
+            URL. I use them to see what is used, to find errors and to improve the features.
+          </p>
+          <div class="row">
+            <div class="row-text">
+              <label for="disableInteractionTracking">Disable anonymized usage monitoring</label>
+              <p class="hint">
+                I would really appreciate it if you leave this off. It helps me a lot!
+              </p>
+            </div>
+            <input class="switch" type="checkbox" id="disableInteractionTracking" />
+          </div>
+        </section>
+      </main>
     </div>
 
     <script src="options.js"></script>

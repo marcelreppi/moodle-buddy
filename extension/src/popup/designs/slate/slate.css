@@ -1,0 +1,198 @@
+html[data-mb-design="slate"] {
+  --ui-bg: 250 250 250;
+  --ui-surface: 255 255 255;
+  --ui-raised: 244 244 245;
+  --ui-border: 228 228 231;
+  --ui-border-strong: 212 212 216;
+  --ui-text: 24 24 27;
+  --ui-muted: 82 82 91;
+  --ui-subtle: 113 113 122;
+  --ui-accent: 197 14 32;
+  --ui-accent-hover: 168 12 27;
+  --ui-accent-fg: 255 255 255;
+  --ui-accent-soft: 254 242 242;
+  --ui-accent-text: 168 12 27;
+  --ui-success: 21 128 61;
+  --ui-success-soft: 240 253 244;
+  --ui-warning: 180 83 9;
+  --ui-warning-soft: 255 251 235;
+  --ui-danger: 185 28 28;
+  --ui-danger-soft: 254 242 242;
+  color-scheme: light;
+  background: rgb(var(--ui-bg));
+}
+
+html[data-mb-design="slate"][data-mb-theme="dark"] {
+  --ui-bg: 9 9 11;
+  --ui-surface: 24 24 27;
+  --ui-raised: 39 39 42;
+  --ui-border: 39 39 42;
+  --ui-border-strong: 63 63 70;
+  --ui-text: 250 250 250;
+  --ui-muted: 161 161 170;
+  --ui-subtle: 132 132 142;
+  --ui-accent: 225 29 52;
+  --ui-accent-hover: 240 72 90;
+  --ui-accent-fg: 255 255 255;
+  --ui-accent-soft: 60 12 18;
+  --ui-accent-text: 252 129 141;
+  --ui-success: 74 222 128;
+  --ui-success-soft: 5 46 22;
+  --ui-warning: 251 191 36;
+  --ui-warning-soft: 56 34 6;
+  --ui-danger: 248 113 113;
+  --ui-danger-soft: 60 12 12;
+  color-scheme: dark;
+}
+
+.slate {
+  max-height: var(--mb-popup-max-height);
+  font-family:
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    "Helvetica Neue",
+    Arial,
+    sans-serif;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.4;
+  color: rgb(var(--ui-text));
+  background: rgb(var(--ui-bg));
+  -webkit-font-smoothing: antialiased;
+}
+
+.slate input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  accent-color: rgb(var(--ui-accent));
+  cursor: pointer;
+}
+
+.slate :focus-visible {
+  outline: 2px solid rgb(var(--ui-accent));
+  outline-offset: 1px;
+}
+
+.slate-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--ui-border-strong)) transparent;
+}
+
+.slate-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  font-size: 13px;
+  font-weight: 550;
+  border-radius: 7px;
+  border: 1px solid rgb(var(--ui-border-strong));
+  background: rgb(var(--ui-surface));
+  color: rgb(var(--ui-text));
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color 0.12s,
+    border-color 0.12s;
+}
+
+.slate-button:hover:not(:disabled) {
+  background: rgb(var(--ui-raised));
+}
+
+.slate-button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.slate-button-primary {
+  height: 36px;
+  border-color: transparent;
+  background: rgb(var(--ui-accent));
+  color: rgb(var(--ui-accent-fg));
+}
+
+.slate-button-primary:hover:not(:disabled) {
+  background: rgb(var(--ui-accent-hover));
+}
+
+.slate-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  color: rgb(var(--ui-subtle));
+  cursor: pointer;
+}
+
+.slate-icon-button:hover {
+  color: rgb(var(--ui-text));
+  background: rgb(var(--ui-raised));
+}
+
+.slate-link {
+  color: rgb(var(--ui-muted));
+  cursor: pointer;
+}
+
+.slate-link:hover {
+  color: rgb(var(--ui-text));
+  text-decoration: underline;
+}
+
+.slate-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 17px;
+  padding: 0 6px;
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  border-radius: 999px;
+  color: rgb(var(--ui-accent-text));
+  background: rgb(var(--ui-accent-soft));
+  white-space: nowrap;
+}
+
+.slate-progress {
+  height: 6px;
+  border-radius: 999px;
+  background: rgb(var(--ui-raised));
+  overflow: hidden;
+}
+
+.slate-progress > div {
+  height: 100%;
+  border-radius: 999px;
+  background: rgb(var(--ui-accent));
+  transition: width 0.25s ease-out;
+}
+
+@keyframes slate-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.slate-skeleton {
+  border-radius: 5px;
+  background: rgb(var(--ui-raised));
+  animation: slate-pulse 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slate-skeleton {
+    animation: none;
+  }
+  .slate-progress > div {
+    transition: none;
+  }
+}

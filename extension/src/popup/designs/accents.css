@@ -1,0 +1,48 @@
+/*
+ * Alternative accent colours, only reachable through the "accent" query parameter of the design
+ * lab. Every design ships with the Moodle Buddy red.
+ */
+html[data-mb-design][data-mb-accent="blue"] {
+  --ui-accent: 37 99 235;
+  --ui-accent-hover: 29 78 216;
+  --ui-accent-fg: 255 255 255;
+  --ui-accent-soft: 219 234 254;
+  --ui-accent-text: 29 78 216;
+}
+html[data-mb-design][data-mb-theme="dark"][data-mb-accent="blue"] {
+  --ui-accent: 59 130 246;
+  --ui-accent-hover: 96 165 250;
+  --ui-accent-fg: 255 255 255;
+  --ui-accent-soft: 30 41 82;
+  --ui-accent-text: 147 197 253;
+}
+
+html[data-mb-design][data-mb-accent="violet"] {
+  --ui-accent: 109 40 217;
+  --ui-accent-hover: 91 33 182;
+  --ui-accent-fg: 255 255 255;
+  --ui-accent-soft: 237 233 254;
+  --ui-accent-text: 91 33 182;
+}
+html[data-mb-design][data-mb-theme="dark"][data-mb-accent="violet"] {
+  --ui-accent: 139 92 246;
+  --ui-accent-hover: 167 139 250;
+  --ui-accent-fg: 255 255 255;
+  --ui-accent-soft: 46 34 90;
+  --ui-accent-text: 196 181 253;
+}
+
+html[data-mb-design][data-mb-accent="emerald"] {
+  --ui-accent: 4 120 87;
+  --ui-accent-hover: 6 95 70;
+  --ui-accent-fg: 255 255 255;
+  --ui-accent-soft: 209 250 229;
+  --ui-accent-text: 6 95 70;
+}
+html[data-mb-design][data-mb-theme="dark"][data-mb-accent="emerald"] {
+  --ui-accent: 16 185 129;
+  --ui-accent-hover: 52 211 153;
+  --ui-accent-fg: 2 44 34;
+  --ui-accent-soft: 6 58 46;
+  --ui-accent-text: 110 231 183;
+}

@@ -38,8 +38,14 @@ export default function useNavigation() {
     sendEvent("go-to-course", true)
   }
 
+  const openDownloadsFolder = () => {
+    chrome.downloads.showDefaultFolder()
+    sendEvent("open-downloads-folder", false)
+  }
+
   return {
     openURL,
+    openDownloadsFolder,
     openContactPage,
     openInfoPage,
     openDonatePage,

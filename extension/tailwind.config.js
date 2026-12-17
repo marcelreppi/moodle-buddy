@@ -1,3 +1,30 @@
+const UI_COLOR_NAMES = [
+  "bg",
+  "surface",
+  "raised",
+  "border",
+  "border-strong",
+  "text",
+  "muted",
+  "subtle",
+  "accent",
+  "accent-hover",
+  "accent-fg",
+  "accent-soft",
+  "accent-text",
+  "success",
+  "success-soft",
+  "warning",
+  "warning-soft",
+  "danger",
+  "danger-soft",
+]
+
+// Every design of the popup sets these as CSS variables with "R G B" values
+const uiColors = Object.fromEntries(
+  UI_COLOR_NAMES.map((name) => [name, `rgb(var(--ui-${name}) / <alpha-value>)`])
+)
+
 module.exports = {
   content: ["./src/**/*.{vue,js,ts,html}"],
   theme: {
@@ -5,6 +32,7 @@ module.exports = {
       colors: {
         "mb-red": "#c50e20",
         "mb-red-light": "#cf293a",
+        ui: uiColors,
       },
       boxShadow: {
         custom: "0 1px 3px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.24)",

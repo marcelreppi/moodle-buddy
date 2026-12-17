@@ -3,33 +3,35 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta http-equiv="X-UA-Compatible" content="ie=edge" />
+    <link rel="stylesheet" href="../shared/pages.css" />
     <link rel="stylesheet" href="./update.css" />
     <link rel="shortcut icon" type="image/png" href="../../icons/48.png" />
-    <title>Moodle Buddy</title>
+    <title>Moodle Buddy was updated</title>
   </head>
 
   <body>
     <div class="container">
-      <div class="title">
+      <header class="title">
         Moodle Buddy
-        <img class="title-icon" src="../../icons/48.png" />
-      </div>
+        <img class="title-icon" src="../../icons/48.png" alt="" />
+      </header>
 
-      <div class="content-container">
-        <h2 class="thank-you">
-          Moodle Buddy has been updated to version
-          <br />
-          🎉
-          <span class="version"></span>
-          🎉
-        </h2>
-        <h3>Changelog</h3>
-        <div class="section-content">
-          <ol>
+      <main class="content-container">
+        <div class="hero">
+          <h1 class="thank-you">
+            Moodle Buddy has been updated to version
+            <span class="version version-badge"></span>
+            🎉
+          </h1>
+          <p class="lead">Here is what changed.</p>
+        </div>
+
+        <h2 class="section-title">Changelog</h2>
+        <div class="section-content card">
+          <ol class="steps">
             <li>
               <b>New Feature: Custom selectors for course name and section name</b>
-              <div>
+              <div class="change-text">
                 If you encounter issues that the course/section name is incorrectly detected, you
                 can now specify custom CSS selectors for the course name and section name. In the
                 options you will find it under "Custom name detection". Slight technical knowledge
@@ -41,19 +43,17 @@
           </ol>
         </div>
 
-        <div>
-          As always I would be very happy to receive feedback!
-          <br />
-          Just submit this
+        <p class="feedback">
+          As always I would be very happy to receive feedback! Just submit this
           <span class="link contact-link">contact form</span>
           . Thank you very much!
-        </div>
-      </div>
+        </p>
+      </main>
 
-      <div class="footer">
+      <footer class="footer">
         <div class="footer-row">
           <span>
-            Inofficial Plugin made by
+            Unofficial plugin made by
             <a class="link" href="https://twitter.com/marcelreppi">marcelreppi</a>
           </span>
           <span class="footer-right-section">
@@ -62,7 +62,7 @@
             )
           </span>
         </div>
-      </div>
+      </footer>
     </div>
 
     <script src="update.js"></script>

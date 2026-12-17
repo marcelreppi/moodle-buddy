@@ -21,9 +21,13 @@ function getEnvFile() {
   return IS_PROD ? ".env" : ".env.dev"
 }
 
+// The design lab shows the popup in all designs on plain web pages, see src/lab
+const IS_LAB = process.env.LAB === "true"
+
 // Development builds get their own directory per browser. A production build (for example from
 // `npm run verify`) deletes its output directory first, which would break a running dev session.
 function getBuildDirectory() {
+  if (IS_LAB) return process.env.LAB_DIR ?? "build-lab"
   if (IS_E2E) return "build-e2e"
   if (IS_PROD) return "build"
   return join("build-dev", process.env.TARGET)
@@ -64,11 +68,43 @@ addExtensionEntry("pages/install/install.ts")
 addExtensionEntry("pages/options/options.ts")
 addExtensionEntry("pages/update/update.ts")
 
+const copyPatterns = [
+  { from: "./src/popup/index.html", to: "./popup/index.html" },
+  { from: "./src/pages", to: "./pages", globOptions: { ignore: ["**/*.ts"] } },
+  { from: "./src/icons", to: "./icons" },
+  { from: "../screenshots", to: "./screenshots" },
+]
+
+if (IS_LAB) {
+  addExtensionEntry("lab/popupEntry.ts", "lab/popup")
+  addExtensionEntry("lab/gallery.ts", "lab/gallery")
+  copyPatterns.push({ from: "./src/lab/*.html", to: "./lab/[name][ext]" })
+}
+
+const IMAGE_FILES = /\.(gif|png|jpe?g|svg)$/i
+
+const imageFileRule = {
+  test: IMAGE_FILES,
+  type: "asset/resource",
+  generator: {
+    filename: "images/[hash][ext][query]",
+  },
+}
+
+// The lab is published as a handful of files, so its popup carries its images
+const inlineImageRule = {
+  test: IMAGE_FILES,
+  type: "asset/inline",
+}
+
 module.exports = {
   entry: entries,
   output: {
     path: BUILD_DIR,
     filename: "[name].js",
+    // The designs of the popup are imported when they are shown. They still belong into the
+    // one bundle of the popup, because the manifest and the pages only know that file.
+    asyncChunks: false,
   },
   mode: IS_PROD ? "production" : "development",
   devtool: IS_PROD ? undefined : "inline-source-map",
@@ -91,13 +127,7 @@ module.exports = {
         test: /\.css$/,
         use: ["vue-style-loader", "css-loader", "postcss-loader"],
       },
-      {
-        test: /\.(gif|png|jpe?g|svg)$/i,
-        type: "asset/resource",
-        generator: {
-          filename: "images/[hash][ext][query]",
-        },
-      },
+      IS_LAB ? inlineImageRule : imageFileRule,
     ],
   },
   node: {
@@ -117,12 +147,7 @@ module.exports = {
   plugins: [
     new VueLoaderPlugin(),
     new CopyPlugin({
-      patterns: [
-        { from: "./src/popup/index.html", to: "./popup/index.html" },
-        { from: "./src/pages", to: "./pages", globOptions: { ignore: ["**/*.ts"] } },
-        { from: "./src/icons", to: "./icons" },
-        { from: "../screenshots", to: "./screenshots" },
-      ],
+      patterns: copyPatterns,
     }),
     new Dotenv({
       path: getEnvFile(),
