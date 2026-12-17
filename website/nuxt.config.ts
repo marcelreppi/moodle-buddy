@@ -1,6 +1,6 @@
 import tailwindcss from "@tailwindcss/vite"
 import { defineNuxtConfig } from "nuxt/config"
-import { DESCRIPTION, SITE_URL, TITLE } from "./constants"
+import { DESCRIPTION, GUIDE_PATHS, SITE_URL, TITLE } from "./constants"
 import { TRACKER_CONFIG } from "./umami.config"
 
 // Runs before the first paint so the matching store button can lead without a flash.
@@ -63,7 +63,7 @@ export default defineNuxtConfig({
   },
   nitro: {
     prerender: {
-      routes: ["/", "/install", "/uninstall", "/privacy"],
+      routes: ["/", "/install", "/uninstall", "/privacy", ...Object.values(GUIDE_PATHS)],
     },
   },
 })

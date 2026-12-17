@@ -9,7 +9,7 @@
       <time class="ml-1" datetime="2024-05-19">19.05.24</time>
     </p>
 
-    <div class="legal mt-10">
+    <div class="article-body mt-10">
       <p class="text-xl leading-relaxed">
         <strong>Moodle Buddy</strong>
         is committed to protecting your privacy. This Privacy Statement explains how we collect,
@@ -74,50 +74,12 @@
 </template>
 
 <script setup lang="ts">
-import { CONTACT_EMAIL, SITE_URL } from "~~/constants"
+import { CONTACT_EMAIL } from "~~/constants"
 
-useSeoMeta({
+usePageSeo({
   title: "Privacy Statement | Moodle Buddy",
-  ogTitle: "Privacy Statement | Moodle Buddy",
   description:
     "How Moodle Buddy collects, uses and safeguards the anonymous usage data gathered through the browser extension.",
-  ogUrl: `${SITE_URL}/privacy`,
+  path: "/privacy",
 })
-
-useHead({ link: [{ rel: "canonical", href: `${SITE_URL}/privacy` }] })
 </script>
-
-<style scoped>
-.legal h2 {
-  margin-top: 2.75rem;
-  font-size: 1.5rem;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  line-height: 1.2;
-}
-
-.legal p,
-.legal ul {
-  margin-top: 1rem;
-}
-
-.legal > p:first-child {
-  margin-top: 0;
-}
-
-.legal li {
-  position: relative;
-  margin-top: 0.5rem;
-  padding-left: 1.5rem;
-}
-
-.legal li::before {
-  content: "";
-  position: absolute;
-  top: 0.62em;
-  left: 0.1rem;
-  width: 0.45rem;
-  height: 0.45rem;
-  background: var(--color-brand);
-}
-</style>

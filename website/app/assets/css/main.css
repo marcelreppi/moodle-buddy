@@ -132,6 +132,44 @@
     @apply text-accent font-semibold underline decoration-1 underline-offset-4 hover:decoration-2;
   }
 
+  /* Long texts like the guides and the privacy statement. */
+  .article-body {
+    h2 {
+      @apply mt-11 text-2xl leading-[1.2] font-extrabold tracking-[-0.02em];
+    }
+
+    p,
+    ul,
+    ol {
+      @apply mt-4;
+    }
+
+    > p:first-child {
+      @apply mt-0;
+    }
+
+    li {
+      @apply relative mt-2 pl-6;
+    }
+
+    ul > li::before {
+      content: "";
+      @apply bg-brand absolute top-[0.62em] left-[0.1rem] size-[0.45rem];
+    }
+
+    ol {
+      @apply list-decimal pl-6;
+    }
+
+    ol > li {
+      @apply pl-1;
+    }
+
+    ol > li::marker {
+      @apply text-accent font-bold;
+    }
+  }
+
   .btn {
     @apply font-display inline-flex items-center justify-center gap-2.5 rounded-lg px-5 py-3 text-base leading-tight font-bold transition-[background-color,border-color,color,transform,box-shadow] duration-150 active:translate-y-px;
   }

@@ -21,6 +21,9 @@
           </summary>
           <p class="text-muted -mt-1 max-w-2xl pr-10 pb-6">
             {{ item.answer }}
+            <NuxtLink v-if="item.link" :to="item.link.to" class="text-link">
+              {{ item.link.label }}
+            </NuxtLink>
           </p>
         </details>
       </div>
@@ -29,11 +32,25 @@
 </template>
 
 <script setup lang="ts">
-const FAQ = [
+import { GUIDE_PATHS } from "~~/constants"
+
+interface FaqItem {
+  question: string
+  answer: string
+  link?: { to: string; label: string }
+}
+
+const FAQ: FaqItem[] = [
+  {
+    question: "How do I download all files from a Moodle course?",
+    answer:
+      "Add Moodle Buddy to Chrome or Firefox, open the course in your Moodle, click the Moodle Buddy icon and then Download.",
+    link: { to: GUIDE_PATHS.en, label: "Read the full guide" },
+  },
   {
     question: "Does it work with my university's Moodle?",
     answer:
-      "Most likely. Moodle Buddy recognises the dashboard, course pages and activity pages such as assignments on its own. If it gets course or section names wrong on your Moodle, you can adjust that in the options.",
+      "Most likely. Moodle Buddy recognises the dashboard, course pages and activity pages such as assignments on its own. If it gets course or section names wrong on your Moodle, you can adjust that in the options. It is tested with Moodle 3.9 to 5.3.",
   },
   {
     question: "Where do my files end up?",
@@ -44,6 +61,21 @@ const FAQ = [
     question: "How does it notice new files?",
     answer:
       "It compares a course with what it found on your last visit. The first scan only records the current state, so updates show up from the next visit on.",
+  },
+  {
+    question: "Is Moodle Buddy free?",
+    answer:
+      "Yes. Moodle Buddy is free for students and teachers, and its source code is public on GitHub.",
+  },
+  {
+    question: "Why does it need access to all websites?",
+    answer:
+      "Every university runs Moodle at its own address, so there is no fixed list of websites. Moodle Buddy checks whether the page you open is a Moodle page and scans for files only there.",
+  },
+  {
+    question: "Does it need my Moodle password?",
+    answer:
+      "No. It works in the browser where you are already logged in and never asks for your password. Files go from your Moodle directly to your computer.",
   },
   {
     question: "Is this an official Moodle product?",

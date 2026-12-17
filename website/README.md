@@ -6,12 +6,14 @@ only server route is `/api/store-stats`.
 
 ## Pages
 
-| Route        | Purpose                                                                  |
-| ------------ | ------------------------------------------------------------------------ |
-| `/`          | Landing page                                                             |
-| `/install`   | Opened by the extension after it was installed                           |
-| `/uninstall` | Opened by the browser after the extension was removed (`?browserId=...`) |
-| `/privacy`   | Privacy statement                                                        |
+| Route                              | Purpose                                                                  |
+| ---------------------------------- | ------------------------------------------------------------------------ |
+| `/`                                | Landing page                                                             |
+| `/install`                         | Opened by the extension after it was installed                           |
+| `/uninstall`                       | Opened by the browser after the extension was removed (`?browserId=...`) |
+| `/privacy`                         | Privacy statement                                                        |
+| `/download-moodle-files`           | Guide: download all files from a Moodle course                           |
+| `/de/moodle-dateien-herunterladen` | The same guide in German                                                 |
 
 The extension links to these routes, so they must keep working.
 
@@ -48,4 +50,7 @@ npm run typecheck  # Type check with vue-tsc
   Nuxt has restored the query string to avoid counting temporary URLs as pageviews.
   Playwright tests intercept all requests and use a local tracker stub so test visits and
   feedback never reach production.
+- **Search engines.** Pages that should be found call `usePageSeo` and are listed in
+  `public/sitemap.xml`. `tests/seo.spec.js` checks both. Keep the two guides in sync, they point
+  to each other as translations.
 - **Open Graph image.** `public/og.png` is a 1200x630 rendering of the hero section.

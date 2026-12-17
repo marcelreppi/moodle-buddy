@@ -58,7 +58,13 @@
 </template>
 
 <script setup lang="ts">
-import { CHROME_STORE_URL, CONTACT_EMAIL, FIREFOX_STORE_URL, GITHUB_URL } from "~~/constants"
+import {
+  CHROME_STORE_URL,
+  CONTACT_EMAIL,
+  FIREFOX_STORE_URL,
+  GITHUB_URL,
+  GUIDE_PATHS,
+} from "~~/constants"
 
 defineProps<{
   /** Leaves out the link columns, for pages the extension opens on its own. */
@@ -73,6 +79,8 @@ interface FooterLink {
 }
 
 const LINKS: FooterLink[] = [
+  { label: "Guide", to: GUIDE_PATHS.en },
+  { label: "Anleitung (Deutsch)", to: GUIDE_PATHS.de },
   { label: "Chrome Web Store", href: CHROME_STORE_URL, event: "chrome-download" },
   { label: "Firefox Add-ons", href: FIREFOX_STORE_URL, event: "firefox-download" },
   { label: "GitHub", href: GITHUB_URL, event: "github" },
