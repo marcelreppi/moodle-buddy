@@ -122,6 +122,18 @@ test("uninstall and feedback preserve the browser and ID", async ({ page, browse
   await checkPageview(page, "/uninstall", { browserId })
 })
 
+test("uninstall sends the extension version from the link", async ({ page, browserName }) => {
+  const browser = browserName === "firefox" ? "firefox" : "chrome"
+  const version = "1.2.3"
+  const { requests } = await setup(page)
+  await page.goto(origin + "/uninstall?browserId=" + browserId + "&version=" + version)
+  const uninstall = {
+    path: "/event",
+    body: { browser, browserId, version, dev: false, event: "uninstall" },
+  }
+  await expect.poll(() => requests).toEqual([uninstall])
+})
+
 test("failed feedback keeps the text and can be sent again", async ({ page }) => {
   const failing = ["/feedback"]
   const { requests } = await setup(page, { failing })

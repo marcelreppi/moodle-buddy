@@ -28,6 +28,7 @@ const defaultOptions = defaultExtensionOptions
 const WEBSITE_INSTALL_REF = "moodle-buddy-extension"
 const WEBSITE_INSTALL_PAGE_URL = "https://moodlebuddy.com/install"
 const LOCAL_INSTALL_PAGE_URL = "/pages/install/install.html"
+const WEBSITE_UNINSTALL_PAGE_URL = "https://moodlebuddy.com/uninstall"
 
 const initialStorage: ExtensionStorage = {
   options: defaultOptions,
@@ -54,6 +55,15 @@ function getWebsiteInstallUrl(): string {
   })
 
   return `${WEBSITE_INSTALL_PAGE_URL}?${queryParams.toString()}`
+}
+
+function getWebsiteUninstallUrl(browserId: string): string {
+  const queryParams = new URLSearchParams({
+    browserId,
+    version: chrome.runtime.getManifest().version,
+  })
+
+  return `${WEBSITE_UNINSTALL_PAGE_URL}?${queryParams.toString()}`
 }
 
 async function onInstall() {
@@ -131,8 +141,11 @@ chrome.runtime.onInstalled.addListener(async (details) => {
       break
   }
 
-  const { browserId } = await chrome.storage.local.get("browserId")
-  chrome.runtime.setUninstallURL(`https://moodlebuddy.com/uninstall?browserId=${browserId}`)
+  const { browserId } = (await chrome.storage.local.get("browserId")) as Pick<
+    ExtensionStorage,
+    "browserId"
+  >
+  chrome.runtime.setUninstallURL(getWebsiteUninstallUrl(browserId))
 })
 
 const LOCAL_STORAGE_AREA = "local"
