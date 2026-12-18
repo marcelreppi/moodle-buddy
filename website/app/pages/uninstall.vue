@@ -81,6 +81,7 @@
 import { CHROME_STORE_URL, FIREFOX_STORE_URL } from "~~/constants"
 
 const BROWSER_ID_QUERY_PARAM = "browserId"
+const VERSION_QUERY_PARAM = "version"
 
 definePageMeta({ layout: "minimal" })
 
@@ -94,6 +95,7 @@ const route = useRoute()
 // Only known on the client. The texts above are switched with CSS instead, see `only-firefox`.
 const isFirefox = ref(false)
 const browserId = ref("unknown")
+const version = ref<string | undefined>(undefined)
 const showLoading = ref(false)
 const showError = ref(false)
 const showSuccess = ref(false)
@@ -115,6 +117,7 @@ function getSenderMetadata() {
   return {
     browser: isFirefox.value ? "firefox" : "chrome",
     browserId: browserId.value,
+    version: version.value,
     dev: false,
   }
 }
@@ -153,6 +156,7 @@ async function submitForm() {
 onMounted(() => {
   isFirefox.value = detectBrowser() === "firefox"
   browserId.value = getSingleQueryValue(route.query, BROWSER_ID_QUERY_PARAM) || "unknown"
+  version.value = getSingleQueryValue(route.query, VERSION_QUERY_PARAM) || undefined
 
   // A failed request must not break the page.
   sendEvent("uninstall").catch((error) => console.error(error))
