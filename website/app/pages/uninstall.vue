@@ -95,8 +95,6 @@ const route = useRoute()
 // Only known on the client. The texts above are switched with CSS instead, see `only-firefox`.
 const isFirefox = ref(false)
 const browserId = ref("unknown")
-// Extension versions that do not put their version into the uninstall link leave this unset,
-// so the field is left out of the request.
 const version = ref<string | undefined>(undefined)
 const showLoading = ref(false)
 const showError = ref(false)
