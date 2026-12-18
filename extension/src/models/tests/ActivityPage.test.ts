@@ -18,6 +18,29 @@ function createActivity(fileLinks: string[]): ActivityPage {
 }
 
 describe("ActivityPage", () => {
+  it("reports an unknown short name when the breadcrumb links to the section but not to the course", () => {
+    const { document } = parseHTML(`
+      <html>
+        <body>
+          <div id="page-navbar">
+            <ol class="breadcrumb">
+              <li class="breadcrumb-item">
+                <a href="https://moodle.example.edu/course/view.php?id=42&amp;section=3">Week 3</a>
+              </li>
+              <li class="breadcrumb-item"><span>Essay</span></li>
+            </ol>
+          </div>
+          <div id="region-main"></div>
+        </body>
+      </html>
+    `)
+    const activity = new ActivityPage(activityLink, document as unknown as Document, {
+      ...defaultExtensionOptions,
+    })
+
+    expect(activity.shortcut).toBe("Unknown Shortcut")
+  })
+
   it("tracks new files across visits under its own link", async () => {
     const storage = createMemoryPageStorage({ options: defaultExtensionOptions })
 

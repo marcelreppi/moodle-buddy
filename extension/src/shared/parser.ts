@@ -125,18 +125,47 @@ export function parseCourseNameFromCoursePage(
  * print the whole trail: "Dashboard / My courses / <course> / <section> / <activity>".
  */
 function findCourseBreadcrumb(navbar: Element): Element | null {
-  const links = Array.from(navbar.querySelectorAll("li a"))
-  return (
-    links.find((link) => /\/course\/view\.php\?id=\d/.test(link.getAttribute("href") ?? "")) ?? null
-  )
+  return findBreadcrumbLinks(navbar).find(isLinkToCourse) ?? null
+}
+
+// A section is linked as course/view.php?id=1&section=2 too, with the section title as its text.
+// Formats with one section per page link the course like that as well, to its first section:
+// only this link has the course name as its title.
+function isLinkToCourse(link: Element): boolean {
+  if (!isLinkToCoursePage(link)) {
+    return false
+  }
+  return !isLinkToSection(link) || hasTitle(link)
+}
+
+function findBreadcrumbWithCourseId(navbar: Element): Element | null {
+  return findBreadcrumbLinks(navbar).find(isLinkToCoursePage) ?? null
+}
+
+function findBreadcrumbLinks(navbar: Element): Element[] {
+  return Array.from(navbar.querySelectorAll(BREADCRUMB_LINK_SELECTOR))
+}
+
+const COURSE_PAGE_LINK_REGEX = /\/course\/view\.php\?id=\d/
+const SECTION_PARAMETER_REGEX = /[?&]section=/
+
+function isLinkToCoursePage(link: Element): boolean {
+  return COURSE_PAGE_LINK_REGEX.test(link.getAttribute("href") ?? "")
+}
+
+function isLinkToSection(link: Element): boolean {
+  return SECTION_PARAMETER_REGEX.test(link.getAttribute("href") ?? "")
 }
 
 // Without a link to the course, the first breadcrumb is only the course when it has the course
 // name as its title. Otherwise it is a category, the dashboard or the section.
 function findFirstBreadcrumbWithTitle(navbar: Element): Element | null {
   const firstBreadcrumb = navbar.querySelector(BREADCRUMB_LINK_SELECTOR)
-  const hasTitle = Boolean(firstBreadcrumb?.getAttribute("title")?.trim())
-  return hasTitle ? firstBreadcrumb : null
+  return firstBreadcrumb && hasTitle(firstBreadcrumb) ? firstBreadcrumb : null
+}
+
+function hasTitle(link: Element): boolean {
+  return Boolean(link.getAttribute("title")?.trim())
 }
 
 export function parseCourseNameFromNavBar(document: Document, options: ExtensionOptions): string {
@@ -276,7 +305,7 @@ function getCourseLinkOfCourseId(pageURL: URL, document: Document): string | und
 
 function getCourseLinkOfBreadcrumb(pageURL: URL, document: Document): string | undefined {
   const navbar = document.querySelector(NAVBAR_SELECTOR)
-  const breadcrumbURL = parseURL(navbar && findCourseBreadcrumb(navbar)?.getAttribute("href"))
+  const breadcrumbURL = parseURL(navbar && findBreadcrumbWithCourseId(navbar)?.getAttribute("href"))
   const breadcrumbId = breadcrumbURL?.searchParams.get(ID_PARAMETER)
   const isSameSite = breadcrumbURL?.origin === pageURL.origin
   if (!breadcrumbURL || !breadcrumbId || !isSameSite) {

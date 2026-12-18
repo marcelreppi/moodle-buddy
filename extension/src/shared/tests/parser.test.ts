@@ -442,6 +442,19 @@ describe("course of a page", () => {
       )
     })
 
+    it("falls back to the breadcrumb that links to a section of the course", () => {
+      const document = page(
+        "",
+        `<div id="page-navbar"><ol>
+          <li><a href="${base}/course/view.php?id=42&amp;section=3">Week 3</a></li>
+        </ol></div>`
+      )
+
+      expect(parseCourseLinkFromPage(document, `${base}/mod/assign/view.php?id=8`)).toBe(
+        `${base}/course/view.php?id=42`
+      )
+    })
+
     it("does not fetch a course from a different site", () => {
       const document = page(
         "",
