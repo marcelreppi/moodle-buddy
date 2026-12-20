@@ -724,6 +724,28 @@ export function parseDeclaredSectionName(node: HTMLElement, document: Document):
   return ""
 }
 
+const DOCUMENT_TITLE_PART_SEPARATOR = " | "
+const SECTION_LABEL_END_REGEX = /[:：]/
+
+/**
+ * On course/view.php?id=1&section=2 Moodle 4.4 prints the title of the section only in the
+ * document title: "Section: Files & Documents | <course> | <site>". The label in front of the
+ * title depends on the language and the course format, so it is not matched by its wording.
+ */
+export function parseSectionNameFromDocumentTitle(document: Document, courseName: string): string {
+  if (courseName === "") return ""
+
+  const documentTitle = document.querySelector("title")?.textContent ?? ""
+  const courseNameStart = documentTitle.indexOf(`${DOCUMENT_TITLE_PART_SEPARATOR}${courseName}`)
+  if (courseNameStart === -1) return ""
+
+  const labelledSectionName = documentTitle.slice(0, courseNameStart)
+  const labelEnd = labelledSectionName.search(SECTION_LABEL_END_REGEX)
+  if (labelEnd === -1) return ""
+
+  return labelledSectionName.slice(labelEnd + 1).trim()
+}
+
 export const SECTION_SELECTOR = "li[id^='section-']"
 const SECTION_NUMBER_IN_ID_REGEX = /^section-(\d+)$/
 

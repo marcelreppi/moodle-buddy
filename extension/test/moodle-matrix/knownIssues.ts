@@ -66,25 +66,6 @@ export const knownIssues: KnownIssue[] = [
       "Skip pluginfile links inside a folder module (li.modtype_folder) in the final sweep " +
       "when that folder was already added as an archive.",
   },
-  {
-    id: "section-page-section-name",
-    summary:
-      "On course/view.php?id=1&section=2 in Moodle 4.4, items report the course name as their section",
-    // Moodle 4.4 only, both themes. Moodle 4.4 itself links to course/section.php, which works.
-    applies: ({ version, page }) => version === "4.4" && page.startsWith("section-paged-"),
-    checks: ["sections"],
-    markup:
-      "Since Moodle 4.4 a page that shows one section has no heading inside the section " +
-      "element. course/section.php prints the title in the breadcrumb, marked with " +
-      "data-section-name-for, and Moodle 4.5 adds data-sectionname to the section element; " +
-      "parseSectionName reads both. On course/view.php?id=1&section=2 of Moodle 4.4 the title " +
-      'is only part of the document title ("Section: Files & Documents | <course> | <site>"), ' +
-      "whose wording depends on the language. SectionPage.getSectionName then falls back to " +
-      "the course name, as it did for every section page before.",
-    fix:
-      "None without reading the translated document title. Moodle 4.4 links sections as " +
-      "course/section.php, so this address is only reached through old links and bookmarks.",
-  },
 ]
 
 export function findKnownIssue(context: PageContext, check: Check): KnownIssue | undefined {

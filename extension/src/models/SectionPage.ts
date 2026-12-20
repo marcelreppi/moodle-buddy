@@ -51,9 +51,12 @@ class SectionPage extends CoursePage {
 
     const sectionName = super.getSectionName(node)
 
-    // Moodle 4.4 does not print the section title on course/view.php?id=1&section=2. Items
-    // keep the course name there, which is what every section page reported before.
-    return sectionName === "Unknown Section" ? this.name : sectionName
+    if (sectionName !== "Unknown Section") return sectionName
+
+    // Moodle 4.4 prints the section title on course/view.php?id=1&section=2 only in the
+    // document title. Where it cannot be read from there, items keep the course name, which
+    // is what every section page reported before.
+    return parser.parseSectionNameFromDocumentTitle(this.HTMLDocument, this.name) || this.name
   }
 
   /**

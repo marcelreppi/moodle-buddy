@@ -253,8 +253,15 @@ describe("SectionPage", () => {
         </li>`
     }
 
-    async function scanSections(link: string, body: string, sectionNumbering?: SectionNumbering) {
-      const { document } = parseHTML(`<html><body>${body}</body></html>`)
+    async function scanSections(
+      link: string,
+      body: string,
+      sectionNumbering?: SectionNumbering,
+      documentTitle = ""
+    ) {
+      const { document } = parseHTML(
+        `<html><head><title>${documentTitle}</title></head><body>${body}</body></html>`
+      )
       const section = new SectionPage(link, document as unknown as Document, {
         ...defaultExtensionOptions,
       })
@@ -370,20 +377,50 @@ describe("SectionPage", () => {
       ])
     })
 
-    it("keeps the course name where the page does not print the section title", async () => {
-      // course/view.php?id=42&section=3 in Moodle 4.4
-      const sections = await scanSections(
-        `${courseLink}&section=3`,
-        `${breadcrumb("")}
+    describe("course/view.php?id=42&section=3 in Moodle 4.4", () => {
+      const body = `${breadcrumb("")}
         <div id="region-main"><ul class="topics">
           <li id="section-3" class="section course-section main" data-id="13" data-number="3">
             <div class="course-section-header" data-for="section_title"></div>
             <ul>${file(2, "Lecture notes")}</ul>
           </li>
         </ul></div>`
-      )
+      const scanWithDocumentTitle = (documentTitle: string) =>
+        scanSections(`${courseLink}&section=3`, body, undefined, documentTitle)
 
-      expect(sections).toEqual([["Lecture notes", "Mathematical Foundations", 4]])
+      it("reads the section title from the document title", async () => {
+        expect(
+          await scanWithDocumentTitle(
+            "Section: Theory &amp; Practice | Mathematical Foundations | MBM"
+          )
+        ).toEqual([["Lecture notes", "Theory & Practice", 4]])
+      })
+
+      it("does not depend on the wording of the label in front of the section title", async () => {
+        expect(
+          await scanWithDocumentTitle(
+            "Abschnitt: Teil 2: Analysis | Mathematical Foundations | MBM"
+          )
+        ).toEqual([["Lecture notes", "Teil 2: Analysis", 4]])
+        expect(
+          await scanWithDocumentTitle("小节：第三周 | Mathematical Foundations | MBM")
+        ).toEqual([["Lecture notes", "第三周", 4]])
+      })
+
+      it("keeps the course name where the document title does not name the section", async () => {
+        const documentTitles = [
+          "",
+          "Course: Mathematical Foundations | MBM",
+          "Week 3 | Mathematical Foundations | MBM",
+          "Section: Week 3 | Another Course | MBM",
+        ]
+
+        for (const documentTitle of documentTitles) {
+          expect(await scanWithDocumentTitle(documentTitle)).toEqual([
+            ["Lecture notes", "Mathematical Foundations", 4],
+          ])
+        }
+      })
     })
   })
 })
