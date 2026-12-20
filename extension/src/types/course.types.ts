@@ -38,14 +38,14 @@ export interface Activity extends Resource {
 export interface CourseData {
   seenResources: string[]
   seenFileKeys?: Record<string, string>
-  pendingReuploads?: string[]
+  reuploadedResources?: string[]
   missingResources?: string[]
-  pendingReappearances?: string[]
+  reappearedResources?: string[]
   newResources: string[]
   seenActivities: string[]
   newActivities: string[]
   missingActivities?: string[]
-  pendingActivityReappearances?: string[]
+  reappearedActivities?: string[]
   lastModifiedHeaders?: Record<string, string | undefined>
 }
 

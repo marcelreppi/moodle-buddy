@@ -245,7 +245,7 @@ describe("files that come back at their old address", () => {
     expect(repeated.resources).toEqual(restored.resources)
 
     const marked = markResourcesAsSeen(repeated.data, repeated.resources)
-    expect(marked.pendingReappearances).toBeUndefined()
+    expect(marked.reappearedResources).toBeUndefined()
     expect(scan([lecture, other], marked).resources).toEqual([lecture, other])
   })
 
@@ -262,7 +262,7 @@ describe("files that come back at their old address", () => {
     const restored = scanAfterLectureWasMissing()
     const marked = markResourcesAsSeen(restored.data, restored.resources)
     const missingAgain = scan([other], marked)
-    expect(missingAgain.data.pendingReappearances).toBeUndefined()
+    expect(missingAgain.data.reappearedResources).toBeUndefined()
     expect(scan([lecture, other], missingAgain.data).resources[0].isReappeared).toBe(true)
   })
 

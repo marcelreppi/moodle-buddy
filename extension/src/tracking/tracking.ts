@@ -27,12 +27,12 @@ export function applyTracking<R extends Resource>(
   const originalHrefsByReplacementHref = stored
     ? getOriginalHrefsByReplacementHref(items.resources, stored)
     : new Map<string, string>()
-  const pendingReuploads = new Set(stored?.pendingReuploads)
+  const reuploadedHrefs = new Set(stored?.reuploadedResources)
   for (const [replacementHref, originalHref] of originalHrefsByReplacementHref) {
-    pendingReuploads.delete(originalHref)
-    pendingReuploads.add(replacementHref)
+    reuploadedHrefs.delete(originalHref)
+    reuploadedHrefs.add(replacementHref)
   }
-  const pendingReappearances = new Set(stored?.pendingReappearances)
+  const previouslyReappearedHrefs = new Set(stored?.reappearedResources)
   const missingHrefs = new Set(stored?.missingResources)
   const seenHrefs = new Set(stored?.seenResources)
   const resources = items.resources.map((resource) => {
@@ -40,12 +40,12 @@ export function applyTracking<R extends Resource>(
       return { ...resource, isNew: false, isUpdated: false, isReappeared: false }
     }
 
-    const isReupload = pendingReuploads.has(resource.href)
+    const isReupload = reuploadedHrefs.has(resource.href)
     const wasSeen = seenHrefs.has(resource.href)
     const wasSeenBeforeItWentMissing = missingHrefs.has(resource.href)
     const hasJustReappeared = !wasSeen && wasSeenBeforeItWentMissing
     const isReappeared =
-      !isReupload && (hasJustReappeared || pendingReappearances.has(resource.href))
+      !isReupload && (hasJustReappeared || previouslyReappearedHrefs.has(resource.href))
     const isNew = !isReupload && !wasSeen && !wasSeenBeforeItWentMissing
     const dateChanged =
       options.detectFileUpdates &&
@@ -59,7 +59,7 @@ export function applyTracking<R extends Resource>(
   // An item that was seen while it was still listed as a resource is not new as an activity
   const seenActivityHrefs = new Set(stored?.seenActivities)
   const missingActivityHrefs = new Set(stored?.missingActivities)
-  const pendingActivityReappearances = new Set(stored?.pendingActivityReappearances)
+  const previouslyReappearedActivityHrefs = new Set(stored?.reappearedActivities)
   const activities = items.activities.map((activity) => {
     if (!stored) {
       return { ...activity, isNew: false, isReappeared: false }
@@ -68,7 +68,7 @@ export function applyTracking<R extends Resource>(
     const wasSeen = seenActivityHrefs.has(activity.href) || seenHrefs.has(activity.href)
     const wasSeenBeforeItWentMissing = missingActivityHrefs.has(activity.href)
     const hasJustReappeared = !wasSeen && wasSeenBeforeItWentMissing
-    const isReappeared = hasJustReappeared || pendingActivityReappearances.has(activity.href)
+    const isReappeared = hasJustReappeared || previouslyReappearedActivityHrefs.has(activity.href)
     const isNew = !wasSeen && !wasSeenBeforeItWentMissing
 
     return { ...activity, isNew, isReappeared }
@@ -80,7 +80,7 @@ export function applyTracking<R extends Resource>(
 
   const seenResources = resources.filter((resource) => !resource.isNew)
   const seenFileKeys = getSeenFileKeys(stored, seenResources, originalHrefsByReplacementHref)
-  const stillPendingReuploads = [...pendingReuploads].filter((href) => seenFileKeys?.[href])
+  const stillReuploadedHrefs = [...reuploadedHrefs].filter((href) => seenFileKeys?.[href])
   const reappearedHrefs = resources.filter((r) => r.isReappeared).map((r) => r.href)
   const reappearedActivityHrefs = activities.filter((a) => a.isReappeared).map((a) => a.href)
   const missingResources = getMissingHrefs({
@@ -97,16 +97,14 @@ export function applyTracking<R extends Resource>(
   const data: CourseData = {
     seenResources: seenResources.map((r) => r.href),
     seenFileKeys,
-    pendingReuploads: stillPendingReuploads.length ? stillPendingReuploads : undefined,
+    reuploadedResources: stillReuploadedHrefs.length ? stillReuploadedHrefs : undefined,
     missingResources,
-    pendingReappearances: reappearedHrefs.length ? reappearedHrefs : undefined,
+    reappearedResources: reappearedHrefs.length ? reappearedHrefs : undefined,
     newResources: resources.filter((r) => r.isNew).map((r) => r.href),
     seenActivities: activities.filter((a) => !a.isNew).map((a) => a.href),
     newActivities: activities.filter((a) => a.isNew).map((a) => a.href),
     missingActivities,
-    pendingActivityReappearances: reappearedActivityHrefs.length
-      ? reappearedActivityHrefs
-      : undefined,
+    reappearedActivities: reappearedActivityHrefs.length ? reappearedActivityHrefs : undefined,
     lastModifiedHeaders,
   }
 
@@ -145,18 +143,24 @@ export function markResourcesAsSeen(
 
   const acknowledgedResources = downloadedResources ?? currentResources
   const acknowledgedHrefs = new Set(acknowledgedResources.map((r) => r.href))
-  const pendingReuploads = stored.pendingReuploads?.filter((href) => !acknowledgedHrefs.has(href))
-  const pendingReappearances = stored.pendingReappearances?.filter(
+  const unacknowledgedReuploadedHrefs = stored.reuploadedResources?.filter(
+    (href) => !acknowledgedHrefs.has(href)
+  )
+  const unacknowledgedReappearedHrefs = stored.reappearedResources?.filter(
     (href) => !acknowledgedHrefs.has(href)
   )
   return {
     ...stored,
-    pendingReappearances: pendingReappearances?.length ? pendingReappearances : undefined,
+    reappearedResources: unacknowledgedReappearedHrefs?.length
+      ? unacknowledgedReappearedHrefs
+      : undefined,
     seenFileKeys: getSeenFileKeys(
       stored,
       currentResources.filter((r) => seenResources.has(r.href))
     ),
-    pendingReuploads: pendingReuploads?.length ? pendingReuploads : undefined,
+    reuploadedResources: unacknowledgedReuploadedHrefs?.length
+      ? unacknowledgedReuploadedHrefs
+      : undefined,
     seenResources: [...seenResources],
     newResources: stillNewResources,
     lastModifiedHeaders,
@@ -169,7 +173,7 @@ export function markActivitiesAsSeen(stored: CourseData): CourseData {
     ...stored,
     seenActivities: Array.from(new Set(stored.seenActivities.concat(stored.newActivities))),
     newActivities: [],
-    pendingActivityReappearances: undefined,
+    reappearedActivities: undefined,
   }
 }
 
