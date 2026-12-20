@@ -11,6 +11,7 @@ function resource(href: string, overrides: Partial<Resource> = {}): Resource {
     type: "file",
     isNew: false,
     isUpdated: false,
+    isReappeared: false,
     resourceIndex: 1,
     sectionIndex: 1,
     ...overrides,
@@ -216,6 +217,61 @@ describe("countUpdates", () => {
   })
 })
 
+describe("files that come back at their old address", () => {
+  const lecture = resource("lecture", { name: "Lecture.pdf" })
+  const other = resource("other", { name: "Other.pdf" })
+
+  function scan(resources: Resource[], history?: CourseData) {
+    return applyTracking({ resources, activities: [] }, history, noUpdateDetection)
+  }
+
+  function scanAfterLectureWasMissing() {
+    const first = scan([lecture, other])
+    const missing = scan([other], first.data)
+    return scan([lecture, other], missing.data)
+  }
+
+  it("marks the file as reappeared, not as new or updated", () => {
+    const restored = scanAfterLectureWasMissing()
+    expect(restored.resources).toEqual([{ ...lecture, isReappeared: true }, other])
+    expect(restored.data.seenResources).toEqual([lecture.href, other.href])
+    expect(restored.data.newResources).toEqual([])
+    expect(countUpdates(restored)).toBe(1)
+  })
+
+  it("keeps the file reappeared on later scans until it is marked as seen", () => {
+    const restored = scanAfterLectureWasMissing()
+    const repeated = scan([lecture, other], restored.data)
+    expect(repeated.resources).toEqual(restored.resources)
+
+    const marked = markResourcesAsSeen(repeated.data, repeated.resources)
+    expect(marked.pendingReappearances).toBeUndefined()
+    expect(scan([lecture, other], marked).resources).toEqual([lecture, other])
+  })
+
+  it("keeps the file reappeared when only other files were downloaded", () => {
+    const restored = scanAfterLectureWasMissing()
+    const downloadedOther = markResourcesAsSeen(restored.data, restored.resources, [other])
+    expect(scan([lecture, other], downloadedOther).resources[0].isReappeared).toBe(true)
+
+    const downloadedLecture = markResourcesAsSeen(restored.data, restored.resources, [lecture])
+    expect(scan([lecture, other], downloadedLecture).resources[0].isReappeared).toBe(false)
+  })
+
+  it("marks the file as reappeared again when it goes missing a second time", () => {
+    const restored = scanAfterLectureWasMissing()
+    const marked = markResourcesAsSeen(restored.data, restored.resources)
+    const missingAgain = scan([other], marked)
+    expect(missingAgain.data.pendingReappearances).toBeUndefined()
+    expect(scan([lecture, other], missingAgain.data).resources[0].isReappeared).toBe(true)
+  })
+
+  it("does not mark a file that never went missing", () => {
+    const first = scan([lecture, other])
+    expect(scan([lecture, other], first.data).resources).toEqual([lecture, other])
+  })
+})
+
 describe("same-name file replacements", () => {
   const original = resource("old", { name: "Notes.pdf" })
   const replacement = resource("replacement", { name: original.name })
@@ -284,7 +340,9 @@ describe("same-name file replacements", () => {
     expect(Object.keys(first.data.seenFileKeys!)).toHaveLength(files.length)
     const missing = scan([], first.data)
     expect(Object.keys(missing.data.seenFileKeys!)).toHaveLength(100)
-    expect(scan([files[119]], missing.data).resources).toEqual([files[119]])
+    const restored = scan([files[119], files[0]], missing.data)
+    expect(restored.resources[0]).toMatchObject({ isNew: false, isReappeared: true })
+    expect(restored.resources[1]).toMatchObject({ isNew: true, isReappeared: false })
   })
 
   it("learns names from existing URL-only history on the next scan", () => {

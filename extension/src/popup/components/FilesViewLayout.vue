@@ -28,11 +28,8 @@
           available for download
         </span>
 
-        <div
-          v-if="showNewResourceInfo || showUpdatedResourceInfo"
-          class="flex flex-col items-center mt-2 mb-1"
-        >
-          <div>
+        <div v-if="showResourceChanges" class="flex flex-col items-center mt-2 mb-1">
+          <div v-if="showNewOrUpdatedResourceInfo">
             Since last visit
             <template v-if="showNewResourceInfo">
               <span class="font-semibold">
@@ -69,7 +66,10 @@
               updated
             </template>
           </div>
-          <div>
+          <div v-if="showReappearedResourceInfo" class="font-semibold">
+            {{ reappearedResourceInfo }}
+          </div>
+          <div v-if="showNewOrUpdatedResourceInfo">
             <label>
               <input v-model="onlyNewResources" type="checkbox" />
               <span class="ml-1">Download only new or updated resources</span>
@@ -246,6 +246,22 @@ const showNewResourceInfo = computed(() => nNewResources.value > 0)
 const updatedResources = computed(() => resources.value.filter((r) => r.isUpdated))
 const nUpdatedResources = computed(() => updatedResources.value.length)
 const showUpdatedResourceInfo = computed(() => nUpdatedResources.value > 0)
+const showNewOrUpdatedResourceInfo = computed(
+  () => showNewResourceInfo.value || showUpdatedResourceInfo.value
+)
+
+const reappearedResources = computed(() => resources.value.filter((r) => r.isReappeared))
+const nReappearedResources = computed(() => reappearedResources.value.length)
+const showReappearedResourceInfo = computed(() => nReappearedResources.value > 0)
+const reappearedResourceInfo = computed(() => {
+  if (nReappearedResources.value === 1) {
+    return "1 removed resource is back"
+  }
+  return `${nReappearedResources.value} removed resources are back`
+})
+const showResourceChanges = computed(
+  () => showNewOrUpdatedResourceInfo.value || showReappearedResourceInfo.value
+)
 
 // Activity data
 const newActivities = computed(() => props.activities?.filter((n) => n.isNew) ?? [])
@@ -283,7 +299,11 @@ const toggleDetails = (onlyNew = false) => {
   showDetailResources.value = selectedResources.value
 
   if (onlyNew) {
-    showDetailResources.value = [...newResources.value, ...updatedResources.value]
+    showDetailResources.value = [
+      ...newResources.value,
+      ...updatedResources.value,
+      ...reappearedResources.value,
+    ]
   }
 
   showDetails.value = !showDetails.value

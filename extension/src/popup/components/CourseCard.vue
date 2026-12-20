@@ -51,6 +51,10 @@
           {{ updatedResources.length }}
           {{ updatedResourcesLabel }}
         </div>
+        <div v-if="reappearedResources.length > 0" class="font-bold">
+          {{ reappearedResources.length }}
+          {{ reappearedResourcesLabel }}
+        </div>
         <div v-if="newActivities.length > 0" class="font-bold">
           <span>{{ newActivities.length }}</span>
           {{ " " }}
@@ -141,6 +145,11 @@ const showDetails = ref(false)
 
 const newResources = computed(() => props.course.resources.filter((n) => n.isNew))
 const updatedResources = computed(() => props.course.resources.filter((r) => r.isUpdated))
+const reappearedResources = computed(() => props.course.resources.filter((r) => r.isReappeared))
+const reappearedResourcesLabel = computed(() => {
+  const isSingleResource = reappearedResources.value.length === 1
+  return isSingleResource ? "reappeared resource" : "reappeared resources"
+})
 const downloadCount = computed(() => newResources.value.length + updatedResources.value.length)
 const downloadLabel = computed(() => {
   const hasNewResources = newResources.value.length > 0
@@ -161,6 +170,7 @@ const newActivities = computed(() => props.course.activities.filter((n) => n.isN
 const allNewNodes = computed(() => [
   ...newResources.value,
   ...updatedResources.value,
+  ...reappearedResources.value,
   ...newActivities.value,
 ])
 const hasUpdates = computed(() => allNewNodes.value.length > 0)
@@ -224,6 +234,7 @@ const onMarkAsSeenClick = () => {
   props.course.resources.forEach((resource) => {
     resource.isNew = false
     resource.isUpdated = false
+    resource.isReappeared = false
   })
   props.course.activities.forEach((a) => (a.isNew = false))
 

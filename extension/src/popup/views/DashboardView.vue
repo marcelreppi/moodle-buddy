@@ -47,6 +47,7 @@ import ProgressBar from "../components/ProgressBar.vue"
 import { activeTab } from "../state"
 import logger from "@shared/logger"
 import { COMMANDS } from "@shared/constants"
+import { hasUpdate } from "../../tracking/tracking"
 
 const courses = ref<DashboardCourseData[]>()
 
@@ -89,7 +90,7 @@ function rememberFailures(progress: DownloadProgressMessage) {
 
 const sortCoursesByNewestResourcesAndActivities = () => {
   const getTotalCourseUpdates = (course: DashboardCourseData) =>
-    [...course.resources, ...course.activities].filter((r) => r.isNew || r.isUpdated).length
+    [...course.resources, ...course.activities].filter(hasUpdate).length
 
   courses.value?.sort((c1: DashboardCourseData, c2: DashboardCourseData) => {
     const c1Updates = getTotalCourseUpdates(c1)

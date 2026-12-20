@@ -7,6 +7,7 @@ export interface Resource {
   section: string
   isNew: boolean
   isUpdated: boolean
+  isReappeared?: boolean
   type: ResourceTypes
   partOfFolder?: string
   selected?: boolean // Only used on the frontend
@@ -38,6 +39,7 @@ export interface CourseData {
   seenResources: string[]
   seenFileKeys?: Record<string, string>
   pendingReuploads?: string[]
+  pendingReappearances?: string[]
   newResources: string[]
   seenActivities: string[]
   newActivities: string[]

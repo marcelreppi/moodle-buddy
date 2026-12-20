@@ -133,6 +133,7 @@ const onMarkAsSeen = () => {
   resources.value.forEach((r) => {
     r.isNew = false
     r.isUpdated = false
+    r.isReappeared = false
   })
 }
 

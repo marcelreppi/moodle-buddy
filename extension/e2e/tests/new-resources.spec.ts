@@ -124,7 +124,7 @@ test("a single-section visit preserves the full course's seen files", async ({
   await expect(back.onlyNewCheckbox).toBeHidden()
 })
 
-test("a file missing from one full course scan stays seen when restored", async ({
+test("a file missing from one full course scan is shown as reappeared when restored", async ({
   extension,
   moodle,
 }) => {
@@ -154,8 +154,31 @@ test("a file missing from one full course scan stays seen when restored", async 
   await extension.reload(page)
   const restored = await extension.openPopup(page)
   const scan = await restored.scanResult()
-  expect(scan.resources).toEqual(original.resources)
+  expect(scan.resources.filter((file) => file.isNew || file.isUpdated)).toEqual([])
+  expect(scan.resources.filter((file) => file.isReappeared).map((file) => file.name)).toEqual([
+    lecture,
+  ])
+  const reappearedInfo = restored.page.getByText("1 removed resource is back")
+  await expect(reappearedInfo).toBeVisible()
   await expect(restored.onlyNewCheckbox).toBeHidden()
+
+  await restored.page.getByText("Show details", { exact: true }).click()
+  const reappearedDetail = restored.page.getByText("(reappeared)")
+  await expect(reappearedDetail).toBeVisible()
+  await restored.page.close()
+
+  await extension.reload(page)
+  const stillReappeared = await extension.openPopup(page)
+  const stillReappearedInfo = stillReappeared.page.getByText("1 removed resource is back")
+  await expect(stillReappearedInfo).toBeVisible()
+  await stillReappeared.page.getByText("Mark as seen").click()
+  await expect(stillReappearedInfo).toBeHidden()
+  await stillReappeared.page.close()
+
+  await extension.reload(page)
+  const afterMarkAsSeen = await extension.openPopup(page)
+  const finalScan = await afterMarkAsSeen.scanResult()
+  expect(finalScan.resources.filter((file) => file.isReappeared)).toEqual([])
 })
 
 test("a first visit and an unchanged second visit show nothing new", async ({ extension }) => {
