@@ -67,6 +67,7 @@ export interface FakeResponse {
   url?: string
   status?: number
   contentType?: string | null
+  lastModified?: string
   contentDisposition?: string
   body?: string
 }
@@ -99,6 +100,9 @@ export function mockFetch(routes: Record<string, Route>) {
     const headers = new Headers()
     if (response.contentType !== null) {
       headers.set("content-type", response.contentType ?? "text/html; charset=utf-8")
+    }
+    if (response.lastModified) {
+      headers.set("last-modified", response.lastModified)
     }
     if (response.contentDisposition) {
       headers.set("content-disposition", response.contentDisposition)

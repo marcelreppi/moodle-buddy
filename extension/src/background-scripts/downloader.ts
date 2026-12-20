@@ -177,7 +177,15 @@ function getDisplayName(fileName: string, resource: Resource): string {
   return nameWithoutFolders || resource.name
 }
 
+const LAST_MODIFIED_HEADER = "last-modified"
+const RELOAD_UPDATED_FILE: RequestInit = { cache: "reload" }
+
+function isValidFileDate(value: string | null | undefined): value is string {
+  return typeof value === "string" && Number.isFinite(Date.parse(value))
+}
+
 interface ResolvedFile {
+  lastModified?: string
   url: string
   fileName: string
 }
@@ -647,7 +655,7 @@ export class Downloader {
     if (
       this.options.detectFileUpdates &&
       this.options.prependLastModifiedToFileName &&
-      lastModified !== undefined
+      isValidFileDate(lastModified)
     ) {
       const date = new Date(Date.parse(lastModified))
       const dateString = [
@@ -758,14 +766,16 @@ export class Downloader {
 
     downloadURL = downloadURL.replace(/\"\ onclick.*/gi, "") // Fix trailing %22%20onclick issue
 
-    await this.download(downloadURL, fileName, resource)
+    const lastModified = file.lastModified ?? resource.lastModified
+    await this.download(downloadURL, fileName, { ...resource, lastModified })
   }
 
   // Requests the Moodle page of a file or link activity and finds out what to download.
   // Returns undefined when the activity is a link to a web page.
   // Throws when no file can be found, so that a web page is never saved in place of a file.
   private async resolveFile(resource: FileResource): Promise<ResolvedFile | undefined> {
-    const res = await fetch(resource.href)
+    const requestOptions = resource.isUpdated ? RELOAD_UPDATED_FILE : undefined
+    const res = await fetch(resource.href, requestOptions)
     const url = res.url || resource.href
 
     const isMoodleFilePage = url.match(getURLRegex("file")) || url.match(getURLRegex("url"))
@@ -790,7 +800,7 @@ export class Downloader {
     }
 
     // The target of a link activity can be a file or a web page
-    const linkRes = await fetch(link.url)
+    const linkRes = await fetch(link.url, requestOptions)
     return this.getFileFromResponse(linkRes, linkRes.url || link.url, resource)
   }
 
@@ -806,9 +816,11 @@ export class Downloader {
       throw new UnresolvedFileError(getHttpStatusReason(res.status))
     }
 
+    const header = res.headers.get(LAST_MODIFIED_HEADER)
+    const lastModified = isValidFileDate(header) ? header : undefined
     if (url.match(pluginFileURLRegex)) {
       // A file stored in Moodle, whatever its type
-      return { url, fileName: parseFileNameFromPluginFileURL(url) }
+      return { url, fileName: parseFileNameFromPluginFileURL(url), lastModified }
     }
 
     if (isWebPageType(res.headers.get("content-type"))) {
@@ -826,7 +838,7 @@ export class Downloader {
     const fileName =
       parseFileNameFromContentDisposition(res.headers.get("content-disposition")) ||
       parseFileNameFromPluginFileURL(url)
-    return { url, fileName }
+    return { url, fileName, lastModified }
   }
 
   // There are multiple possibilities how a file can be displayed on the page of an activity
