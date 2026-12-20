@@ -1,4 +1,5 @@
 import { ExtensionOptions } from "types"
+import { UNKNOWN_FILENAME } from "./constants"
 import { getURLRegex } from "./regexHelpers"
 import logger from "./logger"
 
@@ -501,7 +502,7 @@ export function parseFileNameFromNode(node: HTMLElement): string {
     return textContent
   }
 
-  return "Unknown Filename"
+  return UNKNOWN_FILENAME
 }
 
 export function parseFileNameFromPluginFileURL(url: string): string {

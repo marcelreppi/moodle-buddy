@@ -1,5 +1,8 @@
 import { Activity, CourseData, ExtensionOptions, Resource } from "types"
 
+import { getOriginalHrefsByReplacementHref, getSeenFileKeys } from "./fileHistory"
+import { getMissingHrefs } from "./missingItems"
+
 export interface PageItems<R extends Resource = Resource> {
   resources: R[]
   activities: Activity[]
@@ -21,38 +24,87 @@ export function applyTracking<R extends Resource>(
   stored: CourseData | undefined,
   options: Pick<ExtensionOptions, "detectFileUpdates">
 ): TrackingResult<R> {
+  const originalHrefsByReplacementHref = stored
+    ? getOriginalHrefsByReplacementHref(items.resources, stored)
+    : new Map<string, string>()
+  const reuploadedHrefs = new Set(stored?.reuploadedResources)
+  for (const [replacementHref, originalHref] of originalHrefsByReplacementHref) {
+    reuploadedHrefs.delete(originalHref)
+    reuploadedHrefs.add(replacementHref)
+  }
+  const previouslyReappearedHrefs = new Set(stored?.reappearedResources)
+  const missingHrefs = new Set(stored?.missingResources)
+  const seenHrefs = new Set(stored?.seenResources)
   const resources = items.resources.map((resource) => {
     if (!stored) {
-      return { ...resource, isNew: false, isUpdated: false }
+      return { ...resource, isNew: false, isUpdated: false, isReappeared: false }
     }
 
-    const isNew = !stored.seenResources.includes(resource.href)
-    const isUpdated =
+    const isReupload = reuploadedHrefs.has(resource.href)
+    const wasSeen = seenHrefs.has(resource.href)
+    const wasSeenBeforeItWentMissing = missingHrefs.has(resource.href)
+    const hasJustReappeared = !wasSeen && wasSeenBeforeItWentMissing
+    const isReappeared =
+      !isReupload && (hasJustReappeared || previouslyReappearedHrefs.has(resource.href))
+    const isNew = !isReupload && !wasSeen && !wasSeenBeforeItWentMissing
+    const dateChanged =
       options.detectFileUpdates &&
       !isNew &&
-      (stored.lastModifiedHeaders ?? {})[resource.href] !== resource.lastModified
+      stored.lastModifiedHeaders?.[resource.href] !== resource.lastModified
+    const isUpdated = isReupload || dateChanged
 
-    return { ...resource, isNew, isUpdated }
+    return { ...resource, isNew, isUpdated, isReappeared }
   })
 
   // An item that was seen while it was still listed as a resource is not new as an activity
-  const activities = items.activities.map((activity) => ({
-    ...activity,
-    isNew: stored
-      ? !stored.seenActivities.includes(activity.href) &&
-        !stored.seenResources.includes(activity.href)
-      : false,
-  }))
+  const seenActivityHrefs = new Set(stored?.seenActivities)
+  const missingActivityHrefs = new Set(stored?.missingActivities)
+  const previouslyReappearedActivityHrefs = new Set(stored?.reappearedActivities)
+  const activities = items.activities.map((activity) => {
+    if (!stored) {
+      return { ...activity, isNew: false, isReappeared: false }
+    }
+
+    const wasSeen = seenActivityHrefs.has(activity.href) || seenHrefs.has(activity.href)
+    const wasSeenBeforeItWentMissing = missingActivityHrefs.has(activity.href)
+    const hasJustReappeared = !wasSeen && wasSeenBeforeItWentMissing
+    const isReappeared = hasJustReappeared || previouslyReappearedActivityHrefs.has(activity.href)
+    const isNew = !wasSeen && !wasSeenBeforeItWentMissing
+
+    return { ...activity, isNew, isReappeared }
+  })
 
   const lastModifiedHeaders =
     stored?.lastModifiedHeaders ??
     Object.fromEntries(resources.map((resource) => [resource.href, resource.lastModified]))
 
+  const seenResources = resources.filter((resource) => !resource.isNew)
+  const seenFileKeys = getSeenFileKeys(stored, seenResources, originalHrefsByReplacementHref)
+  const stillReuploadedHrefs = [...reuploadedHrefs].filter((href) => seenFileKeys?.[href])
+  const reappearedHrefs = resources.filter((r) => r.isReappeared).map((r) => r.href)
+  const reappearedActivityHrefs = activities.filter((a) => a.isReappeared).map((a) => a.href)
+  const missingResources = getMissingHrefs({
+    previouslyMissingHrefs: stored?.missingResources,
+    previouslySeenHrefs: stored?.seenResources,
+    visibleHrefs: resources.map((r) => r.href),
+    replacedHrefs: originalHrefsByReplacementHref.values(),
+  })
+  const missingActivities = getMissingHrefs({
+    previouslyMissingHrefs: stored?.missingActivities,
+    previouslySeenHrefs: stored?.seenActivities,
+    visibleHrefs: activities.map((a) => a.href),
+  })
   const data: CourseData = {
-    seenResources: resources.filter((r) => !r.isNew).map((r) => r.href),
+    seenResources: seenResources.map((r) => r.href),
+    seenFileKeys,
+    reuploadedResources: stillReuploadedHrefs.length ? stillReuploadedHrefs : undefined,
+    missingResources,
+    reappearedResources: reappearedHrefs.length ? reappearedHrefs : undefined,
     newResources: resources.filter((r) => r.isNew).map((r) => r.href),
     seenActivities: activities.filter((a) => !a.isNew).map((a) => a.href),
     newActivities: activities.filter((a) => a.isNew).map((a) => a.href),
+    missingActivities,
+    reappearedActivities: reappearedActivityHrefs.length ? reappearedActivityHrefs : undefined,
     lastModifiedHeaders,
   }
 
@@ -72,11 +124,9 @@ export function markResourcesAsSeen(
   const newResources = currentResources.filter((r) => r.isNew)
   const toBeMerged = downloadedResources ?? newResources
 
-  const seenResources = Array.from(
-    new Set(stored.seenResources.concat(toBeMerged.map((r) => r.href)))
-  )
+  const seenResources = new Set(stored.seenResources.concat(toBeMerged.map((r) => r.href)))
   const stillNewResources = newResources
-    .filter((r) => !seenResources.includes(r.href))
+    .filter((r) => !seenResources.has(r.href))
     .map((r) => r.href)
 
   let lastModifiedHeaders = stored.lastModifiedHeaders
@@ -91,23 +141,46 @@ export function markResourcesAsSeen(
     }
   }
 
+  const acknowledgedResources = downloadedResources ?? currentResources
+  const acknowledgedHrefs = new Set(acknowledgedResources.map((r) => r.href))
+  const unacknowledgedReuploadedHrefs = stored.reuploadedResources?.filter(
+    (href) => !acknowledgedHrefs.has(href)
+  )
+  const unacknowledgedReappearedHrefs = stored.reappearedResources?.filter(
+    (href) => !acknowledgedHrefs.has(href)
+  )
   return {
     ...stored,
-    seenResources,
+    reappearedResources: unacknowledgedReappearedHrefs?.length
+      ? unacknowledgedReappearedHrefs
+      : undefined,
+    seenFileKeys: getSeenFileKeys(
+      stored,
+      currentResources.filter((r) => seenResources.has(r.href))
+    ),
+    reuploadedResources: unacknowledgedReuploadedHrefs?.length
+      ? unacknowledgedReuploadedHrefs
+      : undefined,
+    seenResources: [...seenResources],
     newResources: stillNewResources,
     lastModifiedHeaders,
   }
 }
 
-/** Marks all new activities as seen. */
+/** Marks all new and reappeared activities as seen. */
 export function markActivitiesAsSeen(stored: CourseData): CourseData {
   return {
     ...stored,
     seenActivities: Array.from(new Set(stored.seenActivities.concat(stored.newActivities))),
     newActivities: [],
+    reappearedActivities: undefined,
   }
 }
 
+export function hasUpdate(item: Resource): boolean {
+  return item.isNew || item.isUpdated || item.isReappeared === true
+}
+
 export function countUpdates(items: PageItems): number {
-  return [...items.resources, ...items.activities].filter((r) => r.isNew || r.isUpdated).length
+  return [...items.resources, ...items.activities].filter(hasUpdate).length
 }

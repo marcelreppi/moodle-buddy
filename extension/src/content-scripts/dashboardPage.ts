@@ -271,8 +271,7 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
 
     const options = await loadOptions()
 
-    // Only download new resources
-    const downloadNodes = course.resources.filter((r) => r.isNew)
+    const downloadNodes = course.resources.filter((r) => r.isNew || r.isUpdated)
 
     chrome.runtime.sendMessage({
       command: COMMANDS.DOWNLOAD,

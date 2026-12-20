@@ -216,6 +216,12 @@ chrome.runtime.onMessage.addListener(
         Object.keys(courseData).forEach((courseLink) => {
           const data = courseData[courseLink]
           data.seenResources = []
+          delete data.seenFileKeys
+          delete data.reuploadedResources
+          delete data.missingResources
+          delete data.reappearedResources
+          delete data.missingActivities
+          delete data.reappearedActivities
           data.seenActivities = []
         })
         await chrome.storage.local.set({

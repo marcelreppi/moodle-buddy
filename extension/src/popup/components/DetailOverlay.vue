@@ -48,6 +48,7 @@ const folders = computed<Resource[]>(() => props.resources.filter(isFolder))
 const getHintText = (r: Resource) => {
   if (r.isNew) return "(new)"
   if (r.isUpdated) return "(updated)"
+  if (r.isReappeared) return "(reappeared)"
   return ""
 }
 </script>

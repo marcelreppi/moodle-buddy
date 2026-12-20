@@ -1,9 +1,215 @@
+import { writeFile } from "node:fs/promises"
+import path from "node:path"
+
 import { expect, test } from "../support/fixtures"
 import { MOODLE_ORIGIN } from "../support/site"
 
 const COURSE = "/course/view.php?id=101"
 // The same course with one more file ("Lecture 3 slides") and one more activity ("Question time")
 const COURSE_UPDATE = "course-101.update.html"
+
+const COURSE_KEY = MOODLE_ORIGIN + COURSE
+const COURSE_FOLDER = "Marine Biology 101"
+const SECTION_VIEW = COURSE + "&section=1"
+const SECTION_FIXTURE = "section-5101.html"
+const COURSE_FIXTURE = "course-101.html"
+
+test("adding a personal file to the download folder leaves course tracking intact", async ({
+  extension,
+  moodle,
+}) => {
+  await extension.setOptions({ onlyNewResources: true })
+  const page = await extension.openMoodlePage(COURSE)
+  const first = await extension.openPopup(page)
+  const resourceCount = await first.waitForScan()
+  await first.download()
+  await expect
+    .poll(async () => (await extension.storage()).totalDownloadedFiles)
+    .toBe(resourceCount)
+  await first.page.close()
+
+  const originalFiles = extension.downloadedFiles()
+  const originalHistory = (await extension.storage()).courseData[COURSE_KEY]
+  const personalFile = COURSE_FOLDER + "/My notes.txt"
+  const notes = "My own lecture notes"
+  await writeFile(path.join(extension.downloadsDir, personalFile), notes, { flag: "wx" })
+
+  await extension.reload(page)
+  const unchanged = await extension.openPopup(page)
+  const { resources } = await unchanged.scanResult()
+  expect(resources).toHaveLength(resourceCount)
+  expect(resources.filter((file) => file.isNew || file.isUpdated)).toEqual([])
+  expect((await extension.storage()).courseData[COURSE_KEY]).toEqual(originalHistory)
+  await expect(unchanged.onlyNewCheckbox).toBeHidden()
+  await unchanged.page.close()
+
+  moodle.override(COURSE, { file: COURSE_UPDATE })
+  await extension.reload(page)
+  const updated = await extension.openPopup(page)
+  const scan = await updated.scanResult()
+  expect(scan.resources.filter((file) => file.isNew).map((file) => file.name)).toEqual([
+    "Lecture 3 slides",
+  ])
+  await expect(updated.onlyNewCheckbox).toBeChecked()
+  await updated.download()
+  await extension.expectDownloads([
+    ...originalFiles,
+    personalFile,
+    COURSE_FOLDER + "/Lecture 3 slides.pdf",
+  ])
+  expect(extension.readDownload(personalFile)).toBe(notes)
+})
+
+test("a same-name replacement stays updated until downloaded from the dashboard", async ({
+  extension,
+  moodle,
+}) => {
+  const page = await extension.openMoodlePage(COURSE)
+  const first = await extension.openPopup(page)
+  await first.waitForScan()
+  await first.page.close()
+
+  const lecture = "Lecture 2 slides"
+  const originalLink = "/mod/resource/view.php?id=1010"
+  const replacementLink = "/mod/resource/view.php?id=1015"
+  moodle.override(COURSE, { body: (await page.content()).replace(originalLink, replacementLink) })
+  await extension.reload(page)
+  const replaced = await extension.openPopup(page)
+  const scan = await replaced.scanResult()
+  expect(scan.resources.filter((file) => file.isNew)).toEqual([])
+  expect(scan.resources.filter((file) => file.isUpdated).map((file) => file.name)).toEqual([
+    lecture,
+  ])
+  await expect(
+    replaced.page.getByText(/Since last visit\s+1\s+old\s+resource\s+was\s+updated/)
+  ).toBeVisible()
+  await replaced.page.close()
+
+  const dashboard = await extension.openMoodlePage("/my/")
+  const popup = await extension.openPopup(dashboard)
+  await popup.waitForCourses()
+  const card = popup.courseCard(COURSE_FOLDER)
+  await expect(card).toContainText("1 updated resource")
+  await card.getByRole("button", { name: "Download updated resources" }).click()
+  await extension.expectDownloads([COURSE_FOLDER + "/" + lecture + ".pdf"])
+  await expect(card).toContainText("No new updates")
+})
+
+test("a single-section visit preserves the full course's seen files", async ({
+  extension,
+  moodle,
+}) => {
+  moodle.override(SECTION_VIEW, { file: SECTION_FIXTURE })
+  const page = await extension.openMoodlePage(COURSE)
+  const first = await extension.openPopup(page)
+  const fullCourse = await first.scanResult()
+  const originalHistory = (await extension.storage()).courseData[COURSE_KEY]
+  await first.page.close()
+
+  const section = await extension.openMoodlePage(SECTION_VIEW)
+  const sectionPopup = await extension.openPopup(section)
+  const subset = await sectionPopup.scanResult()
+  expect(subset.resources.length).toBeGreaterThan(0)
+  expect(subset.resources.length).toBeLessThan(fullCourse.resources.length)
+  const { courseData } = await extension.storage()
+  expect(courseData[MOODLE_ORIGIN + SECTION_VIEW].seenResources).toEqual(
+    subset.resources.map((file) => file.href)
+  )
+  expect(courseData[COURSE_KEY]).toEqual(originalHistory)
+  await sectionPopup.page.close()
+
+  await extension.reload(page)
+  const back = await extension.openPopup(page)
+  expect((await back.scanResult()).resources).toEqual(fullCourse.resources)
+  await expect(back.onlyNewCheckbox).toBeHidden()
+})
+
+test("a file missing from one full course scan is shown as reappeared when restored", async ({
+  extension,
+  moodle,
+}) => {
+  const page = await extension.openMoodlePage(COURSE)
+  const first = await extension.openPopup(page)
+  const original = await first.scanResult()
+  await first.page.close()
+
+  const lecture = "Lecture 2 slides"
+  const withoutLecture = await page.evaluate((name) => {
+    const copy = document.documentElement.cloneNode(true) as HTMLElement
+    const module = copy.querySelector(`[data-activityname="${name}"]`)?.closest("li.activity")
+    if (!module) throw new Error("Missing lecture in course fixture")
+    module.remove()
+    return copy.outerHTML
+  }, lecture)
+  moodle.override(COURSE, { body: withoutLecture })
+  await extension.reload(page)
+  const missing = await extension.openPopup(page)
+  const partial = await missing.scanResult()
+  expect(partial.resources.map((file) => file.name)).toEqual(
+    original.resources.filter((file) => file.name !== lecture).map((file) => file.name)
+  )
+  await missing.page.close()
+
+  moodle.override(COURSE, { file: COURSE_FIXTURE })
+  await extension.reload(page)
+  const restored = await extension.openPopup(page)
+  const scan = await restored.scanResult()
+  expect(scan.resources.filter((file) => file.isNew || file.isUpdated)).toEqual([])
+  expect(scan.resources.filter((file) => file.isReappeared).map((file) => file.name)).toEqual([
+    lecture,
+  ])
+  const reappearedInfo = restored.page.getByText("1 removed resource is back")
+  await expect(reappearedInfo).toBeVisible()
+  await expect(restored.onlyNewCheckbox).toBeHidden()
+
+  await restored.page.getByText("Show details", { exact: true }).click()
+  const reappearedDetail = restored.page.getByText("(reappeared)")
+  await expect(reappearedDetail).toBeVisible()
+  await restored.page.close()
+
+  await extension.reload(page)
+  const stillReappeared = await extension.openPopup(page)
+  const stillReappearedInfo = stillReappeared.page.getByText("1 removed resource is back")
+  await expect(stillReappearedInfo).toBeVisible()
+  await stillReappeared.page.getByText("Mark as seen").click()
+  await expect(stillReappearedInfo).toBeHidden()
+  await stillReappeared.page.close()
+
+  await extension.reload(page)
+  const afterMarkAsSeen = await extension.openPopup(page)
+  const finalScan = await afterMarkAsSeen.scanResult()
+  expect(finalScan.resources.filter((file) => file.isReappeared)).toEqual([])
+})
+
+test("a file and an activity that were removed and came back are shown as reappeared", async ({
+  extension,
+  moodle,
+}) => {
+  moodle.override(COURSE, { file: COURSE_UPDATE })
+  const page = await extension.openMoodlePage(COURSE)
+  const first = await extension.openPopup(page)
+  await first.waitForScan()
+  await first.page.close()
+
+  moodle.override(COURSE, { file: COURSE_FIXTURE })
+  await extension.reload(page)
+  const missing = await extension.openPopup(page)
+  await missing.waitForScan()
+  await missing.page.close()
+
+  moodle.override(COURSE, { file: COURSE_UPDATE })
+  await extension.reload(page)
+  const restored = await extension.openPopup(page)
+  const scan = await restored.scanResult()
+  expect(scan.resources.filter((file) => file.isNew)).toEqual([])
+  expect(scan.activities.filter((activity) => activity.isNew)).toEqual([])
+  expect(scan.resources.filter((file) => file.isReappeared).map((file) => file.name)).toEqual([
+    "Lecture 3 slides",
+  ])
+  await expect(restored.page.getByText("1 removed resource is back")).toBeVisible()
+  const reappearedActivities = restored.page.locator("#reappeared-activities")
+  await expect(reappearedActivities).toContainText("Question time")
+})
 
 test("a first visit and an unchanged second visit show nothing new", async ({ extension }) => {
   const page = await extension.openMoodlePage(COURSE)
@@ -49,7 +255,7 @@ test("a file added since the last visit is the one new resource", async ({ exten
   await expect(overlay).not.toContainText("Lecture 2 slides")
   await overlay.locator("svg").first().click()
 
-  // "Download only new resources" narrows the selection to that file
+  // "Download only new or updated resources" narrows the selection to that file
   await expect(popup.onlyNewCheckbox).not.toBeChecked()
   await popup.onlyNewCheckbox.check()
   await expect(popup.page.getByText("1 file(s) (PDF, etc.)")).toBeVisible()

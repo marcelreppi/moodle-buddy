@@ -71,7 +71,7 @@ describe("CoursePage", () => {
     ])
   })
 
-  it("persists a completed scan", async () => {
+  it("persists a completed scan and remembers the items that are gone", async () => {
     const storage = createStorage()
 
     const course = new CoursePage(courseLink, createDocument('<main id="region-main"></main>'), {
@@ -84,6 +84,8 @@ describe("CoursePage", () => {
       newResources: [],
       seenActivities: [],
       newActivities: [],
+      missingResources: ["https://moodle.example.edu/existing.pdf"],
+      missingActivities: ["https://moodle.example.edu/mod/assign/view.php?id=1"],
       lastModifiedHeaders: {},
     })
   })
