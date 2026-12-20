@@ -221,7 +221,8 @@ export class FakeMoodle {
     const pathAndQuery = `${url.pathname}${url.search}`
 
     for (const [overridePath, override] of this.overrides) {
-      if (override.method && override.method !== req.method) continue
+      const isForOtherMethod = override.method !== undefined && override.method !== req.method
+      if (isForOtherMethod) continue
       if (matchesPath(overridePath, url)) {
         const respond = () => this.sendOverride(req, res, url, override)
         if (override.waitFor) void override.waitFor.then(respond)
