@@ -1,5 +1,6 @@
 import { ExtensionOptions } from "types"
 import { UNKNOWN_FILENAME } from "./constants"
+import { FileType, getFileTypeOfFileName, getFileTypeOfMoodleIcon } from "./fileTypes"
 import { getURLRegex } from "./regexHelpers"
 import logger from "./logger"
 
@@ -460,13 +461,30 @@ export function parseURLFromNode(
  * icon of the link activity for everything else. The icon name is either the end of the image
  * path or, on sites without slash arguments, the image parameter.
  */
-export function isFileTypeIcon(iconURL: string | null | undefined): boolean {
-  if (!iconURL) return false
+function getFileIconName(iconURL: string | null | undefined): string | undefined {
+  if (!iconURL) return undefined
 
   const [path, query = ""] = iconURL.split("#")[0].split("?")
-  if (/\/f\/[^/]+$/.test(path)) return true
+  const pathIcon = path.match(/\/f\/([^/]+)$/)?.[1]
+  if (pathIcon) return pathIcon
 
-  return /(^|&)image=f(\/|%2F)[^&]+/i.test(query)
+  return query.match(/(?:^|&)image=f(?:\/|%2F)([^&]+)/i)?.[1]
+}
+
+export function isFileTypeIcon(iconURL: string | null | undefined): boolean {
+  return getFileIconName(iconURL) !== undefined
+}
+
+/**
+ * Moodle knows the real file behind a file activity and picks the icon from it, while the name
+ * of the activity is a title that rarely has an extension. The name is the fallback for themes
+ * and versions that show the same icon for every file.
+ */
+export function parseFileTypeFromNode(node: HTMLElement): FileType | undefined {
+  const iconURL = node.querySelector("img.activityicon")?.getAttribute("src")
+  const iconName = getFileIconName(iconURL)
+  const fileTypeOfIcon = iconName === undefined ? undefined : getFileTypeOfMoodleIcon(iconName)
+  return fileTypeOfIcon ?? getFileTypeOfFileName(parseFileNameFromNode(node))
 }
 
 export function parseFileNameFromNode(node: HTMLElement): string {

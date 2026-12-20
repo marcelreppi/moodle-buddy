@@ -10,6 +10,8 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import path from "node:path"
 
+import { FileType } from "@shared/fileTypes"
+
 export const SITE_ORIGIN = "https://moodle.example.edu"
 
 // __dirname and not import.meta.url: the browser tests load this file as CommonJS
@@ -35,6 +37,7 @@ interface SeedModule {
   access?: Access
   requires?: string
   file?: string
+  externalurl?: string
   display?: string
   files?: SeedFile[]
   introAttachments?: SeedFile[]
@@ -156,6 +159,30 @@ export interface ExpectedItem {
   section: string
   /** Number of that section in the course. */
   sectionNum: number
+  /** Type of the seeded file. Set for everything that is a file. */
+  fileType?: FileType
+}
+
+/**
+ * What every seeded file is, written down by hand so that the expectation does not come from
+ * the code under test.
+ */
+const SEEDED_FILE_TYPE_BY_EXTENSION: Record<string, FileType> = {
+  pdf: "PDF",
+  docx: "DOCUMENT",
+  csv: "SPREADSHEET",
+  zip: "ARCHIVE",
+  png: "IMAGE",
+  mp4: "VIDEO",
+  mp3: "AUDIO",
+  txt: "TEXT",
+}
+
+function seededFileType(fileName: string): FileType {
+  const extension = fileName.split(".").pop() ?? ""
+  const fileType = SEEDED_FILE_TYPE_BY_EXTENSION[extension]
+  if (!fileType) throw new Error(`The type of the seeded file ${fileName} is not written down`)
+  return fileType
 }
 
 export interface ExpectedFolder extends ExpectedItem {
@@ -260,6 +287,7 @@ export function expectedContent(
         href: fileOf(file.key).url,
         section: section.name,
         sectionNum: section.num,
+        fileType: seededFileType(file.name),
       }
       if (file.linked === "image") expected.images.push(item)
       else expected.embedded.push(item)
@@ -295,7 +323,7 @@ export function expectedContent(
 
     switch (def.type) {
       case "resource":
-        expected.files.push(item)
+        expected.files.push({ ...item, fileType: seededFileType(def.file ?? "") })
         break
       case "folder":
         if (def.display === "inline") {
@@ -310,8 +338,8 @@ export function expectedContent(
         }
         break
       case "url":
-        if (pointsToFile((def as SeedModule & { externalurl: string }).externalurl)) {
-          expected.urls.push(item)
+        if (pointsToFile(def.externalurl ?? "")) {
+          expected.urls.push({ ...item, fileType: seededFileType(def.externalurl ?? "") })
         } else {
           expected.activities.push({ ...item, activityType: "url" })
         }

@@ -6,6 +6,7 @@ import {
   FolderResource,
   Resource,
 } from "types"
+import { getFileTypeOfFileName } from "@shared/fileTypes"
 import * as parser from "@shared/parser"
 import { getMoodleBaseURL, getURLRegex } from "@shared/regexHelpers"
 import logger from "@shared/logger"
@@ -127,6 +128,7 @@ class MoodlePage {
     const resource: FileResource = {
       href,
       name: parser.parseFileNameFromNode(node),
+      fileType: parser.parseFileTypeFromNode(node),
       section,
       type: "file",
       isNew: false,
@@ -149,9 +151,11 @@ class MoodlePage {
 
     const section = this.getSectionName(node)
     const sectionIndex = this.getSectionIndex(section, node, href)
+    const name = parser.parseFileNameFromPluginFileURL(href)
     const resource: FileResource = {
       href,
-      name: parser.parseFileNameFromPluginFileURL(href),
+      name,
+      fileType: getFileTypeOfFileName(name),
       section,
       type: "pluginfile",
       partOfFolder,
@@ -184,6 +188,7 @@ class MoodlePage {
     const resourceNode: FileResource = {
       href,
       name: parser.parseFileNameFromNode(node),
+      fileType: parser.parseFileTypeFromNode(node),
       section,
       type: "url",
       isNew: false,

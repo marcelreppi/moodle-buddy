@@ -72,9 +72,14 @@ export class PopupPage {
     return results[results.length - 1]
   }
 
+  /** The search field of the "Detailed" tab */
+  get searchField(): Locator {
+    return this.page.getByPlaceholder("Search by name or type, e.g. PDF")
+  }
+
   async openDetailedSelection(): Promise<void> {
     await this.page.getByText("Detailed", { exact: true }).click()
-    await expect(this.page.getByPlaceholder("Search...")).toBeVisible()
+    await expect(this.searchField).toBeVisible()
   }
 
   private async listResources(heading: "Files" | "Folders"): Promise<ListedResource[]> {

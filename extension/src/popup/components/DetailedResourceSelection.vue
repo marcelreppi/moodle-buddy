@@ -4,7 +4,7 @@
       v-model="searchInput"
       class="w-full px-2 pb-1.5 text-sm border-b border-gray-300"
       type="text"
-      placeholder="Search..."
+      placeholder="Search by name or type, e.g. PDF"
     />
     <div
       ref="selectionContainer"
@@ -131,7 +131,7 @@ const filteredResources = computed(() => {
   }
 
   return props.resources.filter((r) => {
-    const isMatch = matchesSearch(r.name, searchInput.value)
+    const isMatch = matchesSearch(r.name, searchInput.value, r.fileType)
 
     if (onlyNewResources.value) {
       return r.isNew && isMatch

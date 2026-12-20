@@ -1,5 +1,9 @@
 # Unreleased
 
+## Added
+
+- Search for files by type in the detailed selection. Most file names on Moodle have no extension, so Moodle Buddy now reads the type from the icon that Moodle shows next to a file. Type `pdf`, `powerpoint`, `xlsx` or `video` to find all files of that type. Moodle 4.0 shows the same icon for every file, so the search by type does not work there. ([#63](https://github.com/marcelreppi/moodle-buddy/issues/63))
+
 ## Fixed
 
 - Moodle Buddy now labels a replacement file as updated when it has the same unique name in the same section and folder. A file, folder or activity that disappears and returns at the same address is shown as reappeared instead of new. ([#70](https://github.com/marcelreppi/moodle-buddy/issues/70))
