@@ -10,6 +10,7 @@ import {
   DashboardCourseData,
 } from "types"
 
+import { getMoodleDiagnostics } from "./moodleDiagnostics"
 import { COMMANDS } from "./constants"
 import { browserName } from "detect-browser"
 import MoodlePage from "@/models/MoodlePage"
@@ -31,10 +32,10 @@ export function sendEvent(
   } satisfies EventMessage)
 }
 
-export function sendLog(logData: LogPayloadData): void {
+export function sendLog(logData: LogPayloadData, page = document): void {
   chrome.runtime.sendMessage({
     command: COMMANDS.LOG,
-    logData,
+    logData: { ...logData, ...getMoodleDiagnostics(page) },
   } satisfies LogMessage)
 
   if (logData.page) {

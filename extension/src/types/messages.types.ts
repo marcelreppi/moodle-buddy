@@ -2,7 +2,12 @@ import type { DownloadFailure } from "@shared/downloadFailure"
 import { COMMANDS } from "@shared/constants"
 import { Activity, Resource, VideoServiceResource } from "./course.types"
 import { ExtensionOptions, ExtensionStorage, SupportedPage } from "./extension.types"
-import { FeedbackPayloadData, LogPayloadData, PagePayloadData } from "./tracker.types"
+import {
+  FeedbackPayloadData,
+  LogPayloadData,
+  MoodleDiagnostics,
+  PagePayloadData,
+} from "./tracker.types"
 
 type Command = (typeof COMMANDS)[keyof typeof COMMANDS]
 
@@ -122,6 +127,7 @@ export interface StateMessage extends Message {
 
 export interface DownloadMessage extends Message {
   command: typeof COMMANDS.DOWNLOAD
+  diagnostics?: MoodleDiagnostics
   id: string
   courseLink: string
   courseName: string

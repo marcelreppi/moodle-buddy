@@ -15,6 +15,7 @@ import { checkForMoodle, parseCourseLink } from "@shared/parser"
 import { updateIconFromCourses, sendLog, isDebug, getCourseDownloadId } from "@shared/helpers"
 import CoursePage from "../models/CoursePage"
 import { getURLRegex } from "@shared/regexHelpers"
+import { getMoodleDiagnostics } from "@shared/moodleDiagnostics"
 import logger from "@shared/logger"
 import { COMMANDS } from "@shared/constants"
 import { loadOptions } from "@shared/options"
@@ -150,6 +151,7 @@ async function scanOverview(retry = 0) {
       const domParser = new DOMParser()
       let failedCourses = 0
       for (const link of courseLinks) {
+        let courseDocument = document
         try {
           const res = await fetch(link)
 
@@ -159,9 +161,9 @@ async function scanOverview(retry = 0) {
           }
 
           const resBody = await res.text()
-          const HTMLDocument = domParser.parseFromString(resBody, "text/html")
+          courseDocument = domParser.parseFromString(resBody, "text/html")
 
-          const course = new CoursePage(link, HTMLDocument, options)
+          const course = new CoursePage(link, courseDocument, options)
           await course.scan()
           courses.push(course)
           scanCompleted++
@@ -169,7 +171,7 @@ async function scanOverview(retry = 0) {
           scanTotal--
           failedCourses++
           logger.error(err)
-          sendLog({ errorMessage: err.message, url: link, page: "dashboard" })
+          sendLog({ errorMessage: err.message, url: link, page: "dashboard" }, courseDocument)
         }
         sendScanProgress()
       }
@@ -274,6 +276,7 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
 
     chrome.runtime.sendMessage({
       command: COMMANDS.DOWNLOAD,
+      diagnostics: getMoodleDiagnostics(course.HTMLDocument),
       id: getCourseDownloadId(command, course),
       courseLink: course.link,
       courseName: course.name,
@@ -304,6 +307,7 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
 
     chrome.runtime.sendMessage({
       command: COMMANDS.DOWNLOAD,
+      diagnostics: getMoodleDiagnostics(course.HTMLDocument),
       id,
       courseLink: course.link,
       courseName: course.name,

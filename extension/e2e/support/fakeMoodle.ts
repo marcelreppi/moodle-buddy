@@ -27,6 +27,7 @@ export interface BackendCall {
 }
 
 export interface Override {
+  method?: "HEAD" | "GET"
   /** Keep a request pending while the test inspects progress. */
   waitFor?: Promise<void>
   /** Serve this HTML file of the fixture directory */
@@ -220,6 +221,8 @@ export class FakeMoodle {
     const pathAndQuery = `${url.pathname}${url.search}`
 
     for (const [overridePath, override] of this.overrides) {
+      const isForOtherMethod = override.method !== undefined && override.method !== req.method
+      if (isForOtherMethod) continue
       if (matchesPath(overridePath, url)) {
         const respond = () => this.sendOverride(req, res, url, override)
         if (override.waitFor) void override.waitFor.then(respond)

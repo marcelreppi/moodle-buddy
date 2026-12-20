@@ -5,6 +5,7 @@ import { parseHTML } from "linkedom"
 
 import {
   DownloadMessage,
+  MoodleDiagnostics,
   DownloadProgressMessage,
   Message,
   ExtensionOptions,
@@ -177,7 +178,15 @@ function getDisplayName(fileName: string, resource: Resource): string {
   return nameWithoutFolders || resource.name
 }
 
+const LAST_MODIFIED_HEADER = "last-modified"
+const RELOAD_UPDATED_FILE: RequestInit = { cache: "reload" }
+
+function isValidFileDate(value: string | null | undefined): value is string {
+  return typeof value === "string" && Number.isFinite(Date.parse(value))
+}
+
 interface ResolvedFile {
+  lastModified?: string
   url: string
   fileName: string
 }
@@ -263,7 +272,8 @@ export class Downloader {
     courseName: string,
     courseShortcut: string,
     resources: Resource[],
-    options: ExtensionOptions
+    options: ExtensionOptions,
+    private readonly diagnostics: MoodleDiagnostics = {}
   ) {
     this.id = id
     this.courseLink = courseLink
@@ -361,7 +371,7 @@ export class Downloader {
     await this.discard(id)
     const errorMessage = `Got a web page instead of the file: ${reason}`
     logger.error(errorMessage)
-    sendLog({ errorMessage, url: file.url })
+    sendLog({ ...this.diagnostics, errorMessage, url: file.url })
     await this.onError({ name: file.name, reason: getResolutionFailureReason(reason) })
   }
 
@@ -414,7 +424,7 @@ export class Downloader {
     if (this.isCancelled) return
 
     const errorMessage = err instanceof Error ? err.message : String(err)
-    sendLog({ errorMessage, url, fileName })
+    sendLog({ ...this.diagnostics, errorMessage, url, fileName })
     await this.onError({ name, reason: this.getFailureReason(err, fileName) })
   }
 
@@ -626,7 +636,7 @@ export class Downloader {
 
       // Report the refused path, so that the rule behind it can be added to the sanitizer
       logger.error(err)
-      sendLog({ errorMessage: err.message, url, fileName: filePath })
+      sendLog({ ...this.diagnostics, errorMessage: err.message, url, fileName: filePath })
 
       return await chrome.downloads.download({ url, filename: plainFilePath })
     }
@@ -647,7 +657,7 @@ export class Downloader {
     if (
       this.options.detectFileUpdates &&
       this.options.prependLastModifiedToFileName &&
-      lastModified !== undefined
+      isValidFileDate(lastModified)
     ) {
       const date = new Date(Date.parse(lastModified))
       const dateString = [
@@ -758,14 +768,16 @@ export class Downloader {
 
     downloadURL = downloadURL.replace(/\"\ onclick.*/gi, "") // Fix trailing %22%20onclick issue
 
-    await this.download(downloadURL, fileName, resource)
+    const lastModified = file.lastModified ?? resource.lastModified
+    await this.download(downloadURL, fileName, { ...resource, lastModified })
   }
 
   // Requests the Moodle page of a file or link activity and finds out what to download.
   // Returns undefined when the activity is a link to a web page.
   // Throws when no file can be found, so that a web page is never saved in place of a file.
   private async resolveFile(resource: FileResource): Promise<ResolvedFile | undefined> {
-    const res = await fetch(resource.href)
+    const requestOptions = resource.isUpdated ? RELOAD_UPDATED_FILE : undefined
+    const res = await fetch(resource.href, requestOptions)
     const url = res.url || resource.href
 
     const isMoodleFilePage = url.match(getURLRegex("file")) || url.match(getURLRegex("url"))
@@ -790,7 +802,7 @@ export class Downloader {
     }
 
     // The target of a link activity can be a file or a web page
-    const linkRes = await fetch(link.url)
+    const linkRes = await fetch(link.url, requestOptions)
     return this.getFileFromResponse(linkRes, linkRes.url || link.url, resource)
   }
 
@@ -806,9 +818,11 @@ export class Downloader {
       throw new UnresolvedFileError(getHttpStatusReason(res.status))
     }
 
+    const header = res.headers.get(LAST_MODIFIED_HEADER)
+    const lastModified = isValidFileDate(header) ? header : undefined
     if (url.match(pluginFileURLRegex)) {
       // A file stored in Moodle, whatever its type
-      return { url, fileName: parseFileNameFromPluginFileURL(url) }
+      return { url, fileName: parseFileNameFromPluginFileURL(url), lastModified }
     }
 
     if (isWebPageType(res.headers.get("content-type"))) {
@@ -826,7 +840,7 @@ export class Downloader {
     const fileName =
       parseFileNameFromContentDisposition(res.headers.get("content-disposition")) ||
       parseFileNameFromPluginFileURL(url)
-    return { url, fileName }
+    return { url, fileName, lastModified }
   }
 
   // There are multiple possibilities how a file can be displayed on the page of an activity
@@ -991,7 +1005,15 @@ async function onDownload(message: DownloadMessage) {
   const options = { ...storageOptions, ...userOptions }
 
   // Create and register the downloader
-  const downloader = new Downloader(id, courseLink, courseName, courseShortcut, resources, options)
+  const downloader = new Downloader(
+    id,
+    courseLink,
+    courseName,
+    courseShortcut,
+    resources,
+    options,
+    message.diagnostics
+  )
   downloaders[downloader.id] = downloader
 }
 
