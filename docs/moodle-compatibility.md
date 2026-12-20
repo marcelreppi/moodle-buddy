@@ -138,3 +138,21 @@ stable branch and `main` from scratch, runs the suite against the fresh pages an
 with the committed fixtures. It fails, with a summary of what changed, when an assertion breaks
 or a page differs, and attaches the fresh capture as an artifact. A stable branch that is not
 in `versions.json` yet is captured too and reported as new.
+
+## Error diagnostics
+
+Scan and download errors can include three optional strings in the existing `/log` request.
+The extension reads them from the document that supplied the resources. If a dashboard fetch
+fails before a course document is available, only the dashboard is available for diagnostics.
+
+- `moodleGeneration` is a markup estimate. In the matrix, `homeurl` and `courseId` in
+  `M.cfg` distinguish `4.0-4.3` from `3.x`. The `siteId` field appears in `4.4-4.5`.
+  Moodle 4.5 already has `apibase`, so `5.0+` also requires the Bootstrap 5 user menu.
+  This last range includes the development branch. Custom themes can change these signals.
+- `moodleTheme` comes from `M.cfg.theme`.
+- `courseFormat` comes from the body's `format-` class.
+
+The latter two fields accept plugin identifiers of up to 64 characters. Missing values are
+omitted. The backend must keep accepting older clients without these fields and explicitly
+map them to nullable log columns to retain them. Page detection and parsing must remain
+independent of these estimates.

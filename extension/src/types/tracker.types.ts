@@ -39,7 +39,13 @@ export interface FeedbackPayloadData {
 }
 export type FeedbackPayload = BasePayload & FeedbackPayloadData
 
-export interface LogPayloadData {
+export interface MoodleDiagnostics {
+  moodleGeneration?: "3.x" | "4.0-4.3" | "4.4-4.5" | "5.0+"
+  moodleTheme?: string
+  courseFormat?: string
+}
+
+export interface LogPayloadData extends MoodleDiagnostics {
   errorMessage: string
   page?: SupportedPage
   url?: string
