@@ -41,6 +41,7 @@ import {
 import { sendLog, sendDownloadData } from "./tracker"
 import logger from "@shared/logger"
 import { COMMANDS } from "@shared/constants"
+import { parseSubfoldersFromFolderFileURL } from "@shared/folderPage"
 
 let downloaders: Record<number, Downloader> = {}
 
@@ -216,6 +217,17 @@ function isFileNameError(err: unknown): boolean {
   // "Invalid filename" in Chrome, "filename must not ..." in Firefox.
   // Firefox reports a path that cannot be created as an unexpected error.
   return /filename/i.test(message) || message === "An unexpected error occurred"
+}
+
+function getFileNameInFolders(folderNames: string[], fileName: string): string {
+  const cleanFolderNames = folderNames
+    .map((folderName) => sanitizeFileName(folderName))
+    .filter((cleanFolderName) => cleanFolderName !== "")
+  if (cleanFolderNames.length === 0) {
+    return fileName
+  }
+
+  return [...cleanFolderNames, fileName].join(FOLDER_SEPARATOR_PLACEHOLDER)
 }
 
 function getOrigin(url: string): string {
@@ -729,16 +741,7 @@ export class Downloader {
     if (this.isCancelled) return
 
     const { href, name, partOfFolder = "", subfolders = [] } = resource
-    const cleanFolderNames = [partOfFolder, ...subfolders]
-      .map((folder) => sanitizeFileName(folder))
-      .filter((cleanFolderName) => cleanFolderName !== "")
-    if (cleanFolderNames.length === 0) {
-      await this.download(href, name, resource)
-      return
-    }
-
-    const fileName = [...cleanFolderNames, name].join(FOLDER_SEPARATOR_PLACEHOLDER)
-    await this.download(href, fileName, resource)
+    await this.download(href, getFileNameInFolders([partOfFolder, ...subfolders], name), resource)
   }
 
   private async downloadFile(resource: FileResource) {
@@ -940,8 +943,6 @@ export class Downloader {
         getQuerySelector("pluginfile", this.options)
       )
 
-      const cleanFolderName = sanitizeFileName(name)
-
       // The folder itself is replaced by its files. An empty folder is just removed.
       await this.replaceFile(fileNodes.length)
 
@@ -957,7 +958,8 @@ export class Downloader {
           }
           fileURL = absoluteURL
           const URLFileName = parseFileNameFromPluginFileURL(fileURL)
-          const fileName = `${cleanFolderName}${FOLDER_SEPARATOR_PLACEHOLDER}${URLFileName}`
+          const subfolders = parseSubfoldersFromFolderFileURL(fileURL)
+          const fileName = getFileNameInFolders([name, ...subfolders], URLFileName)
           await this.download(fileURL, fileName, resource)
         } catch (err) {
           const linkText = fileNode.textContent?.trim()

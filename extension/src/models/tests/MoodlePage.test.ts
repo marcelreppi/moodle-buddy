@@ -54,6 +54,51 @@ describe("MoodlePage", () => {
     expect(page.activities[0].section).toBe("Overridden section")
   })
 
+  describe("folder shown on the course page", () => {
+    const origin = "https://moodle.example.edu"
+    const folderFiles = `${origin}/pluginfile.php/27/mod_folder/content/0`
+
+    afterEach(() => {
+      vi.unstubAllGlobals()
+    })
+
+    it("keeps the subfolders of its files when it is not downloaded as a ZIP file", async () => {
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null)))
+      const { document } = parseHTML(`
+        <html><body><main id="region-main">
+          <li id="module-13" class="activity folder modtype_folder">
+            <div class="foldertree">
+              <span class="fp-filename">Inline handouts</span>
+              <a href="${folderFiles}/Extra/Week%201/handout-b.pdf?forcedownload=1">handout-b.pdf</a>
+              <a href="${folderFiles}/handout-a.pdf?forcedownload=1">handout-a.pdf</a>
+            </div>
+          </li>
+        </main></body></html>
+      `)
+      const page = new MoodlePage(
+        `${origin}/course/view.php?id=42`,
+        document as unknown as Document,
+        {
+          ...defaultExtensionOptions,
+          downloadFolderAsZip: false,
+        }
+      )
+
+      await page.scan(createMemoryPageStorage(createStorage()))
+
+      expect(
+        page.resources.map((resource) => [
+          resource.name,
+          resource.partOfFolder,
+          resource.subfolders,
+        ])
+      ).toEqual([
+        ["handout-b.pdf", "Inline handouts", ["Extra", "Week 1"]],
+        ["handout-a.pdf", "Inline handouts", undefined],
+      ])
+    })
+  })
+
   describe("link activities", () => {
     const origin = "https://moodle.example.edu"
     const courseLink = `${origin}/course/view.php?id=42`

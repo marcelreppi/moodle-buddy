@@ -311,12 +311,12 @@ describe("Download file names: resource types", () => {
     </form>
   `)
 
-  it("downloads the files of a folder one by one when zip download is switched off", async () => {
+  it("downloads the files of a folder one by one into their subfolders when zip download is switched off", async () => {
     mockFetch({ [folderResource().href]: { body: folderPage } })
 
     await expectFileNames([folderResource()], { downloadFolderAsZip: false }, [
       "Physics/Exercises/sheet 1.pdf",
-      "Physics/Exercises/sheet 1 solution.pdf",
+      "Physics/Exercises/solutions/sheet 1 solution.pdf",
     ])
     expect(downloadedURLs()).toEqual([
       `${MOODLE}/pluginfile.php/41/mod_folder/content/2/sheet%201.pdf?forcedownload=1`,
@@ -336,7 +336,7 @@ describe("Download file names: resource types", () => {
       },
       [
         "Physics/Oscillations/001_Exercises/sheet 1.pdf",
-        "Physics/Oscillations/001_Exercises/sheet 1 solution.pdf",
+        "Physics/Oscillations/001_Exercises/solutions/sheet 1 solution.pdf",
       ]
     )
   })

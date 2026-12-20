@@ -10,6 +10,7 @@ import { type FileType, getFileTypeOfFileName, getFileTypeOfMoodleIcon } from "@
 import * as parser from "@shared/parser"
 import { getMoodleBaseURL, getURLRegex } from "@shared/regexHelpers"
 import logger from "@shared/logger"
+import { parseSubfoldersFromFolderFileURL } from "@shared/folderPage"
 import {
   SECTION_NUMBERING,
   SectionNumbering,
@@ -226,7 +227,9 @@ class MoodlePage {
           parser.getQuerySelector("pluginfile", this.options)
         )
         for (const pluginFile of Array.from(folderFiles)) {
-          await this.addPluginFile(pluginFile, resource.name)
+          const fileHref = parser.parseURLFromNode(pluginFile, "pluginfile", this.options)
+          const subfolders = parseSubfoldersFromFolderFileURL(fileHref)
+          await this.addPluginFile(pluginFile, resource.name, subfolders)
         }
         return
       }

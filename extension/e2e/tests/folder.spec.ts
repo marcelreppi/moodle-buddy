@@ -11,6 +11,7 @@ const FOLDER_UPDATE = "folder-1005.update.html"
 // Not shown on the course page and not offered as a ZIP file. Files in subfolders, a file in the
 // description and, as in the Classic theme, links to the previous and next activity.
 const FOLDER_WITH_SUBFOLDERS = "/mod/folder/view.php?id=1008"
+const FOLDER_WITH_SUBFOLDERS_FILE = "folder-1008.html"
 const EMPTY_FOLDER = "/mod/folder/view.php?id=1009"
 
 const COURSE = "/course/view.php?id=101"
@@ -182,5 +183,28 @@ test.describe("folder page", () => {
     await expect(popup.unsupportedView).toBeVisible()
     await expect(popup.errorView).toBeHidden()
     expect((await extension.storage()).courseData).toEqual({})
+  })
+})
+
+test.describe("folder on the course page", () => {
+  test("recreates the subfolders when the folder is saved file by file", async ({
+    extension,
+    moodle: site,
+  }) => {
+    site.override(FOLDER, { file: FOLDER_WITH_SUBFOLDERS_FILE })
+    const page = await extension.openMoodlePage(COURSE)
+    const popup = await extension.openPopup(page)
+    await popup.waitForScan()
+    await popup.openDetailedSelection()
+
+    await popup.selectResource("Reading pack")
+    await popup.download()
+    await extension.expectDownloads([
+      "Marine Biology 101/Reading pack/Station A/Night dive/notes.txt",
+      "Marine Biology 101/Reading pack/Station A/hydrophone-log.csv",
+      "Marine Biology 101/Reading pack/Station B/hydrophone-log.csv",
+      "Marine Biology 101/Reading pack/recording-guide.pdf",
+      "Marine Biology 101/Reading pack/survey-plan.pdf",
+    ])
   })
 })
