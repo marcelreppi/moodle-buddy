@@ -40,6 +40,7 @@ import {
 } from "./fileNames"
 import { sendLog, sendDownloadData } from "./tracker"
 import logger from "@shared/logger"
+import { getOrigin, isLoginPage } from "@shared/loginPage"
 import { COMMANDS } from "@shared/constants"
 import { parseSubfoldersFromFolderFileURL } from "@shared/folderPage"
 
@@ -50,7 +51,6 @@ const pluginFileURLRegex = /\/pluginfile\.php(\/|\?|$)/i
 const folderArchiveURLRegex = /\/mod\/folder\/download_folder\.php(\?|$)/i
 const webPageTypeRegex = /^\s*(text\/html|application\/xhtml\+xml)/i
 const webPageExtensionRegex = /\.x?html?$/i
-const loginPathRegex = /\/(login|auth)\//i
 
 // Why a request for a file did not lead to the file. The names are part of the error logs.
 export const NO_FILE_REASON = {
@@ -79,11 +79,6 @@ function hasWebPageExtension(url: string): boolean {
 
 function isMoodleFileURL(url: string): boolean {
   return pluginFileURLRegex.test(url) || folderArchiveURLRegex.test(url)
-}
-
-// Whether a request to Moodle ended on the page where Moodle asks to log in
-function isLoginPage(url: string, moodleURL: string): boolean {
-  return getOrigin(url) === getOrigin(moodleURL) && loginPathRegex.test(new URL(url).pathname)
 }
 
 // Names the web page on which a request to Moodle ended
@@ -228,14 +223,6 @@ function getFileNameInFolders(folderNames: string[], fileName: string): string {
   }
 
   return [...cleanFolderNames, fileName].join(FOLDER_SEPARATOR_PLACEHOLDER)
-}
-
-function getOrigin(url: string): string {
-  try {
-    return new URL(url).origin
-  } catch (err) {
-    return ""
-  }
 }
 
 // The HTML parser returns attribute values as they are written in the page

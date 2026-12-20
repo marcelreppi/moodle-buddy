@@ -41,6 +41,7 @@ const initialStorage: ExtensionStorage = {
   courseData: {},
   sectionNumbering: SECTION_NUMBERING.MOODLE,
   lastBackgroundScanMillis: Date.now(),
+  backgroundScanNeedsLogin: false,
 }
 
 function getWebsiteInstallUrl(): string {

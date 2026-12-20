@@ -1,20 +1,44 @@
 import {
+  CheckBackgroundScanMessage,
   BackgroundCourseScanMessage,
   BackgroundCourseScanResultMessage,
   ExtensionStorage,
   Message,
 } from "types"
 import logger from "@shared/logger"
-import { getURLRegex } from "@shared/regexHelpers"
+import { isLoginPage } from "@shared/loginPage"
 import { setBadgeText } from "./helpers"
 import { COMMANDS } from "@shared/constants"
+import { LOGIN_REQUIRED_BADGE_TEXT, getUpdatesBadgeText } from "@shared/badge"
 
 const SLEEP_DURATION = 1000
 const MAX_RETRIES = 100
 
 let courseUpdates: Record<string, number> = {}
+let isScanRunning = false
+
+async function warnAboutRequiredLogin() {
+  await chrome.storage.local.set({
+    backgroundScanNeedsLogin: true,
+  } satisfies Partial<ExtensionStorage>)
+  await setBadgeText(LOGIN_REQUIRED_BADGE_TEXT)
+}
 
 async function backgroundScan() {
+  if (isScanRunning) {
+    logger.debug("[MoodleBuddy] Background scan is already running")
+    return
+  }
+
+  isScanRunning = true
+  try {
+    await scanOverviewCourses()
+  } finally {
+    isScanRunning = false
+  }
+}
+
+async function scanOverviewCourses() {
   logger.debug("[MoodleBuddy] Background scan start")
   courseUpdates = {}
   const { overviewCourseLinks } = (await chrome.storage.local.get(
@@ -22,20 +46,27 @@ async function backgroundScan() {
   )) as ExtensionStorage
 
   for (const courseLink of overviewCourseLinks) {
-    // Init with -1 and update later when course was scanned on content script
-    courseUpdates[courseLink] = -1
-
     const res = await fetch(courseLink)
 
-    if (res.url.match(getURLRegex("login"))) {
+    if (isLoginPage(res.url, courseLink)) {
       logger.debug("Moodle Buddy background scan error: Not logged in")
+      await warnAboutRequiredLogin()
       return
+    }
+
+    // Moodle sometimes answers a course with another page, e.g. the one to enrol again
+    const isCoursePage = res.ok && res.url === courseLink
+    if (!isCoursePage) {
+      logger.debug(`Skipping course ${courseLink} because it led to ${res.url}`)
+      continue
     }
 
     const resBody = await res.text()
 
     const [activeTab] = await chrome.tabs.query({ active: true })
     if (activeTab?.id) {
+      // Init with -1 and update later when course was scanned on content script
+      courseUpdates[courseLink] = -1
       logger.debug(`Sending course html to content script for course ${courseLink}`)
       chrome.tabs.sendMessage(activeTab.id, {
         command: COMMANDS.BG_COURSE_SCAN,
@@ -43,6 +74,12 @@ async function backgroundScan() {
         html: resBody,
       } satisfies BackgroundCourseScanMessage)
     }
+  }
+
+  const hasScannedCourses = Object.keys(courseUpdates).length > 0
+  if (!hasScannedCourses) {
+    logger.debug("[MoodleBuddy] Background scan end without a course that could be scanned")
+    return
   }
 
   logger.debug(`Wait for scan results to come in`)
@@ -68,26 +105,32 @@ async function backgroundScan() {
 
   const nUpdates = Object.values(courseUpdates).reduce((sum, current) => sum + current, 0)
 
-  await chrome.storage.local.set({ nUpdates } satisfies Partial<ExtensionStorage>)
+  await chrome.storage.local.set({
+    nUpdates,
+    backgroundScanNeedsLogin: false,
+  } satisfies Partial<ExtensionStorage>)
 
   logger.debug(`Found total of ${nUpdates} updates`)
 
-  const text = nUpdates === 0 ? "" : nUpdates.toString()
-  setBadgeText(text)
+  setBadgeText(getUpdatesBadgeText(nUpdates))
 }
 
-async function checkTriggerBackgroundScan() {
+async function checkTriggerBackgroundScan(isSupportedMoodlePage: boolean) {
   logger.debug("Checking if to trigger background scan")
-  const { options, lastBackgroundScanMillis } = (await chrome.storage.local.get([
-    "options",
-    "lastBackgroundScanMillis",
-  ])) as ExtensionStorage
+  const { options, lastBackgroundScanMillis, backgroundScanNeedsLogin } =
+    (await chrome.storage.local.get([
+      "options",
+      "lastBackgroundScanMillis",
+      "backgroundScanNeedsLogin",
+    ])) as ExtensionStorage
 
   const scanIntervalMillis = 1000 * 60 * options.backgroundScanInterval
   const nowMillis = Date.now()
   const diffBetweenScans = nowMillis - lastBackgroundScanMillis
-  const shouldTriggerScan =
-    options.enableBackgroundScanning && diffBetweenScans > scanIntervalMillis
+  const isScanDue = diffBetweenScans > scanIntervalMillis
+  // A supported Moodle page only shows to a logged in student, so the warning can be rechecked
+  const canRecheckLogin = Boolean(backgroundScanNeedsLogin) && isSupportedMoodlePage
+  const shouldTriggerScan = options.enableBackgroundScanning && (isScanDue || canRecheckLogin)
 
   logger.debug(
     {
@@ -114,7 +157,8 @@ chrome.runtime.onMessage.addListener(
     const { command } = message
     switch (command) {
       case COMMANDS.CHECK_BACKGROUND_SCAN:
-        checkTriggerBackgroundScan()
+        const { isSupportedMoodlePage } = message as CheckBackgroundScanMessage
+        checkTriggerBackgroundScan(isSupportedMoodlePage)
         break
       case COMMANDS.BACKGROUND_SCAN:
         backgroundScan()
