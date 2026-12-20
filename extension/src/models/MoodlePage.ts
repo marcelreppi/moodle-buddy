@@ -149,7 +149,7 @@ class MoodlePage {
     this.addResource(resource)
   }
 
-  private async addPluginFile(node: HTMLElement, partOfFolder = "") {
+  protected async addPluginFile(node: HTMLElement, partOfFolder = "", subfolders: string[] = []) {
     let href = parser.parseURLFromNode(node, "pluginfile", this.options)
     if (href === "") return
 
@@ -167,6 +167,7 @@ class MoodlePage {
       section,
       type: "pluginfile",
       partOfFolder,
+      ...(subfolders.length > 0 && { subfolders }),
       isNew: false,
       isUpdated: false,
       resourceIndex: this.resources.length + 1,
@@ -279,7 +280,16 @@ class MoodlePage {
       return
     }
 
-    const modules = this.mainHTML.querySelectorAll<HTMLElement>("li[id^='module-']")
+    await this.addItemsOfPage(this.mainHTML)
+
+    logger.debug(
+      { resourceCount: this.resources.length, activityCount: this.activities.length },
+      "Resource and activity detection finished"
+    )
+  }
+
+  protected async addItemsOfPage(mainHTML: HTMLElement): Promise<void> {
+    const modules = mainHTML.querySelectorAll<HTMLElement>("li[id^='module-']")
     if (modules && modules.length !== 0) {
       for (const node of Array.from(modules)) {
         const isFile = node.classList.contains("resource")
@@ -310,38 +320,32 @@ class MoodlePage {
 
       // Check for pluginfiles that could be anywhere on the page
       const pluginFileNodes = Array.from(
-        this.mainHTML.querySelectorAll<HTMLElement>(
-          parser.getQuerySelector("pluginfile", this.options)
-        )
+        mainHTML.querySelectorAll<HTMLElement>(parser.getQuerySelector("pluginfile", this.options))
       )
       const mediaFileNodes = Array.from(
-        this.mainHTML.querySelectorAll<HTMLElement>(parser.getQuerySelector("media", this.options))
+        mainHTML.querySelectorAll<HTMLElement>(parser.getQuerySelector("media", this.options))
       )
       await Promise.all(pluginFileNodes.map((n) => this.addPluginFile(n)))
       await Promise.all(mediaFileNodes.map((n) => this.addPluginFile(n)))
     } else {
       // Backup solution that is a little more brute force
       const fileNodes = Array.from(
-        this.mainHTML.querySelectorAll<HTMLElement>(parser.getQuerySelector("file", this.options))
+        mainHTML.querySelectorAll<HTMLElement>(parser.getQuerySelector("file", this.options))
       )
       const pluginFileNodes = Array.from(
-        this.mainHTML.querySelectorAll<HTMLElement>(
-          parser.getQuerySelector("pluginfile", this.options)
-        )
+        mainHTML.querySelectorAll<HTMLElement>(parser.getQuerySelector("pluginfile", this.options))
       )
       const urlFileNodes = Array.from(
-        this.mainHTML.querySelectorAll<HTMLElement>(parser.getQuerySelector("url", this.options))
+        mainHTML.querySelectorAll<HTMLElement>(parser.getQuerySelector("url", this.options))
       ).filter((n) => this.isLinkToFile(n))
       const mediaFileNodes = Array.from(
-        this.mainHTML.querySelectorAll<HTMLElement>(parser.getQuerySelector("media", this.options))
+        mainHTML.querySelectorAll<HTMLElement>(parser.getQuerySelector("media", this.options))
       )
       const folderNodes = Array.from(
-        this.mainHTML.querySelectorAll<HTMLElement>(parser.getQuerySelector("folder", this.options))
+        mainHTML.querySelectorAll<HTMLElement>(parser.getQuerySelector("folder", this.options))
       )
       const activities = Array.from(
-        this.mainHTML.querySelectorAll<HTMLElement>(
-          parser.getQuerySelector("activity", this.options)
-        )
+        mainHTML.querySelectorAll<HTMLElement>(parser.getQuerySelector("activity", this.options))
       )
 
       await Promise.all(fileNodes.map((n) => this.addFile(n, "file")))
@@ -351,11 +355,6 @@ class MoodlePage {
       await Promise.all(folderNodes.map((n) => this.addFolder(n)))
       await Promise.all(activities.map((n) => this.addActivityNode(n)))
     }
-
-    logger.debug(
-      { resourceCount: this.resources.length, activityCount: this.activities.length },
-      "Resource and activity detection finished"
-    )
   }
 
   async scan(storage: PageStorage = chromePageStorage): Promise<void> {

@@ -17,12 +17,17 @@ describe("getPageFromBodyId", () => {
     expect(getPageFromBodyId("page-course-resources")).toBe("course")
   })
 
-  it("reads the pages of activity modules except files and folders", () => {
+  it("reads the pages of activity modules except files", () => {
     expect(getPageFromBodyId("page-mod-assign-view")).toBe("activity")
     expect(getPageFromBodyId("page-mod-forum-discuss")).toBe("activity")
     expect(getPageFromBodyId("page-mod-quiz-attempt")).toBe("activity")
     expect(getPageFromBodyId("page-mod-resource-view")).toBeUndefined()
-    expect(getPageFromBodyId("page-mod-folder-view")).toBeUndefined()
+  })
+
+  it("reads the page of a folder and none of its other scripts", () => {
+    expect(getPageFromBodyId("page-mod-folder-view")).toBe("activity")
+    expect(getPageFromBodyId("page-mod-folder-edit")).toBeUndefined()
+    expect(getPageFromBodyId("page-mod-folder-index")).toBeUndefined()
   })
 
   it("reads the video service, which has a page script of its own", () => {
@@ -72,9 +77,22 @@ describe("getSupportedPage", () => {
       "dashboard"
     )
     expect(getSupportedPage(`${site}/user/profile.php?id=7`, "page-user-profile")).toBeUndefined()
+    expect(getSupportedPage(`${site}/mod/resource/view.php?id=7`, "")).toBeUndefined()
+  })
+
+  it("detects the page of a folder by what it says about itself or by its address", () => {
+    const site = "https://moodle.example.edu/moodle"
     expect(getSupportedPage(`${site}/mod/folder/view.php?id=7`, "page-mod-folder-view")).toBe(
-      undefined
+      "activity"
     )
+    expect(getSupportedPage(`${site}/mod/folder/view.php?id=7&forceview=1#maincontent`)).toBe(
+      "activity"
+    )
+    expect(getSupportedPage(`${site}/mod/folder/edit.php?id=7`)).toBeUndefined()
+    expect(getSupportedPage(`${site}/mod/folder/download_folder.php?id=7`)).toBeUndefined()
+    expect(
+      getSupportedPage(`${site}/login/index.php?wantsurl=/mod/folder/view.php`, "page-login-index")
+    ).toBeUndefined()
   })
 
   it("routes a section query through the course content script", () => {

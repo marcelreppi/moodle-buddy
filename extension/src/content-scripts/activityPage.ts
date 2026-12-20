@@ -1,13 +1,13 @@
 import { checkForMoodle, parsePageLink } from "@shared/parser"
 import { loadOptions } from "@shared/options"
 
-import ActivityPage from "../models/ActivityPage"
+import { createActivityPage } from "../models/createActivityPage"
 import { initMoodlePage } from "./shared"
 
 async function initActivityPage() {
   const options = await loadOptions()
   const activityLink = parsePageLink(location.href)
-  const activity = new ActivityPage(activityLink, document, options)
+  const activity = createActivityPage(activityLink, document, options)
 
   initMoodlePage(activity, "activity")
 }

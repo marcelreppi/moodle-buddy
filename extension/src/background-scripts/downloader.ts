@@ -728,13 +728,16 @@ export class Downloader {
   private async downloadPluginFile(resource: FileResource) {
     if (this.isCancelled) return
 
-    const { href, partOfFolder } = resource
-    let { name: fileName } = resource
-    if (partOfFolder) {
-      const folderName = sanitizeFileName(partOfFolder)
-      fileName = `${folderName}${FOLDER_SEPARATOR_PLACEHOLDER}${fileName}`
+    const { href, name, partOfFolder = "", subfolders = [] } = resource
+    const cleanFolderNames = [partOfFolder, ...subfolders]
+      .map((folder) => sanitizeFileName(folder))
+      .filter((cleanFolderName) => cleanFolderName !== "")
+    if (cleanFolderNames.length === 0) {
+      await this.download(href, name, resource)
+      return
     }
 
+    const fileName = [...cleanFolderNames, name].join(FOLDER_SEPARATOR_PLACEHOLDER)
     await this.download(href, fileName, resource)
   }
 

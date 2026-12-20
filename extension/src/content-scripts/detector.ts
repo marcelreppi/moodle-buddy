@@ -7,6 +7,7 @@ import {
   SupportedPage,
 } from "types"
 import { isDev } from "@shared/helpers"
+import { isFolderPageAddress, isFolderPageBodyId } from "@shared/folderPage"
 import { checkForMoodle } from "@shared/parser"
 import { getMoodleBaseURL, getURLRegex } from "@shared/regexHelpers"
 import logger from "@shared/logger"
@@ -52,6 +53,8 @@ async function setDefaultMoodleURL() {
  *   course/view.php                             "course-view-<format>"
  *   course/section.php (since 4.4)              "course-view-section-<format>"
  *
+ * Of the scripts of a folder only its page lists files: "mod-folder-view".
+ *
  * Returns undefined for every other page and for themes that do not write the id.
  */
 export function getPageFromBodyId(bodyId: string): SupportedPage | undefined {
@@ -65,7 +68,10 @@ export function getPageFromBodyId(bodyId: string): SupportedPage | undefined {
   // The video service is an activity module with a page script of its own
   if (pageType === "mod-videoservice-view") return "videoservice"
 
-  // Every script of an activity module except files and folders, like the address check below
+  if (isFolderPageBodyId(bodyId)) return "activity"
+
+  // Every other script of an activity module except those of files and folders, like the
+  // address check below
   if (/^mod-(?!resource|folder)[a-z][a-z0-9_]*-/.test(pageType)) return "activity"
 
   return undefined
@@ -100,6 +106,8 @@ export function getSupportedPage(href = location.href, bodyId = ""): SupportedPa
   const videoServicePageRegex = getURLRegex("videoservice")
   const isVideoServicePage = Boolean(href.match(videoServicePageRegex))
   if (isVideoServicePage) return "videoservice"
+
+  if (isFolderPageAddress(href)) return "activity"
 
   const activityPageRegex = getURLRegex("activity")
   const isActivityPage = Boolean(href.match(activityPageRegex))

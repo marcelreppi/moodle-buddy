@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest"
 
-import type { ExtensionOptions, Resource, VideoServiceResource } from "../src/types"
+import type {
+  ExtensionOptions,
+  FolderStructure,
+  Resource,
+  VideoServiceResource,
+} from "../src/types"
 import {
   MOODLE,
   downloadedFileNames,
@@ -17,6 +22,9 @@ import {
 
 // These tests pin the file names and folder structure for ordinary inputs. Users find already
 // downloaded files by name, so a change in any expected value below is a breaking change.
+
+// "No subfolders" on the options page
+const NO_SUBFOLDERS = "None" as FolderStructure
 
 async function expectFileNames(
   resources: Resource[],
@@ -236,6 +244,36 @@ describe("Download file names: resource types", () => {
   it("puts a file of an inline folder into a folder of that name", async () => {
     await expectFileNames([pluginFile({ partOfFolder: "Slides: part 1" })], {}, [
       "Physics/Slides part 1/lecture.pdf",
+    ])
+  })
+
+  it("recreates the subfolders of a file from a folder page", async () => {
+    await expectFileNames(
+      [pluginFile({ partOfFolder: "Lab materials", subfolders: ["Solutions", "Week: 1"] })],
+      {},
+      ["Physics/Lab materials/Solutions/Week 1/lecture.pdf"]
+    )
+  })
+
+  it("keeps the subfolders when files are saved without course and section folders", async () => {
+    await expectFileNames(
+      [pluginFile({ partOfFolder: "Lab materials", subfolders: ["Solutions"] })],
+      { folderStructure: NO_SUBFOLDERS },
+      ["Lab materials/Solutions/lecture.pdf"]
+    )
+  })
+
+  it("does not let the name of a subfolder lead out of the download folder", async () => {
+    await expectFileNames(
+      [pluginFile({ partOfFolder: "Lab materials", subfolders: ["..", "Solutions"] })],
+      {},
+      ["Physics/Lab materials/Solutions/lecture.pdf"]
+    )
+  })
+
+  it("saves a file of a folder page without a name into its subfolders", async () => {
+    await expectFileNames([pluginFile({ partOfFolder: "", subfolders: ["Solutions"] })], {}, [
+      "Physics/Solutions/lecture.pdf",
     ])
   })
 

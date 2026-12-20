@@ -22,6 +22,7 @@ export type Check =
   | "sections"
   | "course overview"
   | "folder download"
+  | "folder contents"
 
 export interface PageContext {
   /** Version id from versions.json, e.g. "4.5" or "main". */

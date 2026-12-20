@@ -8,7 +8,7 @@ import { parseHTML } from "linkedom"
 import { afterAll, describe, expect, it } from "vitest"
 
 import { getPageFromBodyId, getSupportedPage } from "@/content-scripts/detector"
-import ActivityPage from "@/models/ActivityPage"
+import { createActivityPage } from "@/models/createActivityPage"
 import CoursePage from "@/models/CoursePage"
 import MoodlePage from "@/models/MoodlePage"
 import SectionPage from "@/models/SectionPage"
@@ -61,6 +61,17 @@ afterAll(() => {
 })
 
 /** Moodle links some files with a download flag; the file is the same with and without it. */
+const FOLDER_PAGE = "activity-folder"
+
+function byName(a: { name: string }, b: { name: string }): number {
+  return a.name.localeCompare(b.name)
+}
+
+/** "/Solutions/Week 1/" in the seed is the subfolder "Week 1" inside the subfolder "Solutions". */
+function getSeededSubfolders(path = "/"): string[] {
+  return path.split("/").filter((subfolder) => subfolder !== "")
+}
+
 function withoutQuery(href: string): string {
   return href.replace(/\?forcedownload=1$/, "")
 }
@@ -382,8 +393,6 @@ for (const version of capturedVersions()) {
 
           check(page, "embedded files", async () => {
             const found = (await model()).resources.filter((r) => r.type === "pluginfile")
-            const byName = (a: { name: string }, b: { name: string }) =>
-              a.name.localeCompare(b.name)
             expect(
               found.map((r) => ({ name: r.name, href: withoutQuery(r.href) })).sort(byName)
             ).toEqual(expected.embedded.map((e) => ({ name: e.name, href: e.href })).sort(byName))
@@ -476,11 +485,12 @@ for (const version of capturedVersions()) {
 
         // --- Folder page -------------------------------------------------------------
 
-        // A folder page is not scanned by a content script. The downloader fetches it and
-        // reads the archive button or the file links from it (see downloader.ts).
-        if (captured("activity-folder")) {
-          describe("activity-folder", () => {
-            const page = "activity-folder"
+        // What the downloader reads from a folder page that it fetches for a download from the
+        // course page: the archive button or the file links (see downloader.ts). The scan of
+        // an opened folder page is checked with the activity pages below.
+        if (captured(FOLDER_PAGE)) {
+          describe(`${FOLDER_PAGE} (fetched for a download)`, () => {
+            const page = FOLDER_PAGE
             const document = parse(loadPage(version.id, theme, page))
             const { module } = seededModule(manifest, "topics", "folder-page")
 
@@ -516,6 +526,7 @@ for (const version of capturedVersions()) {
             files: ["introAttachments", "submission"] as const,
           },
           { page: "activity-page", module: "page", files: ["files"] as const },
+          { page: FOLDER_PAGE, module: "folder-page", files: ["files"] as const },
         ]
 
         for (const { page, module, files } of activityCases) {
@@ -526,7 +537,7 @@ for (const version of capturedVersions()) {
             const expectedFiles = expectedModuleFiles(manifest, "topics", module, [...files])
             const model = memoize(() =>
               scan(
-                new ActivityPage(parsePageLink(urlOf(page)), parse(html), {
+                createActivityPage(parsePageLink(urlOf(page)), parse(html), {
                   ...defaultExtensionOptions,
                 }),
                 { ...defaultExtensionOptions }
@@ -575,7 +586,7 @@ for (const version of capturedVersions()) {
                   sectionNumbering: numbering,
                   documents: { [courseLink]: coursePage() },
                 })
-                const activity = new ActivityPage(activityLink, parse(html), {
+                const activity = createActivityPage(activityLink, parse(html), {
                   ...defaultExtensionOptions,
                 })
                 await activity.scan(storage)
@@ -594,8 +605,6 @@ for (const version of capturedVersions()) {
 
             check(page, "embedded files", async () => {
               const scanned = await model()
-              const byName = (a: { name: string }, b: { name: string }) =>
-                a.name.localeCompare(b.name)
 
               expect(scanned.resources.every((r) => r.type === "pluginfile")).toBe(true)
               expect(
@@ -609,6 +618,24 @@ for (const version of capturedVersions()) {
               // Activities are only tracked on course pages.
               expect((await model()).activities).toEqual([])
             })
+
+            if (page === FOLDER_PAGE) {
+              check(page, "folder contents", async () => {
+                const { def } = seededModule(manifest, "topics", module)
+                const seededFiles = (def.files ?? []).map((file) => ({
+                  name: file.name,
+                  partOfFolder: def.name,
+                  subfolders: getSeededSubfolders(file.path),
+                }))
+                const found = (await model()).resources.map((resource) => ({
+                  name: resource.name,
+                  partOfFolder: resource.partOfFolder,
+                  subfolders: resource.subfolders ?? [],
+                }))
+
+                expect(found.sort(byName)).toEqual(seededFiles.sort(byName))
+              })
+            }
           })
         }
       })
