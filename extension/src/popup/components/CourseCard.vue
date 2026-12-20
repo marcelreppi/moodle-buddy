@@ -47,6 +47,10 @@
             {{ newResources.length === 1 ? "new resource" : "new resources" }}
           </span>
         </div>
+        <div v-if="updatedResources.length > 0" class="font-bold">
+          {{ updatedResources.length }}
+          {{ updatedResourcesLabel }}
+        </div>
         <div v-if="newActivities.length > 0" class="font-bold">
           <span>{{ newActivities.length }}</span>
           {{ " " }}
@@ -70,12 +74,12 @@
       </div>
 
       <button
-        v-if="newResources.length > 0"
+        v-if="downloadCount > 0"
         :key="course.link"
         class="mt-2 btn btn-primary btn-sm"
         @click="onDownloadNewClick"
       >
-        Download new resources
+        {{ downloadLabel }}
       </button>
     </div>
 
@@ -136,8 +140,29 @@ const emit = defineEmits<{
 const showDetails = ref(false)
 
 const newResources = computed(() => props.course.resources.filter((n) => n.isNew))
+const updatedResources = computed(() => props.course.resources.filter((r) => r.isUpdated))
+const downloadCount = computed(() => newResources.value.length + updatedResources.value.length)
+const downloadLabel = computed(() => {
+  const hasNewResources = newResources.value.length > 0
+  const hasUpdatedResources = updatedResources.value.length > 0
+  if (hasNewResources && hasUpdatedResources) {
+    return "Download new and updated resources"
+  }
+  if (hasUpdatedResources) {
+    return "Download updated resources"
+  }
+  return "Download new resources"
+})
+const updatedResourcesLabel = computed(() => {
+  const isSingleResource = updatedResources.value.length === 1
+  return isSingleResource ? "updated resource" : "updated resources"
+})
 const newActivities = computed(() => props.course.activities.filter((n) => n.isNew))
-const allNewNodes = computed(() => [...newResources.value, ...newActivities.value])
+const allNewNodes = computed(() => [
+  ...newResources.value,
+  ...updatedResources.value,
+  ...newActivities.value,
+])
 const hasUpdates = computed(() => allNewNodes.value.length > 0)
 
 const progressBar = ref<InstanceType<typeof ProgressBar> | null>(null)
@@ -182,7 +207,7 @@ function onDownloadCourse() {
 }
 
 const onDownloadNewClick = (e: Event) => {
-  sendEvent("download-dashboard-page", true, { numberOfFiles: newResources.value.length })
+  sendEvent("download-dashboard-page", true, { numberOfFiles: downloadCount.value })
   const target = e.target as HTMLButtonElement
   target.disabled = true
   if (activeTab.value?.id) {
@@ -196,7 +221,10 @@ const onDownloadNewClick = (e: Event) => {
 const onMarkAsSeenClick = () => {
   sendEvent("mark-as-seen-dashboard-page", true)
 
-  props.course.resources.forEach((r) => (r.isNew = false))
+  props.course.resources.forEach((resource) => {
+    resource.isNew = false
+    resource.isUpdated = false
+  })
   props.course.activities.forEach((a) => (a.isNew = false))
 
   if (activeTab.value?.id) {

@@ -41,7 +41,7 @@ export class PopupPage {
   }
 
   get onlyNewCheckbox(): Locator {
-    return this.page.getByLabel("Download only new resources")
+    return this.page.getByLabel("Download only new or updated resources")
   }
 
   get filesCheckbox(): Locator {

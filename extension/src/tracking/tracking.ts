@@ -1,5 +1,7 @@
 import { Activity, CourseData, ExtensionOptions, Resource } from "types"
 
+import { getOriginalHrefsByReplacementHref, getSeenFileKeys } from "./fileHistory"
+
 export interface PageItems<R extends Resource = Resource> {
   resources: R[]
   activities: Activity[]
@@ -21,16 +23,29 @@ export function applyTracking<R extends Resource>(
   stored: CourseData | undefined,
   options: Pick<ExtensionOptions, "detectFileUpdates">
 ): TrackingResult<R> {
+  const originalHrefsByReplacementHref = stored
+    ? getOriginalHrefsByReplacementHref(items.resources, stored)
+    : new Map<string, string>()
+  const pendingReuploads = new Set(stored?.pendingReuploads)
+  for (const [replacementHref, originalHref] of originalHrefsByReplacementHref) {
+    pendingReuploads.delete(originalHref)
+    pendingReuploads.add(replacementHref)
+  }
+  const seenHrefs = new Set(stored?.seenResources)
   const resources = items.resources.map((resource) => {
     if (!stored) {
       return { ...resource, isNew: false, isUpdated: false }
     }
 
-    const isNew = !stored.seenResources.includes(resource.href)
-    const isUpdated =
+    const isReupload = pendingReuploads.has(resource.href)
+    const wasSeen = seenHrefs.has(resource.href)
+    const wasSeenBeforeItWentMissing = resource.href in (stored.seenFileKeys ?? {})
+    const isNew = !isReupload && !wasSeen && !wasSeenBeforeItWentMissing
+    const dateChanged =
       options.detectFileUpdates &&
       !isNew &&
-      (stored.lastModifiedHeaders ?? {})[resource.href] !== resource.lastModified
+      stored.lastModifiedHeaders?.[resource.href] !== resource.lastModified
+    const isUpdated = isReupload || dateChanged
 
     return { ...resource, isNew, isUpdated }
   })
@@ -48,8 +63,13 @@ export function applyTracking<R extends Resource>(
     stored?.lastModifiedHeaders ??
     Object.fromEntries(resources.map((resource) => [resource.href, resource.lastModified]))
 
+  const seenResources = resources.filter((resource) => !resource.isNew)
+  const seenFileKeys = getSeenFileKeys(stored, seenResources, originalHrefsByReplacementHref)
+  const stillPendingReuploads = [...pendingReuploads].filter((href) => seenFileKeys?.[href])
   const data: CourseData = {
-    seenResources: resources.filter((r) => !r.isNew).map((r) => r.href),
+    seenResources: seenResources.map((r) => r.href),
+    seenFileKeys,
+    pendingReuploads: stillPendingReuploads.length ? stillPendingReuploads : undefined,
     newResources: resources.filter((r) => r.isNew).map((r) => r.href),
     seenActivities: activities.filter((a) => !a.isNew).map((a) => a.href),
     newActivities: activities.filter((a) => a.isNew).map((a) => a.href),
@@ -72,11 +92,9 @@ export function markResourcesAsSeen(
   const newResources = currentResources.filter((r) => r.isNew)
   const toBeMerged = downloadedResources ?? newResources
 
-  const seenResources = Array.from(
-    new Set(stored.seenResources.concat(toBeMerged.map((r) => r.href)))
-  )
+  const seenResources = new Set(stored.seenResources.concat(toBeMerged.map((r) => r.href)))
   const stillNewResources = newResources
-    .filter((r) => !seenResources.includes(r.href))
+    .filter((r) => !seenResources.has(r.href))
     .map((r) => r.href)
 
   let lastModifiedHeaders = stored.lastModifiedHeaders
@@ -91,9 +109,17 @@ export function markResourcesAsSeen(
     }
   }
 
+  const acknowledgedResources = downloadedResources ?? currentResources
+  const acknowledgedHrefs = new Set(acknowledgedResources.map((r) => r.href))
+  const pendingReuploads = stored.pendingReuploads?.filter((href) => !acknowledgedHrefs.has(href))
   return {
     ...stored,
-    seenResources,
+    seenFileKeys: getSeenFileKeys(
+      stored,
+      currentResources.filter((r) => seenResources.has(r.href))
+    ),
+    pendingReuploads: pendingReuploads?.length ? pendingReuploads : undefined,
+    seenResources: [...seenResources],
     newResources: stillNewResources,
     lastModifiedHeaders,
   }

@@ -36,6 +36,8 @@ export interface Activity extends Resource {
 
 export interface CourseData {
   seenResources: string[]
+  seenFileKeys?: Record<string, string>
+  pendingReuploads?: string[]
   newResources: string[]
   seenActivities: string[]
   newActivities: string[]

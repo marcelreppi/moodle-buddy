@@ -1,3 +1,5 @@
+export const UNKNOWN_FILENAME = "Unknown Filename"
+
 export const COMMANDS = {
   GET_STATE: "GET_STATE",
   STATE: "STATE",

@@ -72,7 +72,7 @@
           <div>
             <label>
               <input v-model="onlyNewResources" type="checkbox" />
-              <span class="ml-1">Download only new resources</span>
+              <span class="ml-1">Download only new or updated resources</span>
             </label>
           </div>
           <div class="grid grid-cols-2 mt-1 gap-x-3">
