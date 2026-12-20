@@ -726,20 +726,36 @@ export function parseDeclaredSectionName(node: HTMLElement, document: Document):
 
 const DOCUMENT_TITLE_PART_SEPARATOR = " | "
 const SECTION_LABEL_END_REGEX = /[:：]/
+const SELECTED_SECTION_PARAMETER = "section"
+
+function isSelectedSection(node: HTMLElement, pageLink: string): boolean {
+  const selectedSectionNumber = new URL(pageLink).searchParams.get(SELECTED_SECTION_PARAMETER)
+  if (selectedSectionNumber === null) return false
+
+  return parseSectionNumber(node) === Number(selectedSectionNumber)
+}
 
 /**
  * On course/view.php?id=1&section=2 Moodle 4.4 prints the title of the section only in the
  * document title: "Section: Files & Documents | <course> | <site>". The label in front of the
  * title depends on the language and the course format, so it is not matched by its wording.
+ * The document title names the selected section, so it is not used for any other section.
  */
-export function parseSectionNameFromDocumentTitle(document: Document, courseName: string): string {
-  if (courseName === "") return ""
+export function parseSectionNameFromDocumentTitle(
+  node: HTMLElement,
+  document: Document,
+  pageLink: string,
+  courseName: string
+): string {
+  if (courseName === "" || !isSelectedSection(node, pageLink)) return ""
 
-  const documentTitle = document.querySelector("title")?.textContent ?? ""
-  const courseNameStart = documentTitle.indexOf(`${DOCUMENT_TITLE_PART_SEPARATOR}${courseName}`)
-  if (courseNameStart === -1) return ""
+  const documentTitleParts = document.title.split(DOCUMENT_TITLE_PART_SEPARATOR)
+  const courseNamePosition = documentTitleParts.indexOf(courseName)
+  if (courseNamePosition === -1) return ""
 
-  const labelledSectionName = documentTitle.slice(0, courseNameStart)
+  const labelledSectionName = documentTitleParts
+    .slice(0, courseNamePosition)
+    .join(DOCUMENT_TITLE_PART_SEPARATOR)
   const labelEnd = labelledSectionName.search(SECTION_LABEL_END_REGEX)
   if (labelEnd === -1) return ""
 

@@ -385,8 +385,8 @@ describe("SectionPage", () => {
             <ul>${file(2, "Lecture notes")}</ul>
           </li>
         </ul></div>`
-      const scanWithDocumentTitle = (documentTitle: string) =>
-        scanSections(`${courseLink}&section=3`, body, undefined, documentTitle)
+      const scanWithDocumentTitle = (documentTitle: string, selectedSection = 3) =>
+        scanSections(`${courseLink}&section=${selectedSection}`, body, undefined, documentTitle)
 
       it("reads the section title from the document title", async () => {
         expect(
@@ -407,12 +407,23 @@ describe("SectionPage", () => {
         ).toEqual([["Lecture notes", "第三周", 4]])
       })
 
+      it("uses the document title only for the section the page was opened for", async () => {
+        const selectedSection = 2
+        expect(
+          await scanWithDocumentTitle(
+            "Section: Week 2 | Mathematical Foundations | MBM",
+            selectedSection
+          )
+        ).toEqual([["Lecture notes", "Mathematical Foundations", 4]])
+      })
+
       it("keeps the course name where the document title does not name the section", async () => {
         const documentTitles = [
           "",
           "Course: Mathematical Foundations | MBM",
           "Week 3 | Mathematical Foundations | MBM",
           "Section: Week 3 | Another Course | MBM",
+          "Section: Week 3 | Mathematical Foundations II | MBM",
         ]
 
         for (const documentTitle of documentTitles) {

@@ -56,7 +56,13 @@ class SectionPage extends CoursePage {
     // Moodle 4.4 prints the section title on course/view.php?id=1&section=2 only in the
     // document title. Where it cannot be read from there, items keep the course name, which
     // is what every section page reported before.
-    return parser.parseSectionNameFromDocumentTitle(this.HTMLDocument, this.name) || this.name
+    const sectionNameFromDocumentTitle = parser.parseSectionNameFromDocumentTitle(
+      node,
+      this.HTMLDocument,
+      this.link,
+      this.name
+    )
+    return sectionNameFromDocumentTitle || this.name
   }
 
   /**
