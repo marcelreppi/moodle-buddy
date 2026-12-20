@@ -141,7 +141,7 @@ in `versions.json` yet is captured too and reported as new.
 
 ## Error diagnostics
 
-Scan and download errors can include three optional strings in the existing `/log` request.
+Scan and download error logs can include three optional strings.
 The extension reads them from the document that supplied the resources. If a dashboard fetch
 fails before a course document is available, only the dashboard is available for diagnostics.
 
@@ -153,6 +153,4 @@ fails before a course document is available, only the dashboard is available for
 - `courseFormat` comes from the body's `format-` class.
 
 The latter two fields accept plugin identifiers of up to 64 characters. Missing values are
-omitted. The backend must keep accepting older clients without these fields and explicitly
-map them to nullable log columns to retain them. Page detection and parsing must remain
-independent of these estimates.
+omitted. Page detection and parsing must remain independent of these estimates.
