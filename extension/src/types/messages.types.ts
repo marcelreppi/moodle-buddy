@@ -115,7 +115,12 @@ export interface MarkAsSeenMessage extends Message {
 
 export interface StateData extends Pick<
   ExtensionStorage,
-  "options" | "nUpdates" | "userHasRated" | "totalDownloadedFiles" | "rateHintLevel"
+  | "options"
+  | "nUpdates"
+  | "backgroundScanNeedsLogin"
+  | "userHasRated"
+  | "totalDownloadedFiles"
+  | "rateHintLevel"
 > {
   page: SupportedPage | undefined
 }
@@ -157,6 +162,11 @@ export interface VideoDownloadProgressMessage extends Message {
   command: typeof COMMANDS.VIDEO_DOWNLOAD_PROGRESS
   completed: number
   total: number
+}
+
+export interface CheckBackgroundScanMessage extends Message {
+  command: typeof COMMANDS.CHECK_BACKGROUND_SCAN
+  isSupportedMoodlePage: boolean
 }
 
 export interface BackgroundCourseScanMessage extends Message {

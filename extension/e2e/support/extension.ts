@@ -120,6 +120,11 @@ export class Extension {
     return this.controlPage.evaluate((id) => chrome.action.getBadgeText({ tabId: id }), tabId)
   }
 
+  /** The background colour of the text on the extension icon as red, green, blue and alpha. */
+  async badgeColor(): Promise<number[]> {
+    return this.controlPage.evaluate(() => chrome.action.getBadgeBackgroundColor({}))
+  }
+
   /**
    * Opens the popup in a tab of its own and points it at the tab of `page`. Apart from that it is
    * the real popup: same HTML, same bundle, same messaging.

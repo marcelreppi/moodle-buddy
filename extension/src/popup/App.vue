@@ -38,6 +38,7 @@ import {
   activeTab,
   options,
   nUpdates,
+  backgroundScanNeedsLogin,
   userHasRated,
   totalDownloadedFiles,
   rateHintLevel,
@@ -78,6 +79,7 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
     page.value = state.page
     options.value = state.options
     nUpdates.value = state.nUpdates
+    backgroundScanNeedsLogin.value = Boolean(state.backgroundScanNeedsLogin)
     userHasRated.value = state.userHasRated
     totalDownloadedFiles.value = state.totalDownloadedFiles
     rateHintLevel.value = state.rateHintLevel
@@ -97,6 +99,7 @@ async function showUnsupportedPage() {
   page.value = undefined
   options.value = storage.options
   nUpdates.value = storage.nUpdates ?? 0
+  backgroundScanNeedsLogin.value = Boolean(storage.backgroundScanNeedsLogin)
   showLoading.value = false
 }
 

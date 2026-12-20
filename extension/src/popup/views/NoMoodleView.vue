@@ -1,5 +1,15 @@
 <template>
   <div class="content-container">
+    <div
+      v-if="backgroundScanNeedsLogin"
+      role="alert"
+      class="mb-3 px-3 py-2 text-sm text-left rounded-md border border-amber-300 bg-amber-50 text-gray-800"
+    >
+      <p class="font-semibold text-amber-700">Log in to Moodle</p>
+      <p class="mt-1">
+        Moodle Buddy could not check your courses for updates because Moodle asked for a login.
+      </p>
+    </div>
     <div v-if="nUpdates > 0" class="mb-3">
       There {{ nUpdates === 1 ? "is" : "are" }}
       <span class="font-semibold">
@@ -29,7 +39,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from "vue"
-import { options, nUpdates, updateState } from "../state"
+import { options, nUpdates, backgroundScanNeedsLogin, updateState } from "../state"
 import useNavigation from "../composables/useNavigation"
 
 const { openMoodlePage, openInfoPage } = useNavigation()

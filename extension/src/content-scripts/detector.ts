@@ -11,6 +11,7 @@ import { checkForMoodle } from "@shared/parser"
 import { getMoodleBaseURL, getURLRegex } from "@shared/regexHelpers"
 import logger from "@shared/logger"
 import { COMMANDS } from "@shared/constants"
+import { getGlobalBadgeText } from "@shared/badge"
 import { loadOptions } from "@shared/options"
 
 const pageToScriptMapping: Record<NonNullable<SupportedPage>, ScriptName> = {
@@ -123,11 +124,13 @@ export function getSupportedPage(href = location.href, bodyId = ""): SupportedPa
 
 async function initIconAndBadge(page: SupportedPage | undefined) {
   if (page === undefined) {
-    const { nUpdates } = (await chrome.storage.local.get("nUpdates")) as ExtensionStorage
-    const text = nUpdates === 0 ? "" : nUpdates.toString()
+    const storage = (await chrome.storage.local.get([
+      "nUpdates",
+      "backgroundScanNeedsLogin",
+    ])) as ExtensionStorage
     chrome.runtime.sendMessage({
       command: COMMANDS.SET_BADGE,
-      text,
+      text: getGlobalBadgeText(storage),
       global: true,
     } satisfies SetBadgeMessage)
   } else {

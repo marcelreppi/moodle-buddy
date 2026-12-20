@@ -56,6 +56,13 @@ export class PopupPage {
     return this.page.getByRole("alert").filter({ hasText: "Moodle asked you to log in again" })
   }
 
+  /** Stays after a background scan in which Moodle answered a course with its login page */
+  get backgroundScanLoginHint(): Locator {
+    return this.page
+      .getByRole("alert")
+      .filter({ hasText: "could not check your courses for updates" })
+  }
+
   get foldersCheckbox(): Locator {
     return this.page.getByLabel(/\d+ folder\(s\)/)
   }
