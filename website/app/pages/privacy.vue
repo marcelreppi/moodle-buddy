@@ -27,6 +27,10 @@
         <li>Browser type</li>
         <li>Unique random browser ID</li>
         <li>Moodle URL</li>
+        <li>
+          For error reports: an estimated Moodle version range, the name of the Moodle theme and
+          the course format
+        </li>
       </ul>
 
       <h2>Use of Collected Data</h2>

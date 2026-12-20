@@ -8,6 +8,7 @@ import {
 } from "@/types"
 import { COMMANDS } from "@shared/constants"
 import { getCourseDownloadId, sendLog, updateIconFromCourses } from "@shared/helpers"
+import { getMoodleDiagnostics } from "@shared/moodleDiagnostics"
 import logger from "@shared/logger"
 
 function sendScanResults(page: MoodlePage) {
@@ -72,6 +73,7 @@ function initMoodlePage(page: MoodlePage, pageType: NonNullable<SupportedPage>) 
 
       chrome.runtime.sendMessage({
         command: COMMANDS.DOWNLOAD,
+        diagnostics: getMoodleDiagnostics(page.HTMLDocument),
         id: getCourseDownloadId(command, page),
         courseName: page.name,
         courseShortcut: page.shortcut,

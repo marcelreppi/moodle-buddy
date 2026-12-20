@@ -32,6 +32,7 @@ async function startDownloadByMessage(resources: Resource[], id = `message-${mes
     command: COMMANDS.DOWNLOAD,
     id,
     courseLink: COURSE_LINK,
+    diagnostics: { moodleTheme: "classic", courseFormat: "weeks" },
     courseName: "Physics",
     courseShortcut: "PHY",
     resources,
@@ -64,6 +65,12 @@ describe("Downloader completion", () => {
     await startDownloadByMessage([resource], "same-course")
     await expectDone({ completed: 0, errors: 1 })
     expect(lastProgress()?.failure).toEqual({ name: resource.name, reason: "NOT_FOUND" })
+    expect(sendLog).toHaveBeenCalledWith(
+      expect.objectContaining({ moodleTheme: "classic", courseFormat: "weeks" })
+    )
+    expect(sendDownloadData).not.toHaveBeenCalledWith(
+      expect.objectContaining({ moodleTheme: "classic" })
+    )
 
     await startDownloadByMessage([pluginFile()], "same-course")
     await waitForDownloads(1)

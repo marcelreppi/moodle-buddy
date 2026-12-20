@@ -10,6 +10,7 @@ import {
 
 import { getQuerySelector, parseCourseNameFromCoursePage } from "@shared/parser"
 import { sendLog } from "@shared/helpers"
+import { getMoodleDiagnostics } from "@shared/moodleDiagnostics"
 import logger from "@shared/logger"
 import { COMMANDS } from "@shared/constants"
 import { loadOptions } from "@shared/options"
@@ -159,6 +160,7 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
         // A single video is being diplayed
         await chrome.runtime.sendMessage({
           command: COMMANDS.DOWNLOAD,
+          diagnostics: getMoodleDiagnostics(document),
           id,
           courseLink: "",
           courseName,
@@ -209,6 +211,7 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
 
         chrome.runtime.sendMessage({
           command: COMMANDS.DOWNLOAD,
+          diagnostics: getMoodleDiagnostics(document),
           id,
           courseLink: "",
           courseName,

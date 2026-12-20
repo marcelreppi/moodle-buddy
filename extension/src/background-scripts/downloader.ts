@@ -5,6 +5,7 @@ import { parseHTML } from "linkedom"
 
 import {
   DownloadMessage,
+  MoodleDiagnostics,
   DownloadProgressMessage,
   Message,
   ExtensionOptions,
@@ -271,7 +272,8 @@ export class Downloader {
     courseName: string,
     courseShortcut: string,
     resources: Resource[],
-    options: ExtensionOptions
+    options: ExtensionOptions,
+    private readonly diagnostics: MoodleDiagnostics = {}
   ) {
     this.id = id
     this.courseLink = courseLink
@@ -369,7 +371,7 @@ export class Downloader {
     await this.discard(id)
     const errorMessage = `Got a web page instead of the file: ${reason}`
     logger.error(errorMessage)
-    sendLog({ errorMessage, url: file.url })
+    sendLog({ ...this.diagnostics, errorMessage, url: file.url })
     await this.onError({ name: file.name, reason: getResolutionFailureReason(reason) })
   }
 
@@ -422,7 +424,7 @@ export class Downloader {
     if (this.isCancelled) return
 
     const errorMessage = err instanceof Error ? err.message : String(err)
-    sendLog({ errorMessage, url, fileName })
+    sendLog({ ...this.diagnostics, errorMessage, url, fileName })
     await this.onError({ name, reason: this.getFailureReason(err, fileName) })
   }
 
@@ -634,7 +636,7 @@ export class Downloader {
 
       // Report the refused path, so that the rule behind it can be added to the sanitizer
       logger.error(err)
-      sendLog({ errorMessage: err.message, url, fileName: filePath })
+      sendLog({ ...this.diagnostics, errorMessage: err.message, url, fileName: filePath })
 
       return await chrome.downloads.download({ url, filename: plainFilePath })
     }
@@ -1003,7 +1005,15 @@ async function onDownload(message: DownloadMessage) {
   const options = { ...storageOptions, ...userOptions }
 
   // Create and register the downloader
-  const downloader = new Downloader(id, courseLink, courseName, courseShortcut, resources, options)
+  const downloader = new Downloader(
+    id,
+    courseLink,
+    courseName,
+    courseShortcut,
+    resources,
+    options,
+    message.diagnostics
+  )
   downloaders[downloader.id] = downloader
 }
 

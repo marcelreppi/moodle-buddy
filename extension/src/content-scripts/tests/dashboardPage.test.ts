@@ -10,7 +10,7 @@ const courseLinks = [1, 2].map((id) => `${origin}/course/view.php?id=${id}`)
 
 function coursePage(id: number): string {
   return `
-    <html><body>
+    <html><body class="format-weeks">
       <div class="page-header-headings"><h1>Course ${id}</h1></div>
       <main id="region-main">
         <li id="module-${id}" class="activity resource">
@@ -55,7 +55,8 @@ async function openDashboard(setup: {
   vi.stubGlobal(
     "document",
     parseHTML(`
-      <html><body><div id="region-main">
+      <html><head><script>M.cfg = {"theme":"boost","sesskey":"private"};</script></head>
+      <body class="format-site"><div id="region-main">
         ${courseLinks.map((link) => `<a href="${link}">Course</a>`).join("")}
       </div></body></html>
     `).document
@@ -129,6 +130,15 @@ describe("dashboard scan", () => {
 
     const messages = await dashboard.openPopup()
 
+    expect(dashboard.sent.find((message) => message.command === COMMANDS.LOG)).toEqual({
+      command: COMMANDS.LOG,
+      logData: {
+        errorMessage: "Failed to fetch",
+        url: courseLinks[0],
+        page: "dashboard",
+        moodleTheme: "boost",
+      },
+    })
     expect(messages.map((message) => message.command)).not.toContain(COMMANDS.ERROR_VIEW)
     expect(scannedCourseNames(messages)).toEqual(["Course 2"])
   })
@@ -170,7 +180,9 @@ describe("dashboard scan", () => {
       link: courseLinks[0],
     } as Message)
 
-    expect(messages.map((message) => message.command)).toContain(COMMANDS.DOWNLOAD)
+    expect(messages.find((message) => message.command === COMMANDS.DOWNLOAD)).toMatchObject({
+      diagnostics: { courseFormat: "weeks" },
+    })
     const updated = payload(messages, COMMANDS.DASHBOARD_UPDATE_COURSE)
     expect(updated.link).toBe(courseLinks[0])
     expect(updated.resources.map((r: { isNew: boolean }) => r.isNew)).toEqual([false])
