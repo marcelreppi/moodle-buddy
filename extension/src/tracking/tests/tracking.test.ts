@@ -266,9 +266,66 @@ describe("files that come back at their old address", () => {
     expect(scan([lecture, other], missingAgain.data).resources[0].isReappeared).toBe(true)
   })
 
+  it.each<Partial<Resource>>([{ type: "folder" }, { type: "url" }, { name: "" }])(
+    "also recognises a returning resource like %o",
+    (change) => {
+      const returning = { ...lecture, ...change }
+      const first = scan([returning, other])
+      const missing = scan([other], first.data)
+      const restored = scan([returning, other], missing.data)
+      expect(restored.resources[0]).toMatchObject({ isNew: false, isReappeared: true })
+    }
+  )
+
+  it("forgets a replaced file, so the old address is new if it ever returns", () => {
+    const replacement = resource("replacement", { name: lecture.name })
+    const first = scan([lecture])
+    const replaced = scan([replacement], first.data)
+    expect(replaced.data.missingResources).toBeUndefined()
+  })
+
   it("does not mark a file that never went missing", () => {
     const first = scan([lecture, other])
     expect(scan([lecture, other], first.data).resources).toEqual([lecture, other])
+  })
+})
+
+describe("activities that come back at their old address", () => {
+  const quiz = activity("quiz")
+  const forum = activity("forum")
+
+  function scan(activities: Activity[], history?: CourseData) {
+    return applyTracking({ resources: [], activities }, history, noUpdateDetection)
+  }
+
+  function scanAfterQuizWasMissing() {
+    const first = scan([quiz, forum])
+    const missing = scan([forum], first.data)
+    return scan([quiz, forum], missing.data)
+  }
+
+  it("marks the activity as reappeared, not as new", () => {
+    const restored = scanAfterQuizWasMissing()
+    expect(restored.activities).toEqual([{ ...quiz, isReappeared: true }, forum])
+    expect(restored.data.newActivities).toEqual([])
+    expect(countUpdates(restored)).toBe(1)
+  })
+
+  it("keeps the activity reappeared until activities are marked as seen", () => {
+    const restored = scanAfterQuizWasMissing()
+    const repeated = scan([quiz, forum], restored.data)
+    expect(repeated.activities).toEqual(restored.activities)
+
+    const marked = markActivitiesAsSeen(repeated.data)
+    expect(scan([quiz, forum], marked).activities).toEqual([quiz, forum])
+  })
+
+  it("still marks an activity that was never seen as new", () => {
+    const first = scan([forum])
+    expect(scan([quiz, forum], first.data).activities[0]).toMatchObject({
+      isNew: true,
+      isReappeared: false,
+    })
   })
 })
 

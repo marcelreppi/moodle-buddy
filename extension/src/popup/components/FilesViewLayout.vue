@@ -14,6 +14,18 @@
         <hr />
       </div>
 
+      <div
+        v-if="showReappearedActivityInfo"
+        id="reappeared-activities"
+        class="flex flex-col items-center px-3 text-center"
+      >
+        <span>The following activities are back in the course:</span>
+        <div v-for="(node, i) in reappearedActivities" :key="i" class="font-semibold">
+          {{ node.name }}
+        </div>
+        <hr />
+      </div>
+
       <!-- Resource/Activity Overview -->
       <div class="flex flex-col items-center pt-3 text-center">
         <span>
@@ -266,6 +278,8 @@ const showResourceChanges = computed(
 // Activity data
 const newActivities = computed(() => props.activities?.filter((n) => n.isNew) ?? [])
 const showNewActivityInfo = computed(() => newActivities.value.length > 0)
+const reappearedActivities = computed(() => props.activities?.filter((a) => a.isReappeared) ?? [])
+const showReappearedActivityInfo = computed(() => reappearedActivities.value.length > 0)
 
 // Mark as seen
 const onMarkAsSeenClick = () => {

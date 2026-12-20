@@ -218,7 +218,10 @@ chrome.runtime.onMessage.addListener(
           data.seenResources = []
           delete data.seenFileKeys
           delete data.pendingReuploads
+          delete data.missingResources
           delete data.pendingReappearances
+          delete data.missingActivities
+          delete data.pendingActivityReappearances
           data.seenActivities = []
         })
         await chrome.storage.local.set({

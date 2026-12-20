@@ -1,6 +1,7 @@
 import { Activity, CourseData, ExtensionOptions, Resource } from "types"
 
 import { getOriginalHrefsByReplacementHref, getSeenFileKeys } from "./fileHistory"
+import { getMissingHrefs } from "./missingItems"
 
 export interface PageItems<R extends Resource = Resource> {
   resources: R[]
@@ -32,6 +33,7 @@ export function applyTracking<R extends Resource>(
     pendingReuploads.add(replacementHref)
   }
   const pendingReappearances = new Set(stored?.pendingReappearances)
+  const missingHrefs = new Set(stored?.missingResources)
   const seenHrefs = new Set(stored?.seenResources)
   const resources = items.resources.map((resource) => {
     if (!stored) {
@@ -40,7 +42,7 @@ export function applyTracking<R extends Resource>(
 
     const isReupload = pendingReuploads.has(resource.href)
     const wasSeen = seenHrefs.has(resource.href)
-    const wasSeenBeforeItWentMissing = resource.href in (stored.seenFileKeys ?? {})
+    const wasSeenBeforeItWentMissing = missingHrefs.has(resource.href)
     const hasJustReappeared = !wasSeen && wasSeenBeforeItWentMissing
     const isReappeared =
       !isReupload && (hasJustReappeared || pendingReappearances.has(resource.href))
@@ -55,13 +57,22 @@ export function applyTracking<R extends Resource>(
   })
 
   // An item that was seen while it was still listed as a resource is not new as an activity
-  const activities = items.activities.map((activity) => ({
-    ...activity,
-    isNew: stored
-      ? !stored.seenActivities.includes(activity.href) &&
-        !stored.seenResources.includes(activity.href)
-      : false,
-  }))
+  const seenActivityHrefs = new Set(stored?.seenActivities)
+  const missingActivityHrefs = new Set(stored?.missingActivities)
+  const pendingActivityReappearances = new Set(stored?.pendingActivityReappearances)
+  const activities = items.activities.map((activity) => {
+    if (!stored) {
+      return { ...activity, isNew: false, isReappeared: false }
+    }
+
+    const wasSeen = seenActivityHrefs.has(activity.href) || seenHrefs.has(activity.href)
+    const wasSeenBeforeItWentMissing = missingActivityHrefs.has(activity.href)
+    const hasJustReappeared = !wasSeen && wasSeenBeforeItWentMissing
+    const isReappeared = hasJustReappeared || pendingActivityReappearances.has(activity.href)
+    const isNew = !wasSeen && !wasSeenBeforeItWentMissing
+
+    return { ...activity, isNew, isReappeared }
+  })
 
   const lastModifiedHeaders =
     stored?.lastModifiedHeaders ??
@@ -71,14 +82,31 @@ export function applyTracking<R extends Resource>(
   const seenFileKeys = getSeenFileKeys(stored, seenResources, originalHrefsByReplacementHref)
   const stillPendingReuploads = [...pendingReuploads].filter((href) => seenFileKeys?.[href])
   const reappearedHrefs = resources.filter((r) => r.isReappeared).map((r) => r.href)
+  const reappearedActivityHrefs = activities.filter((a) => a.isReappeared).map((a) => a.href)
+  const missingResources = getMissingHrefs({
+    previouslyMissingHrefs: stored?.missingResources,
+    previouslySeenHrefs: stored?.seenResources,
+    visibleHrefs: resources.map((r) => r.href),
+    replacedHrefs: originalHrefsByReplacementHref.values(),
+  })
+  const missingActivities = getMissingHrefs({
+    previouslyMissingHrefs: stored?.missingActivities,
+    previouslySeenHrefs: stored?.seenActivities,
+    visibleHrefs: activities.map((a) => a.href),
+  })
   const data: CourseData = {
     seenResources: seenResources.map((r) => r.href),
     seenFileKeys,
     pendingReuploads: stillPendingReuploads.length ? stillPendingReuploads : undefined,
+    missingResources,
     pendingReappearances: reappearedHrefs.length ? reappearedHrefs : undefined,
     newResources: resources.filter((r) => r.isNew).map((r) => r.href),
     seenActivities: activities.filter((a) => !a.isNew).map((a) => a.href),
     newActivities: activities.filter((a) => a.isNew).map((a) => a.href),
+    missingActivities,
+    pendingActivityReappearances: reappearedActivityHrefs.length
+      ? reappearedActivityHrefs
+      : undefined,
     lastModifiedHeaders,
   }
 
@@ -135,12 +163,13 @@ export function markResourcesAsSeen(
   }
 }
 
-/** Marks all new activities as seen. */
+/** Marks all new and reappeared activities as seen. */
 export function markActivitiesAsSeen(stored: CourseData): CourseData {
   return {
     ...stored,
     seenActivities: Array.from(new Set(stored.seenActivities.concat(stored.newActivities))),
     newActivities: [],
+    pendingActivityReappearances: undefined,
   }
 }
 

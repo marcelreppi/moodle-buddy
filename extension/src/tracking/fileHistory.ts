@@ -1,7 +1,8 @@
 import { UNKNOWN_FILENAME } from "../shared/constants"
 import type { CourseData, Resource } from "types"
 
-const MAX_MISSING_FILES_PER_PAGE = 100
+import { MAX_MISSING_ITEMS_PER_PAGE } from "./missingItems"
+
 const FILE_RESOURCE_TYPES: string[] = ["file", "pluginfile"]
 
 type Href = string
@@ -102,7 +103,7 @@ export function getSeenFileKeys(
   }
 
   const rememberedMissingFiles = Array.from(missingFileKeysByHref).slice(
-    -MAX_MISSING_FILES_PER_PAGE
+    -MAX_MISSING_ITEMS_PER_PAGE
   )
   const visibleFileKeysByHref = getFileKeysByHref(seenResources)
   const hasNothingToRemember =

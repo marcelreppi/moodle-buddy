@@ -51,7 +51,9 @@ const nUpdatedFolders = computed(
 const nNewAndUpdatedResources = computed(
   () => nNewFiles.value + nUpdatedFiles.value + nNewFolders.value + nUpdatedFolders.value
 )
-const nNewActivities = computed(() => activities.value.filter((a) => a.isNew).length)
+const nNewOrReappearedActivities = computed(
+  () => activities.value.filter((a) => a.isNew || a.isReappeared).length
+)
 
 // Checkboxes
 const downloadFiles = ref(false)
@@ -149,7 +151,7 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
       onlyNewResources.value = options.value?.onlyNewResources ?? false
     }
 
-    if (nNewActivities.value > 0) {
+    if (nNewOrReappearedActivities.value > 0) {
       if (activeTab.value?.id) {
         chrome.tabs.sendMessage(activeTab.value.id, {
           command: COMMANDS.UPDATE_ACTIVITIES,

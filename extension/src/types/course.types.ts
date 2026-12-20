@@ -39,10 +39,13 @@ export interface CourseData {
   seenResources: string[]
   seenFileKeys?: Record<string, string>
   pendingReuploads?: string[]
+  missingResources?: string[]
   pendingReappearances?: string[]
   newResources: string[]
   seenActivities: string[]
   newActivities: string[]
+  missingActivities?: string[]
+  pendingActivityReappearances?: string[]
   lastModifiedHeaders?: Record<string, string | undefined>
 }
 

@@ -181,6 +181,36 @@ test("a file missing from one full course scan is shown as reappeared when resto
   expect(finalScan.resources.filter((file) => file.isReappeared)).toEqual([])
 })
 
+test("a file and an activity that were removed and came back are shown as reappeared", async ({
+  extension,
+  moodle,
+}) => {
+  moodle.override(COURSE, { file: COURSE_UPDATE })
+  const page = await extension.openMoodlePage(COURSE)
+  const first = await extension.openPopup(page)
+  await first.waitForScan()
+  await first.page.close()
+
+  moodle.override(COURSE, { file: COURSE_FIXTURE })
+  await extension.reload(page)
+  const missing = await extension.openPopup(page)
+  await missing.waitForScan()
+  await missing.page.close()
+
+  moodle.override(COURSE, { file: COURSE_UPDATE })
+  await extension.reload(page)
+  const restored = await extension.openPopup(page)
+  const scan = await restored.scanResult()
+  expect(scan.resources.filter((file) => file.isNew)).toEqual([])
+  expect(scan.activities.filter((activity) => activity.isNew)).toEqual([])
+  expect(scan.resources.filter((file) => file.isReappeared).map((file) => file.name)).toEqual([
+    "Lecture 3 slides",
+  ])
+  await expect(restored.page.getByText("1 removed resource is back")).toBeVisible()
+  const reappearedActivities = restored.page.locator("#reappeared-activities")
+  await expect(reappearedActivities).toContainText("Question time")
+})
+
 test("a first visit and an unchanged second visit show nothing new", async ({ extension }) => {
   const page = await extension.openMoodlePage(COURSE)
   const firstPopup = await extension.openPopup(page)

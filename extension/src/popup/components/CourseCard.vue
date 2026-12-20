@@ -62,6 +62,10 @@
             {{ newActivities.length === 1 ? "new activity" : "new activities" }}
           </span>
         </div>
+        <div v-if="reappearedActivities.length > 0" class="font-bold">
+          {{ reappearedActivities.length }}
+          {{ reappearedActivitiesLabel }}
+        </div>
         <div class="flex items-center ml-1 mt-0.5" @click="onDetailClick">
           <div
             ref="arrow"
@@ -167,11 +171,17 @@ const updatedResourcesLabel = computed(() => {
   return isSingleResource ? "updated resource" : "updated resources"
 })
 const newActivities = computed(() => props.course.activities.filter((n) => n.isNew))
+const reappearedActivities = computed(() => props.course.activities.filter((a) => a.isReappeared))
+const reappearedActivitiesLabel = computed(() => {
+  const isSingleActivity = reappearedActivities.value.length === 1
+  return isSingleActivity ? "reappeared activity" : "reappeared activities"
+})
 const allNewNodes = computed(() => [
   ...newResources.value,
   ...updatedResources.value,
   ...reappearedResources.value,
   ...newActivities.value,
+  ...reappearedActivities.value,
 ])
 const hasUpdates = computed(() => allNewNodes.value.length > 0)
 
@@ -236,7 +246,10 @@ const onMarkAsSeenClick = () => {
     resource.isUpdated = false
     resource.isReappeared = false
   })
-  props.course.activities.forEach((a) => (a.isNew = false))
+  props.course.activities.forEach((activity) => {
+    activity.isNew = false
+    activity.isReappeared = false
+  })
 
   if (activeTab.value?.id) {
     chrome.tabs.sendMessage(activeTab.value.id, {
