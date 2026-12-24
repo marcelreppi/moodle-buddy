@@ -1,125 +1,114 @@
+// @ts-check
 /**
  * The change-safety gate: `npm run verify`.
  *
  * Runs every check a change has to pass before it is merged or released.
  * CI runs exactly this script, so "green locally" and "green in CI" mean the same thing.
  *
- * Every step runs even if an earlier one failed, so one run reports everything that is broken.
- * The production builds are kept in dist/chrome and dist/firefox.
+ * Every step runs even if another one failed, so one run reports everything that is broken.
+ * The production builds are written to dist/chrome and dist/firefox.
  */
-const { spawnSync } = require("child_process")
 const fs = require("fs")
 const path = require("path")
 
+const report = require("./verify/report")
+const { runCommand } = require("./verify/runCommand")
+const { StepRunner } = require("./verify/StepRunner")
+const { STEP_STATUS } = require("./verify/stepStatus")
+
 const ROOT = path.resolve(__dirname, "..")
-const BUILD_DIR = path.join(ROOT, "build")
-const DIST_DIR = path.join(ROOT, "dist")
-// Optional local extended suite. It only runs when the directory is present.
+const DIST_DIR_NAME = "dist"
 const EXTENDED_SUITE_DIR = path.join(ROOT, "moodle-buddy-tests")
+const EXTENDED_SUITE_STEP = "Extended suite"
+
+const CHROME_BUILD = { target: "chrome", npmScript: "build:chrome" }
+const FIREFOX_BUILD = { target: "firefox", npmScript: "build:ff" }
+
+/** @type {import("./verify/stepStatus").StepStatus[]} */
+const STATUSES_THAT_FAIL_VERIFY = [STEP_STATUS.FAILED, STEP_STATUS.BLOCKED]
+const EXIT_CODE_PASSED = 0
+const EXIT_CODE_FAILED = 1
 
 const IS_GITHUB_ACTIONS = process.env.GITHUB_ACTIONS === "true"
+const printStepOutput = IS_GITHUB_ACTIONS
+  ? report.printStepOutputForGitHubActions
+  : report.printStepOutputForTerminal
 
-const results = []
+/** @typedef {import("./verify/stepStatus").StepResult} StepResult */
 
-function run(command, cwd = ROOT) {
-  console.log(`$ ${command}`)
-  const { status, error } = spawnSync(command, { cwd, stdio: "inherit", shell: true })
-  if (error) {
-    console.error(error.message)
-    return false
-  }
-  return status === 0
+/** @param {string} command */
+function runInRoot(command) {
+  return runCommand(command, { cwd: ROOT })
 }
 
 /**
- * @param {string} name
- * @param {() => boolean} action Returns true if the step passed
- * @param {{ needs?: string[] }} options Names of steps that have to pass first
+ * @param {StepRunner} runner
+ * @param {{ target: string, npmScript: string }} build
+ * @returns {Promise<StepResult>} The result of the build step
  */
-function step(name, action, { needs = [] } = {}) {
-  const blockedBy = needs.filter((need) => {
-    const result = results.find((r) => r.name === need)
-    return !result || result.status !== "passed"
+function addBuildSteps(runner, { target, npmScript }) {
+  const distDirOfTarget = path.join(DIST_DIR_NAME, target)
+  const absoluteDistDir = path.join(ROOT, distDirOfTarget)
+
+  const buildResult = runner.step(`Production build (${target})`, () => {
+    fs.rmSync(absoluteDistDir, { recursive: true, force: true })
+    return runCommand(`npm run ${npmScript}`, { cwd: ROOT, env: { MB_BUILD_DIR: distDirOfTarget } })
   })
-  if (blockedBy.length > 0) {
-    results.push({ name, status: "skipped", note: `needs "${blockedBy.join('", "')}"` })
+  runner.step(
+    `Build check (${target})`,
+    () => runInRoot(`node scripts/check-build.js ${target} "${absoluteDistDir}"`),
+    [buildResult]
+  )
+  return buildResult
+}
+
+/** @param {StepRunner} runner */
+async function addExtendedSuiteStep(runner) {
+  const isExtendedSuitePresent = fs.existsSync(path.join(EXTENDED_SUITE_DIR, "package.json"))
+  if (!isExtendedSuitePresent) {
+    runner.skipAsNotPresent(EXTENDED_SUITE_STEP)
     return
   }
 
-  console.log(IS_GITHUB_ACTIONS ? `::group::${name}` : `\n=== ${name} ===`)
-  const start = Date.now()
-  let passed = false
-  try {
-    passed = action()
-  } catch (error) {
-    console.error(error)
-  }
-  const seconds = ((Date.now() - start) / 1000).toFixed(1)
-  if (IS_GITHUB_ACTIONS) {
-    console.log("::endgroup::")
-    if (!passed) console.log(`::error title=verify::${name} failed`)
-  }
-  results.push({ name, status: passed ? "passed" : "failed", note: `${seconds}s` })
+  // The suite is heavy and lives outside of this repository, so nothing runs next to it.
+  await runner.results()
+  runner.step(EXTENDED_SUITE_STEP, () => runCommand("npm test", { cwd: EXTENDED_SUITE_DIR }))
 }
 
-function buildSteps(target, npmScript) {
-  const distDir = path.join(DIST_DIR, target)
-  const buildStep = `Production build (${target})`
+async function verify() {
+  const runner = new StepRunner(printStepOutput)
 
-  step(buildStep, () => {
-    fs.rmSync(distDir, { recursive: true, force: true })
-    if (!run(`npm run ${npmScript}`)) return false
-    fs.cpSync(BUILD_DIR, distDir, { recursive: true })
-    return true
-  })
-  step(`Build check (${target})`, () => run(`node scripts/check-build.js ${target} "${distDir}"`), {
-    needs: [buildStep],
-  })
-  return buildStep
-}
+  // The unit tests use every core themselves and have timeouts, so nothing runs next to them.
+  await runner.step("Unit tests", () => runInRoot("npm test"))
 
-step("Type check", () => run("npm run lint"))
-step("Formatting", () => run("npm run prettify"))
-step("Unit tests", () => run("npm test"))
+  runner.step("Type check", () => runInRoot("npm run lint"))
+  runner.step("Formatting", () => runInRoot("npm run prettify"))
+  addBuildSteps(runner, CHROME_BUILD)
+  const firefoxBuildResult = addBuildSteps(runner, FIREFOX_BUILD)
 
-buildSteps("chrome", "build:chrome")
-const firefoxBuild = buildSteps("firefox", "build:ff")
-
-// web-ext lint is the Firefox add-on linter. It rejects the Chrome manifest by design
-// (background.service_worker), so it only runs against the Firefox build.
-step(
-  "web-ext lint (firefox)",
-  () => run(`npx --no-install web-ext lint --source-dir "${path.join(DIST_DIR, "firefox")}"`),
-  { needs: [firefoxBuild] }
-)
-
-if (fs.existsSync(path.join(EXTENDED_SUITE_DIR, "package.json"))) {
-  step("Extended suite", () => run("npm test", EXTENDED_SUITE_DIR))
-} else {
-  results.push({ name: "Extended suite", status: "skipped", note: "not present" })
-}
-
-const ICONS = { passed: "✅", failed: "❌", skipped: "⏭️" }
-const failed = results.filter((r) => r.status === "failed")
-const incomplete = results.filter((r) => r.status === "skipped" && r.note !== "not present")
-const ok = failed.length === 0 && incomplete.length === 0
-
-console.log("\n=== Verify summary ===")
-for (const { name, status, note } of results) {
-  console.log(`${ICONS[status]} ${status.padEnd(7)} ${name}${note ? ` (${note})` : ""}`)
-}
-console.log(ok ? "\nVERIFY PASSED" : `\nVERIFY FAILED: ${failed.map((r) => r.name).join(", ")}`)
-
-if (process.env.GITHUB_STEP_SUMMARY) {
-  const rows = results.map(
-    ({ name, status, note }) => `| ${ICONS[status]} ${status} | ${name} | ${note ?? ""} |`
+  // web-ext lint is the Firefox add-on linter. It rejects the Chrome manifest by design
+  // (background.service_worker), so it only runs against the Firefox build.
+  const firefoxDistDir = path.join(ROOT, DIST_DIR_NAME, FIREFOX_BUILD.target)
+  runner.step(
+    "web-ext lint (firefox)",
+    () => runInRoot(`npx --no-install web-ext lint --source-dir "${firefoxDistDir}"`),
+    [firefoxBuildResult]
   )
-  fs.appendFileSync(
-    process.env.GITHUB_STEP_SUMMARY,
-    ["", "### Verify", "", "| Result | Step | Note |", "| --- | --- | --- |", ...rows, ""].join(
-      "\n"
-    )
+
+  await addExtendedSuiteStep(runner)
+
+  const results = await runner.results()
+  const hasVerifyPassed = results.every(
+    (result) => !STATUSES_THAT_FAIL_VERIFY.includes(result.status)
   )
+
+  report.printSummary(results, hasVerifyPassed)
+  const gitHubStepSummaryFile = process.env.GITHUB_STEP_SUMMARY
+  if (gitHubStepSummaryFile) {
+    report.writeGitHubStepSummary(results, gitHubStepSummaryFile)
+  }
+
+  process.exit(hasVerifyPassed ? EXIT_CODE_PASSED : EXIT_CODE_FAILED)
 }
 
-process.exit(ok ? 0 : 1)
+verify()
