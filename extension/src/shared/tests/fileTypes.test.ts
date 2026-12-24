@@ -14,7 +14,6 @@ describe("getFileTypeOfMoodleIcon", () => {
   it.each([
     ["pdf", "PDF"],
     ["document", "DOCUMENT"],
-    ["word", "DOCUMENT"],
     ["writer", "DOCUMENT"],
     ["powerpoint", "PRESENTATION"],
     ["impress", "PRESENTATION"],
@@ -36,6 +35,9 @@ describe("getFileTypeOfMoodleIcon", () => {
     ["sourcecode", "SOURCE_CODE"],
     ["json", "SOURCE_CODE"],
     ["database", "DATABASE"],
+    ["base", "DATABASE"],
+    ["psd", "IMAGE"],
+    ["eps", "IMAGE"],
     ["epub", "EBOOK"],
   ])("maps the icon %s to %s", (icon, fileType) => {
     expect(getFileTypeOfMoodleIcon(icon)).toBe(fileType)
@@ -57,6 +59,7 @@ describe("getFileTypeOfMoodleIcon", () => {
     "icon",
     "math",
     "flash",
+    "word",
     "",
   ])("has no type for the icon %j", (icon) => {
     expect(getFileTypeOfMoodleIcon(icon)).toBeUndefined()
@@ -82,12 +85,19 @@ describe("getFileTypeOfFileName", () => {
     expect(getFileTypeOfFileName(fileName)).toBe(fileType)
   })
 
-  it.each(["Lecture notes", "Exercise 1.2", "Prof. Smith", "v1.0 final", "pdf", ".", "Notes.", ""])(
-    "has no type for %j",
-    (fileName) => {
-      expect(getFileTypeOfFileName(fileName)).toBeUndefined()
-    }
-  )
+  it.each([
+    "Lecture notes",
+    "Exercise 1.2",
+    "Prof. Smith",
+    "v1.0 final",
+    "stream.ts",
+    "pdf",
+    ".",
+    "Notes.",
+    "",
+  ])("has no type for %j", (fileName) => {
+    expect(getFileTypeOfFileName(fileName)).toBeUndefined()
+  })
 })
 
 describe("getSearchTermsOfFileType", () => {

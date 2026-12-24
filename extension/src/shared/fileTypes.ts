@@ -18,9 +18,10 @@ export type FileType = keyof typeof FILE_TYPES
 
 interface FileTypeDefinition {
   /**
-   * Names of the icons in Moodle's pix/f directory. Older versions have one icon per format
-   * (word, writer, jpeg, mpeg), Moodle 4.3 and later one per family (document, image, video).
-   * Generic icons such as unknown and folder say nothing about the format and are left out.
+   * Icon names from lib/classes/filetypes.php of Moodle 3.9 to 5.3. Older versions have more
+   * icons per family (writer, jpeg, mpeg, base) than Moodle 4.3 and later (document, image,
+   * video, database). Generic icons such as unknown and folder say nothing about the format and
+   * are left out.
    */
   moodleIcons: string[]
   extensions: string[]
@@ -35,9 +36,9 @@ const FILE_TYPE_DEFINITIONS: Record<FileType, FileTypeDefinition> = {
     searchWords: [],
   },
   DOCUMENT: {
-    moodleIcons: ["document", "word", "writer"],
+    moodleIcons: ["document", "writer"],
     extensions: ["doc", "docx", "docm", "dot", "dotx", "odt", "ott", "rtf", "pages"],
-    searchWords: [],
+    searchWords: ["word"],
   },
   PRESENTATION: {
     moodleIcons: ["powerpoint", "impress"],
@@ -65,8 +66,8 @@ const FILE_TYPE_DEFINITIONS: Record<FileType, FileTypeDefinition> = {
     searchWords: [],
   },
   IMAGE: {
-    moodleIcons: ["image", "jpeg", "png", "gif", "bmp", "tiff"],
-    extensions: ["jpg", "jpeg", "png", "gif", "bmp", "svg", "tif", "tiff", "webp"],
+    moodleIcons: ["image", "jpeg", "png", "gif", "bmp", "tiff", "psd", "eps"],
+    extensions: ["jpg", "jpeg", "png", "gif", "bmp", "svg", "tif", "tiff", "webp", "psd", "eps"],
     searchWords: ["picture"],
   },
   TEXT: {
@@ -81,12 +82,12 @@ const FILE_TYPE_DEFINITIONS: Record<FileType, FileTypeDefinition> = {
   },
   SOURCE_CODE: {
     moodleIcons: ["sourcecode", "json"],
-    extensions: ["json", "c", "cpp", "h", "java", "py", "js", "ts", "php", "css", "sql", "sh"],
+    extensions: ["json", "c", "cpp", "h", "java", "py", "js", "php", "css", "sql", "sh"],
     searchWords: ["code"],
   },
   DATABASE: {
-    moodleIcons: ["database"],
-    extensions: ["mdb", "accdb", "sqlite"],
+    moodleIcons: ["database", "base"],
+    extensions: ["mdb", "accdb", "odb", "sqlite"],
     searchWords: [],
   },
   EBOOK: {
@@ -111,7 +112,7 @@ function mapToFileType(pickKeys: (definition: FileTypeDefinition) => string[]) {
 const FILE_TYPE_BY_MOODLE_ICON = mapToFileType((definition) => definition.moodleIcons)
 const FILE_TYPE_BY_EXTENSION = mapToFileType((definition) => definition.extensions)
 
-// Moodle 3 appends the size to the icon name (pdf-24), Moodle 4.0 to 4.2 "monologo"
+// Moodle up to 4.2 appends the size to the icon name (pdf-24), some themes "monologo"
 const MOODLE_ICON_SUFFIX = /-(?:\d+|monologo)$/
 const FILE_EXTENSION = /\.([a-z0-9]+)$/
 

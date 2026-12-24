@@ -96,7 +96,7 @@ describe("MoodlePage", () => {
       ["_s/classic/core/1/f/spreadsheet-24?filtericon=1", "SPREADSHEET"],
       ["boost/core/1/f/calc", "SPREADSHEET"],
       ["boost/core/1/f/document-monologo", "DOCUMENT"],
-      ["boost/core/1/f/word-24", "DOCUMENT"],
+      ["boost/core/1/f/base-24", "DATABASE"],
       ["boost/core/1/f/writer", "DOCUMENT"],
       ["boost/core/1/f/mpeg-monologo", "VIDEO"],
       ["boost/core/1/f/impress-24", "PRESENTATION"],
