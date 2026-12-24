@@ -141,7 +141,9 @@ const messageTypes = fs.readFileSync(
   "utf8"
 )
 const scriptNames = [
-  ...(messageTypes.match(/export type ScriptName =([^\n]+)/)?.[1] ?? "").matchAll(/"([^"]+)"/g),
+  ...(messageTypes.match(/export type ScriptName =((?:\s*\|?\s*"[^"]+")+)/)?.[1] ?? "").matchAll(
+    /"([^"]+)"/g
+  ),
 ].map(([, name]) => name)
 check(
   scriptNames.length > 0,

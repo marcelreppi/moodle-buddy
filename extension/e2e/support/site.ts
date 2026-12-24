@@ -5,7 +5,8 @@ import path from "node:path"
 export const MOODLE_HOST = "moodle.test"
 export const MOODLE_ORIGIN = `http://${MOODLE_HOST}`
 
-export type PageType = "course" | "activity" | "dashboard" | "videoservice" | "unsupported"
+export type PageType =
+  "course" | "activity" | "folder" | "dashboard" | "videoservice" | "unsupported"
 
 export interface SitePage {
   /** Path and query below the Moodle origin, e.g. `/course/view.php?id=101` */

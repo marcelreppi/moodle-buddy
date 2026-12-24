@@ -255,6 +255,14 @@ describe("Download file names: resource types", () => {
     )
   })
 
+  it("saves a file of a folder page into its course, section, folder and subfolders", async () => {
+    await expectFileNames(
+      [pluginFile({ partOfFolder: "Lab materials", subfolders: ["Solutions"] })],
+      { folderStructure: "CourseSectionFile" },
+      ["Physics/Oscillations/Lab materials/Solutions/lecture.pdf"]
+    )
+  })
+
   it("keeps the subfolders when files are saved without course and section folders", async () => {
     await expectFileNames(
       [pluginFile({ partOfFolder: "Lab materials", subfolders: ["Solutions"] })],

@@ -44,17 +44,17 @@
     {
       "path": "/mod/folder/view.php?id=1005",
       "file": "folder-1005.html",
-      "type": "activity"
+      "type": "folder"
     },
     {
       "path": "/mod/folder/view.php?id=1008",
       "file": "folder-1008.html",
-      "type": "activity"
+      "type": "folder"
     },
     {
       "path": "/mod/folder/view.php?id=1009",
       "file": "folder-1009.html",
-      "type": "activity",
+      "type": "folder",
       "allowEmpty": true
     },
     {

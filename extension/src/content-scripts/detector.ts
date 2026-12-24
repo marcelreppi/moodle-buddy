@@ -17,6 +17,7 @@ import { loadOptions } from "@shared/options"
 const pageToScriptMapping: Record<NonNullable<SupportedPage>, ScriptName> = {
   course: "coursePage",
   activity: "activityPage",
+  folder: "folderPage",
   dashboard: "dashboardPage",
   videoservice: "videoservicePage",
 }
@@ -68,7 +69,7 @@ export function getPageFromBodyId(bodyId: string): SupportedPage | undefined {
   // The video service is an activity module with a page script of its own
   if (pageType === "mod-videoservice-view") return "videoservice"
 
-  if (isFolderPageBodyId(bodyId)) return "activity"
+  if (isFolderPageBodyId(bodyId)) return "folder"
 
   // Every other script of an activity module except those of files and folders, like the
   // address check below
@@ -107,7 +108,7 @@ export function getSupportedPage(href = location.href, bodyId = ""): SupportedPa
   const isVideoServicePage = Boolean(href.match(videoServicePageRegex))
   if (isVideoServicePage) return "videoservice"
 
-  if (isFolderPageAddress(href)) return "activity"
+  if (isFolderPageAddress(href)) return "folder"
 
   const activityPageRegex = getURLRegex("activity")
   const isActivityPage = Boolean(href.match(activityPageRegex))

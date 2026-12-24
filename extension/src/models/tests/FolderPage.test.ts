@@ -3,9 +3,7 @@ import { describe, expect, it } from "vitest"
 
 import defaultExtensionOptions from "@shared/defaultExtensionOptions"
 import { ExtensionOptions } from "types"
-import ActivityPage from "../ActivityPage"
 import FolderPage from "../FolderPage"
-import { createActivityPage } from "../createActivityPage"
 import { createMemoryPageStorage } from "../../tracking/tests/memoryPageStorage"
 
 const SITE = "https://moodle.example.edu"
@@ -57,38 +55,11 @@ function folderDocument(mainRegion: string): Document {
 
 async function scanFolder(mainRegion: string, options: Partial<ExtensionOptions> = {}) {
   const allOptions = { ...defaultExtensionOptions, ...options }
-  const folder = createActivityPage(FOLDER_LINK, folderDocument(mainRegion), allOptions)
+  const folder = new FolderPage(FOLDER_LINK, folderDocument(mainRegion), allOptions)
   const storage = createMemoryPageStorage({ options: allOptions })
   await folder.scan(storage)
   return { folder, storage }
 }
-
-describe("createActivityPage", () => {
-  it("reads a folder page as a folder, by the id of the body or by the address", () => {
-    const { document: pageWithoutBodyId } = parseHTML("<html><body></body></html>")
-    expect(
-      createActivityPage(FOLDER_LINK, folderDocument(""), defaultExtensionOptions)
-    ).toBeInstanceOf(FolderPage)
-    expect(
-      createActivityPage(
-        FOLDER_LINK,
-        pageWithoutBodyId as unknown as Document,
-        defaultExtensionOptions
-      )
-    ).toBeInstanceOf(FolderPage)
-  })
-
-  it("reads every other activity page as before", () => {
-    const { document } = parseHTML('<html><body id="page-mod-assign-view"></body></html>')
-    const activity = createActivityPage(
-      `${SITE}/mod/assign/view.php?id=8`,
-      document as unknown as Document,
-      defaultExtensionOptions
-    )
-    expect(activity).toBeInstanceOf(ActivityPage)
-    expect(activity).not.toBeInstanceOf(FolderPage)
-  })
-})
 
 describe("FolderPage", () => {
   it("lists the files of the folder with the subfolders they are in", async () => {
@@ -186,15 +157,11 @@ describe("FolderPage", () => {
     const options = { ...defaultExtensionOptions }
     const storage = createMemoryPageStorage({ options })
 
-    const firstVisit = createActivityPage(
-      FOLDER_LINK,
-      folderDocument(fileTree([LAB_SHEET])),
-      options
-    )
+    const firstVisit = new FolderPage(FOLDER_LINK, folderDocument(fileTree([LAB_SHEET])), options)
     await firstVisit.scan(storage)
     expect(firstVisit.getNumberOfUpdates()).toBe(0)
 
-    const secondVisit = createActivityPage(
+    const secondVisit = new FolderPage(
       FOLDER_LINK,
       folderDocument(fileTree([LAB_SHEET, SOLUTION])),
       options
@@ -214,7 +181,7 @@ describe("FolderPage", () => {
 
   it("does not store anything for a page without a main region, such as a login page", async () => {
     const { document } = parseHTML(`<html><body id="${FOLDER_PAGE_BODY_ID}"></body></html>`)
-    const folder = createActivityPage(
+    const folder = new FolderPage(
       FOLDER_LINK,
       document as unknown as Document,
       defaultExtensionOptions

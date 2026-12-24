@@ -25,7 +25,7 @@ describe("getPageFromBodyId", () => {
   })
 
   it("reads the page of a folder and none of its other scripts", () => {
-    expect(getPageFromBodyId("page-mod-folder-view")).toBe("activity")
+    expect(getPageFromBodyId("page-mod-folder-view")).toBe("folder")
     expect(getPageFromBodyId("page-mod-folder-edit")).toBeUndefined()
     expect(getPageFromBodyId("page-mod-folder-index")).toBeUndefined()
   })
@@ -83,10 +83,10 @@ describe("getSupportedPage", () => {
   it("detects the page of a folder by what it says about itself or by its address", () => {
     const site = "https://moodle.example.edu/moodle"
     expect(getSupportedPage(`${site}/mod/folder/view.php?id=7`, "page-mod-folder-view")).toBe(
-      "activity"
+      "folder"
     )
     expect(getSupportedPage(`${site}/mod/folder/view.php?id=7&forceview=1#maincontent`)).toBe(
-      "activity"
+      "folder"
     )
     expect(getSupportedPage(`${site}/mod/folder/edit.php?id=7`)).toBeUndefined()
     expect(getSupportedPage(`${site}/mod/folder/download_folder.php?id=7`)).toBeUndefined()

@@ -8,7 +8,8 @@ import { parseHTML } from "linkedom"
 import { afterAll, describe, expect, it } from "vitest"
 
 import { getPageFromBodyId, getSupportedPage } from "@/content-scripts/detector"
-import { createActivityPage } from "@/models/createActivityPage"
+import ActivityPage from "@/models/ActivityPage"
+import FolderPage from "@/models/FolderPage"
 import CoursePage from "@/models/CoursePage"
 import MoodlePage from "@/models/MoodlePage"
 import SectionPage from "@/models/SectionPage"
@@ -524,12 +525,26 @@ for (const version of capturedVersions()) {
             module: "assign",
             // Task files handed out by the teacher and the student's own submission.
             files: ["introAttachments", "submission"] as const,
+            pageType: "activity" as const,
+            Model: ActivityPage,
           },
-          { page: "activity-page", module: "page", files: ["files"] as const },
-          { page: FOLDER_PAGE, module: "folder-page", files: ["files"] as const },
+          {
+            page: "activity-page",
+            module: "page",
+            files: ["files"] as const,
+            pageType: "activity" as const,
+            Model: ActivityPage,
+          },
+          {
+            page: FOLDER_PAGE,
+            module: "folder-page",
+            files: ["files"] as const,
+            pageType: "folder" as const,
+            Model: FolderPage,
+          },
         ]
 
-        for (const { page, module, files } of activityCases) {
+        for (const { page, module, files, pageType, Model } of activityCases) {
           if (!captured(page)) continue
 
           describe(page, () => {
@@ -537,7 +552,7 @@ for (const version of capturedVersions()) {
             const expectedFiles = expectedModuleFiles(manifest, "topics", module, [...files])
             const model = memoize(() =>
               scan(
-                createActivityPage(parsePageLink(urlOf(page)), parse(html), {
+                new Model(parsePageLink(urlOf(page)), parse(html), {
                   ...defaultExtensionOptions,
                 }),
                 { ...defaultExtensionOptions }
@@ -546,9 +561,13 @@ for (const version of capturedVersions()) {
 
             check(page, "page type", () => {
               const document = parse(html)
+              const seeded = seededModule(manifest, "topics", module)
               expect(document.querySelector("#region-main")).not.toBeNull()
-              expect(getSupportedPage(urlOf(page))).toBe("activity")
-              expect(getPageFromBodyId(document.body.id)).toBe("activity")
+              expect(getSupportedPage(urlOf(page))).toBe(pageType)
+              expect(getPageFromBodyId(document.body.id)).toBe(pageType)
+              expect(urlOf(page)).toBe(
+                `${SITE_ORIGIN}/mod/${seeded.def.type}/view.php?id=${seeded.module.cmid}`
+              )
             })
 
             check(page, "course name", async () => {
@@ -586,7 +605,7 @@ for (const version of capturedVersions()) {
                   sectionNumbering: numbering,
                   documents: { [courseLink]: coursePage() },
                 })
-                const activity = createActivityPage(activityLink, parse(html), {
+                const activity = new Model(activityLink, parse(html), {
                   ...defaultExtensionOptions,
                 })
                 await activity.scan(storage)
