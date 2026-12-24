@@ -54,11 +54,11 @@ jobs:
       # Extensions need the full browser, the headless shell is not used
       - name: Install Chromium
         if: steps.browser-cache.outputs.cache-hit != 'true'
-        run: npx playwright install --with-deps --no-shell chromium
+        run: npx playwright install --no-shell chromium
 
-      - name: Install the system packages Chromium needs
-        if: steps.browser-cache.outputs.cache-hit == 'true'
-        run: npx playwright install-deps chromium
+      # The runner image usually has the system packages already. apt-get only runs if not.
+      - name: Install the system packages Chromium needs, unless it starts without
+        run: node ../.github/scripts/can-browsers-start.mjs chromium:chromium || npx playwright install-deps chromium
 
       - name: Type check the tests
         run: npm run lint:e2e
