@@ -76,7 +76,24 @@ jobs:
       - name: Generate static site
         run: npm run generate
 
+      - name: Read the Playwright version
+        id: playwright
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Cache the Playwright browsers
+        id: browser-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium-firefox-shell
+
+      - name: Install the browsers
+        if: steps.browser-cache.outputs.cache-hit != 'true'
+        run: npx playwright install chromium firefox --only-shell
+
+      # The runner image usually has the system packages already. apt-get only runs if not.
+      - name: Install the system packages the browsers need, unless they start without
+        run: node ../.github/scripts/can-browsers-start.mjs chromium firefox || npx playwright install-deps chromium firefox
+
       - name: Test website
-        run: |
-          npx playwright install --with-deps chromium firefox --only-shell
-          npm test
+        run: npm test
