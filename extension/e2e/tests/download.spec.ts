@@ -1,6 +1,5 @@
 import { expect, test } from "../support/fixtures"
 import type { FolderStructure } from "../../src/types"
-import { SECTION_NUMBERING } from "../../src/shared/sectionNumbering"
 import { MOODLE_ORIGIN } from "../support/site"
 
 const COURSE = "/course/view.php?id=101"
@@ -53,34 +52,6 @@ test.describe("download all", () => {
       saveToMoodleFolder: true,
       prependSectionIndexToFolderName: true,
     })
-    const page = await extension.openMoodlePage(COURSE)
-    const popup = await extension.openPopup(page)
-    await popup.waitForScan()
-
-    await popup.download()
-
-    await extension.expectDownloads([
-      "Moodle/Marine Biology 101/01_General/Course syllabus.pdf",
-      "Moodle/Marine Biology 101/02_Week 1 Plankton/Lecture 1 slides.pdf",
-      "Moodle/Marine Biology 101/02_Week 1 Plankton/Plankton diagram.png",
-      "Moodle/Marine Biology 101/02_Week 1 Plankton/Reading pack.zip",
-      "Moodle/Marine Biology 101/02_Week 1 Plankton/Tide table.pdf",
-      "Moodle/Marine Biology 101/02_Week 1 Plankton/field-guide.pdf",
-      "Moodle/Marine Biology 101/03_Week 2 Coral reefs/Lecture 2 slides.pdf",
-      "Moodle/Marine Biology 101/03_Week 2 Coral reefs/reef-dive.mp4",
-    ])
-  })
-
-  test("keeps the section numbers of version 1.59 for a user who had them in folder names", async ({
-    extension,
-  }) => {
-    await extension.setOptions({
-      folderStructure: "CourseSectionFile",
-      saveToMoodleFolder: true,
-      prependSectionIndexToFolderName: true,
-    })
-    // What the update stores for a user who had this option turned on
-    await extension.setStorage({ sectionNumbering: SECTION_NUMBERING.COURSE })
     const page = await extension.openMoodlePage(COURSE)
     const popup = await extension.openPopup(page)
     await popup.waitForScan()

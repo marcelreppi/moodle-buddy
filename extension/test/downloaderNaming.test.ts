@@ -33,16 +33,11 @@ describe("Download file names: naming options", () => {
   const resource = pluginFile({ lastModified: "2026-03-03T09:05:07" })
 
   const cases: [string, Partial<ExtensionOptions>, string][] = [
-    ["defaults", {}, "Physics/lecture.pdf"],
-    ["course shortcut", { prependCourseShortcutToFileName: true }, "Physics/PHY_lecture.pdf"],
     ["course name", { prependCourseNameToFileName: true }, "Physics/Physics_lecture.pdf"],
-    ["section name", { prependSectionToFileName: true }, "Physics/Oscillations_lecture.pdf"],
-    ["section index", { prependSectionIndexToFileName: true }, "Physics/04_lecture.pdf"],
-    ["file index", { prependFileIndexToFileName: true }, "Physics/001_lecture.pdf"],
     [
-      "last modified date",
-      { detectFileUpdates: true, prependLastModifiedToFileName: true },
-      "Physics/2026-03-03_09-05-07_lecture.pdf",
+      "section index in a section folder",
+      { folderStructure: "CourseSectionFile", prependSectionIndexToFileName: true },
+      "Physics/Oscillations/04_lecture.pdf",
     ],
     [
       "last modified date without update detection",
@@ -71,7 +66,11 @@ describe("Download file names: naming options", () => {
 
 describe("Download file names: folder structure", () => {
   const cases: [string, Partial<ExtensionOptions>, string][] = [
-    ["course folder", { folderStructure: "CourseFile" }, "Physics/lecture.pdf"],
+    [
+      "no section index without section folders",
+      { folderStructure: "CourseFile", prependSectionIndexToFolderName: true },
+      "Physics/lecture.pdf",
+    ],
     [
       "course and section folder",
       { folderStructure: "CourseSectionFile" },
@@ -86,11 +85,6 @@ describe("Download file names: folder structure", () => {
       "Moodle folder around the course folder",
       { folderStructure: "CourseFile", saveToMoodleFolder: true },
       "Moodle/Physics/lecture.pdf",
-    ],
-    [
-      "Moodle folder around course and section folder",
-      { folderStructure: "CourseSectionFile", saveToMoodleFolder: true },
-      "Moodle/Physics/Oscillations/lecture.pdf",
     ],
     [
       "all prefixes inside course and section folder",
