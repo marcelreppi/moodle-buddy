@@ -46,6 +46,19 @@ A dry run snapshots tracked files and non-ignored untracked files into a tempora
 
 Add `--chrome` or `--firefox` to check credentials without uploading. Both dry runs and publishing require a nonblank value for every key in `.env.example`.
 
+## Adding an extension environment variable
+
+Use this checklist for each public build setting. Replace `NAME` with the variable name. For example, `API_URL` becomes `EXTENSION_API_URL` in Actions. These values ship in the extension and the Firefox source archive. Keep private credentials in `.env.release` and out of `.env.example`.
+
+- [ ] Declare `NAME=` in [extension/.env.example](../extension/.env.example). Every declared key is required.
+- [ ] Set a nonblank value in your ignored `extension/.env` for local releases and in `extension/.env.dev` for development.
+- [ ] Add a safe test value to [extension/.env.e2e](../extension/.env.e2e). Set `EXTENSION_NAME` to that same literal value in the release PR preview step of [ci.yml](../.github/workflows/ci.yml).
+- [ ] Map `EXTENSION_NAME: ${{ secrets.EXTENSION_NAME }}` in **both** the preflight and build steps of [release.yml](../.github/workflows/release.yml).
+- [ ] Add `EXTENSION_NAME` with the production value under **Settings → Environments → release → Environment secrets**. Record the secret name and setup status in the PR without including its value.
+- [ ] Run `npm run verify` and a local dry run from `extension/`. After the mapping reaches `main`, run **Actions → Release → dry-run** before merging the next release PR.
+
+The verification suite checks the committed test values and workflow mappings. Only the Actions dry run can confirm that the release jobs receive the configured GitHub secret.
+
 ## Manual publishing and recovery
 
 Use `npm run release -- 1.60.0 --publish` only if automatic publication did not complete and no tag or GitHub release exists. Start on clean, up-to-date `main` at the release merge commit. Avoid concurrent manual and automatic runs.
