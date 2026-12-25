@@ -27,7 +27,6 @@ import { ExtensionOptions, FolderResource } from "types"
 import { Check, findKnownIssue } from "./knownIssues"
 import {
   ExpectedContent,
-  Manifest,
   SITE_ORIGIN,
   SeedCourse,
   capturedVersions,
@@ -66,8 +65,7 @@ function withoutQuery(href: string): string {
   return href.replace(/\?forcedownload=1$/, "")
 }
 
-/** Parses or scans a page once and hands the result to every check of the page. */
-function once<T>(create: () => T): () => T {
+function memoize<T>(create: () => T): () => T {
   let result: T | undefined
   return () => (result ??= create())
 }
@@ -230,7 +228,7 @@ for (const version of capturedVersions()) {
 
           describe(page, () => {
             const html = loadPage(version.id, theme, page)
-            const parsedPage = once(() => parse(html))
+            const parsedPage = memoize(() => parse(html))
             // Before Moodle 4.0 the general section stays on top of every single-section page.
             const showsGeneral = testCase.isSection && html.includes('id="section-0"')
             const sections = showsGeneral ? ["general", ...testCase.sections] : testCase.sections
@@ -240,7 +238,7 @@ for (const version of capturedVersions()) {
               sections,
               testCase.summaries ?? sections
             )
-            const model = once(() =>
+            const model = memoize(() =>
               scan(createCourseModel(urlOf(page), parse(html), { ...defaultExtensionOptions }), {
                 ...defaultExtensionOptions,
               })
@@ -273,21 +271,25 @@ for (const version of capturedVersions()) {
 
             check(page, "images", async () => {
               // Images in text are only offered when the user turned the option on.
-              const pluginFileHrefs = (scanned: MoodlePage) =>
-                scanned.resources
-                  .filter((r) => r.type === "pluginfile")
-                  .map((r) => withoutQuery(r.href))
-              const withImages = { ...defaultExtensionOptions, includeImage: true }
-              const off = pluginFileHrefs(await model())
-              const on = pluginFileHrefs(
-                await scan(createCourseModel(urlOf(page), parse(html), withImages), withImages)
+              const pluginFileHrefs = (scannedPage: MoodlePage) =>
+                scannedPage.resources
+                  .filter((resource) => resource.type === "pluginfile")
+                  .map((resource) => withoutQuery(resource.href))
+              const imageOptions = { ...defaultExtensionOptions, includeImage: true }
+              const pageWithImages = await scan(
+                createCourseModel(urlOf(page), parse(html), imageOptions),
+                imageOptions
               )
+              const hrefsWithoutImages = pluginFileHrefs(await model())
+              const hrefsWithImages = pluginFileHrefs(pageWithImages)
 
               for (const image of expected.images) {
-                expect(off).not.toContain(image.href)
-                expect(on).toContain(image.href)
+                expect(hrefsWithoutImages).not.toContain(image.href)
+                expect(hrefsWithImages).toContain(image.href)
               }
-              expect(on.length - off.length).toBe(expected.images.length)
+              expect(hrefsWithImages.length - hrefsWithoutImages.length).toBe(
+                expected.images.length
+              )
             })
 
             check(page, "sections", async () => {
@@ -422,7 +424,7 @@ for (const version of capturedVersions()) {
             const page = "resources-index"
             const html = loadPage(version.id, theme, page)
             const all = expectedContent(manifest, "topics", visibleSectionKeys(manifest, "topics"))
-            const model = once(() =>
+            const model = memoize(() =>
               scan(createCourseModel(urlOf(page), parse(html), { ...defaultExtensionOptions }), {
                 ...defaultExtensionOptions,
               })
@@ -507,7 +509,7 @@ for (const version of capturedVersions()) {
           describe(page, () => {
             const html = loadPage(version.id, theme, page)
             const expectedFiles = expectedModuleFiles(manifest, "topics", module, [...files])
-            const model = once(() =>
+            const model = memoize(() =>
               scan(
                 new ActivityPage(parsePageLink(urlOf(page)), parse(html), {
                   ...defaultExtensionOptions,
