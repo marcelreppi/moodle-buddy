@@ -5,6 +5,7 @@ import { parseFileNameFromContentDisposition } from "../helpers"
 describe("parseFileNameFromContentDisposition", () => {
   const cases: [string | null, string][] = [
     [null, ""],
+    ["", ""],
     ["inline", ""],
     [`attachment; filename="lecture 01.pdf"`, "lecture 01.pdf"],
     [`inline; filename=lecture.pdf`, "lecture.pdf"],

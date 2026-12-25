@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest"
 import { sendDownloadData, sendLog } from "../src/background-scripts/tracker"
 import { COMMANDS } from "../src/shared/constants"
 import defaultExtensionOptions from "../src/shared/defaultExtensionOptions"
-import type { DownloadMessage, Resource } from "../src/types"
+import type { Activity, DownloadMessage, Resource } from "../src/types"
 import {
   COURSE_LINK,
   MOODLE,
@@ -132,6 +132,19 @@ describe("Downloader completion", () => {
     startDownload([pluginFile({ name: undefined as unknown as string })])
 
     await expectDone({ completed: 0, errors: 1 })
+  })
+
+  it("skips a resource that is not downloadable", async () => {
+    const activity: Activity = {
+      ...pluginFile(),
+      type: "activity",
+      activityType: "forum",
+      href: `${MOODLE}/mod/forum/view.php?id=5`,
+    }
+
+    startDownload([activity])
+
+    await expectDone({ completed: 0, errors: 0 })
   })
 
   it("counts one error per folder file that cannot be started and downloads the rest", async () => {
