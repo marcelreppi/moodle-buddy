@@ -102,13 +102,13 @@ async function verify() {
     (result) => !STATUSES_THAT_FAIL_VERIFY.includes(result.status)
   )
 
-  report.printSummary(results, hasVerifyPassed)
+  report.printSummary(results, hasVerifyPassed, !IS_GITHUB_ACTIONS)
   const gitHubStepSummaryFile = process.env.GITHUB_STEP_SUMMARY
   if (gitHubStepSummaryFile) {
     report.writeGitHubStepSummary(results, gitHubStepSummaryFile)
   }
 
-  process.exit(hasVerifyPassed ? EXIT_CODE_PASSED : EXIT_CODE_FAILED)
+  process.exitCode = hasVerifyPassed ? EXIT_CODE_PASSED : EXIT_CODE_FAILED
 }
 
 verify()

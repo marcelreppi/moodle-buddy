@@ -19,10 +19,9 @@ const LABEL_WIDTH = 7
 /**
  * @param {string} name
  * @param {boolean} passed
- * @param {string} output
  */
-function printStepOutputForTerminal(name, passed, output) {
-  console.log(`\n=== ${name} ===\n${output.trimEnd()}`)
+function printStepOutputForTerminal(name, passed) {
+  console.log(`${passed ? "Passed" : "Failed"}: ${name}`)
 }
 
 /**
@@ -41,8 +40,14 @@ function printStepOutputForGitHubActions(name, passed, output) {
 /**
  * @param {StepResult[]} results
  * @param {boolean} hasVerifyPassed
+ * @param {boolean} [includeFailures]
  */
-function printSummary(results, hasVerifyPassed) {
+function printSummary(results, hasVerifyPassed, includeFailures = true) {
+  if (includeFailures) {
+    for (const { name, failureOutput } of results) {
+      if (failureOutput) console.log(`\n=== ${name} ===\n${failureOutput.trimEnd()}`)
+    }
+  }
   console.log("\n=== Verify summary ===")
   for (const { name, status, note } of results) {
     const { icon, label } = STATUS_DISPLAY[status]

@@ -363,7 +363,10 @@ class MoodlePage {
       await Promise.all(activities.map((n) => this.addActivityNode(n)))
     }
 
-    logger.debug({ course: this }, "Resource and activity detection finished")
+    logger.debug(
+      { resourceCount: this.resources.length, activityCount: this.activities.length },
+      "Resource and activity detection finished"
+    )
   }
 
   async scan(storage: PageStorage = chromePageStorage): Promise<void> {
