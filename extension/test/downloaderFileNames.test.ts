@@ -42,7 +42,16 @@ async function expectFileNames(
 
 describe("File names that the browser rejects", () => {
   const cases: [string, string, string][] = [
+    ["zero-width space", "\u200bWeek 1.pdf", "Week 1.pdf"],
+    ["zero-width space inside", "Week\u200b 1 \u200d.pdf", "Week 1 .pdf"],
+    ["leading space", " Intro.pdf", "Intro.pdf"],
     ["leading space after a removed character", ": Intro.pdf", "Intro.pdf"],
+    ["leading dots", "...more.pdf", "more.pdf"],
+    ["tilde at the start", "~draft.pdf", "_draft.pdf"],
+    ["tilde at the end", "notes.txt~", "notes.txt_"],
+    ["leading non-breaking space", "\u00a0Intro.pdf", "Intro.pdf"],
+    ["shortcut file", "Course website.url", "Course website.url.download"],
+    ["thumbnail cache", "Thumbs.db", "_Thumbs.db"],
     ["only illegal characters", "???", "Unknown File"],
   ]
 
@@ -80,6 +89,12 @@ describe("File names that the browser rejects", () => {
     })
 
     await expectFileNames([fileResource({ name: "AUX" })], {}, ["Physics/_.pdf"])
+  })
+
+  it("replaces every folder placeholder", async () => {
+    await expectFileNames([pluginFile({ name: "a{slash}b{slash}c.pdf" })], {}, [
+      "Physics/a/b/c.pdf",
+    ])
   })
 
   it("applies the rules of Firefox in Firefox", async () => {
