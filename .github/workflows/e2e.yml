@@ -3,8 +3,11 @@ name: E2E
 # End-to-end tests of the built extension in Chromium, see extension/e2e/README.md.
 #
 # Runs for every pull request, including pull requests from forks, and for every push to main.
-# It needs no secrets and only reads the repository. The job always runs, so it can be set as a
-# required status check: a check that is skipped by a path filter would block the merge.
+# It needs no secrets and only reads the repository. The jobs always run, so they can be set as
+# required status checks: a check that is skipped by a path filter would block the merge.
+#
+# The tests are split into shards that run side by side, each on its own runner. Every shard
+# builds the extension itself, which is faster than waiting for a shared build job.
 
 on:
   pull_request:
@@ -20,9 +23,13 @@ concurrency:
 
 jobs:
   chromium:
-    name: Extension in Chromium
+    name: Extension in Chromium (${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     defaults:
       run:
         working-directory: extension
@@ -63,14 +70,15 @@ jobs:
       - name: Type check the tests
         run: npm run lint:e2e
 
-      - name: Build the extension and run the end-to-end tests
-        run: npm run test:e2e
+      # Every test has its own browser and profile, so one worker per core is safe
+      - name: Build the extension and run this shard of the end-to-end tests
+        run: npm run test:e2e -- --shard=${{ matrix.shard }}/${{ strategy.job-total }} --workers=100%
 
       - name: Upload traces and report
         if: ${{ failure() }}
         uses: actions/upload-artifact@v7
         with:
-          name: e2e-traces
+          name: e2e-traces-${{ matrix.shard }}
           path: |
             extension/e2e/test-results/
             extension/e2e/playwright-report/
