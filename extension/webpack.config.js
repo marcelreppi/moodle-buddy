@@ -7,6 +7,7 @@ const TerserPlugin = require("terser-webpack-plugin")
 const Dotenv = require("dotenv-webpack")
 const CreateFileWebpack = require("create-file-webpack")
 
+const { renderUpdatePage, UPDATE_PAGE } = require("./scripts/release/update-page")
 const { IS_PROD } = require("./scripts/utils")
 const getManifest = require("./src/manifest")
 const path = require("path")
@@ -124,7 +125,16 @@ module.exports = {
     new CopyPlugin({
       patterns: [
         { from: "./src/popup/index.html", to: "./popup/index.html" },
-        { from: "./src/pages", to: "./pages", globOptions: { ignore: ["**/*.ts"] } },
+        {
+          from: "./src/pages",
+          to: "./pages",
+          globOptions: { ignore: ["**/*.ts", "**/update/update.html"] },
+        },
+        {
+          from: `./src/${UPDATE_PAGE}`,
+          to: UPDATE_PAGE,
+          transform: (content) => renderUpdatePage(content.toString()),
+        },
         { from: "./src/icons", to: "./icons" },
         { from: "../screenshots", to: "./screenshots" },
       ],

@@ -4,7 +4,17 @@ Run the release locally or start **Actions → Release → Run workflow**. Both 
 
 ## Prepare a version
 
-Set the version in `extension/package.json`, run `npm install` in `extension/` to update the lockfile and add `extension/release-notes/vX.Y.Z.md`. Commit the changes and wait for CI. Publish from `main`.
+Collect user-facing changes in `extension/release-notes/unreleased.md` as PRs land. Keep the `# Unreleased` heading and group bullets under headings such as `## Fixed`. Use Markdown for links, emphasis and code. The update page escapes raw HTML and disables embedded images.
+
+From a clean release branch with dependencies installed, run the following in `extension/` with the exact target version.
+
+```sh
+npm run release:prepare -- 1.60.0
+```
+
+The command infers patch, minor or major from the first changed version component. It updates the package and lockfile, moves everything below `# Unreleased` into `release-notes/v1.60.0.md`, resets the draft to its heading and commits those four files locally. It rejects empty notes, existing versions and downgrades. It does not push, tag or publish.
+
+Review the commit, run `npm run verify`, and merge it into `main` before publishing. The same versioned Markdown supplies GitHub, Firefox and the page that opens after an extension update. Both browser build checks verify that page against the Markdown.
 
 ## Run locally
 

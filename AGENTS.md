@@ -27,3 +27,8 @@ The extension is used by many students on many different Moodle installations. T
 - A changed snapshot is a behaviour change. Update snapshots only on purpose and explain in the commit message which output changed and why that is correct.
 - `scripts/check-build.js` pins the extension permissions and the Firefox add-on ID. Change them only when the task asks for it, and say so in the pull request.
 - Releases go through the Release workflow, see `docs/releasing.md`. Do not create tags or GitHub releases, upload to the stores or bump the version unless you are asked to.
+
+## Extension release notes
+
+- For every PR, consider what students should know after updating. Append a concise bullet for each user-facing change to `extension/release-notes/unreleased.md` under the appropriate Markdown heading, such as `## Added`, `## Changed` or `## Fixed`. Describe the effect on users. Skip internal-only changes.
+- Preserve other pending entries. The update page renders the versioned Markdown directly. Do not copy release notes into HTML or edit past releases. When asked to prepare a version, run `npm run release:prepare -- X.Y.Z` in `extension/`.
