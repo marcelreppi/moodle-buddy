@@ -1,4 +1,3 @@
-import type { FolderStructure } from "../../../src/types"
 import { expectedModuleFiles, seededModule } from "../../../test/moodle-matrix/seed"
 import { expectSaved, type ExpectedDownloads } from "../support/downloads"
 import { expect, test } from "../support/realMoodle"
@@ -51,8 +50,7 @@ test("saves the files that are linked in the text of a page activity", async ({
   await expectSaved(extension, expected)
 })
 
-// "Course > Section > File" on the options page
-const SECTION_FOLDERS = "CourseSectionFile" as FolderStructure
+const SECTION_FOLDERS = "CourseSectionFile"
 const FOLDER_WITH_OWN_PAGE = "folder-page"
 
 test("saves the files of a folder page into the section, the folder and the subfolders they are in", async ({
@@ -65,7 +63,9 @@ test("saves the files of a folder page into the section, the folder and the subf
   const section = manifest.courses.topics.sections.find(
     (candidate) => candidate.key === folder.module.sectionKey
   )
-  if (section === undefined) throw new Error("The seeded folder is in no section")
+  if (!section) {
+    throw new Error("The seeded folder has no section")
+  }
 
   const folderOnDisk = [courseFolder("topics"), section.name, folder.def.name].join("/")
   const expected: ExpectedDownloads = {}

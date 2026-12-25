@@ -1,7 +1,7 @@
 import type { SectionNumbering } from "@shared/sectionNumbering"
 import { CourseContext, CourseData } from "./course.types"
 
-export type FolderStructure = "CourseFile" | "CourseSectionFile"
+export type FolderStructure = "CourseFile" | "CourseSectionFile" | "None"
 
 export interface ExtensionOptions {
   onlyNewResources: boolean

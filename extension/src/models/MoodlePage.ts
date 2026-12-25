@@ -150,14 +150,24 @@ class MoodlePage {
     this.addResource(resource)
   }
 
-  protected async addPluginFile(node: HTMLElement, partOfFolder = "", subfolders: string[] = []) {
-    let href = parser.parseURLFromNode(node, "pluginfile", this.options)
-    if (href === "") return
+  protected async addFolderFiles(
+    container: HTMLElement,
+    folderName: string,
+    type: "pluginfile" | "media" = "pluginfile"
+  ): Promise<void> {
+    const selector = parser.getQuerySelector(type, this.options)
+    for (const node of Array.from(container.querySelectorAll<HTMLElement>(selector))) {
+      await this.addPluginFile(node, folderName)
+    }
+  }
 
-    // Avoid duplicates
-    const detectedURLs = this.resources.map((r) => r.href)
-    if (detectedURLs.includes(href)) return
+  private async addPluginFile(node: HTMLElement, folderName?: string): Promise<void> {
+    const href = parser.parseURLFromNode(node, "pluginfile", this.options)
+    if (!href || this.resources.some((resource) => resource.href === href)) {
+      return
+    }
 
+    const subfolders = folderName === undefined ? [] : parseSubfoldersFromFolderFileURL(href)
     const section = this.getSectionName(node)
     const sectionIndex = this.getSectionIndex(section, node, href)
     const name = parser.parseFileNameFromPluginFileURL(href)
@@ -167,7 +177,7 @@ class MoodlePage {
       fileType: getFileTypeOfFileName(name),
       section,
       type: "pluginfile",
-      partOfFolder,
+      partOfFolder: folderName ?? "",
       ...(subfolders.length > 0 && { subfolders }),
       isNew: false,
       isUpdated: false,
@@ -220,17 +230,7 @@ class MoodlePage {
         resource.href = downloadURL
         resource.isInline = true
       } else {
-        // Not downloading via button as ZIP
-        // Download folder as individual pluginfiles
-        // Look for any pluginfiles
-        const folderFiles = node.querySelectorAll<HTMLElement>(
-          parser.getQuerySelector("pluginfile", this.options)
-        )
-        for (const pluginFile of Array.from(folderFiles)) {
-          const fileHref = parser.parseURLFromNode(pluginFile, "pluginfile", this.options)
-          const subfolders = parseSubfoldersFromFolderFileURL(fileHref)
-          await this.addPluginFile(pluginFile, resource.name, subfolders)
-        }
+        await this.addFolderFiles(node, resource.name)
         return
       }
     }

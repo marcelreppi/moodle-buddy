@@ -61,11 +61,10 @@ afterAll(() => {
   }
 })
 
-/** Moodle links some files with a download flag; the file is the same with and without it. */
 const FOLDER_PAGE = "activity-folder"
 
-function byName(a: { name: string }, b: { name: string }): number {
-  return a.name.localeCompare(b.name)
+function compareByName(first: { name: string }, second: { name: string }): number {
+  return first.name.localeCompare(second.name)
 }
 
 /** "/Solutions/Week 1/" in the seed is the subfolder "Week 1" inside the subfolder "Solutions". */
@@ -73,6 +72,7 @@ function getSeededSubfolders(path = "/"): string[] {
   return path.split("/").filter((subfolder) => subfolder !== "")
 }
 
+/** Moodle links some files with a download flag; the file is the same with and without it. */
 function withoutQuery(href: string): string {
   return href.replace(/\?forcedownload=1$/, "")
 }
@@ -395,8 +395,10 @@ for (const version of capturedVersions()) {
           check(page, "embedded files", async () => {
             const found = (await model()).resources.filter((r) => r.type === "pluginfile")
             expect(
-              found.map((r) => ({ name: r.name, href: withoutQuery(r.href) })).sort(byName)
-            ).toEqual(expected.embedded.map((e) => ({ name: e.name, href: e.href })).sort(byName))
+              found.map((r) => ({ name: r.name, href: withoutQuery(r.href) })).sort(compareByName)
+            ).toEqual(
+              expected.embedded.map((e) => ({ name: e.name, href: e.href })).sort(compareByName)
+            )
           })
 
           async function checkFileTypes(typedFiles: ExpectedContent["files"]) {
@@ -524,25 +526,25 @@ for (const version of capturedVersions()) {
             page: "activity-assign",
             module: "assign",
             // Task files handed out by the teacher and the student's own submission.
-            files: ["introAttachments", "submission"] as const,
-            pageType: "activity" as const,
+            files: ["introAttachments", "submission"],
+            pageType: "activity",
             Model: ActivityPage,
           },
           {
             page: "activity-page",
             module: "page",
-            files: ["files"] as const,
-            pageType: "activity" as const,
+            files: ["files"],
+            pageType: "activity",
             Model: ActivityPage,
           },
           {
             page: FOLDER_PAGE,
             module: "folder-page",
-            files: ["files"] as const,
-            pageType: "folder" as const,
+            files: ["files"],
+            pageType: "folder",
             Model: FolderPage,
           },
-        ]
+        ] as const
 
         for (const { page, module, files, pageType, Model } of activityCases) {
           if (!captured(page)) continue
@@ -629,8 +631,10 @@ for (const version of capturedVersions()) {
               expect(
                 scanned.resources
                   .map((r) => ({ name: r.name, href: withoutQuery(r.href) }))
-                  .sort(byName)
-              ).toEqual(expectedFiles.map((e) => ({ name: e.name, href: e.href })).sort(byName))
+                  .sort(compareByName)
+              ).toEqual(
+                expectedFiles.map((e) => ({ name: e.name, href: e.href })).sort(compareByName)
+              )
             })
 
             check(page, "activities", async () => {
@@ -652,7 +656,7 @@ for (const version of capturedVersions()) {
                   subfolders: resource.subfolders ?? [],
                 }))
 
-                expect(found.sort(byName)).toEqual(seededFiles.sort(byName))
+                expect(found.sort(compareByName)).toEqual(seededFiles.sort(compareByName))
               })
             }
           })

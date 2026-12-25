@@ -7,12 +7,14 @@ import {
   SupportedPage,
 } from "types"
 import { isDev } from "@shared/helpers"
-import { isFolderPageAddress, isFolderPageBodyId } from "@shared/folderPage"
 import { checkForMoodle } from "@shared/parser"
 import { getMoodleBaseURL, getURLRegex } from "@shared/regexHelpers"
 import logger from "@shared/logger"
 import { COMMANDS } from "@shared/constants"
 import { loadOptions } from "@shared/options"
+
+const FOLDER_PAGE_TYPE = "mod-folder-view"
+const FOLDER_PAGE_PATH = /\/mod\/folder\/view\.php$/i
 
 const pageToScriptMapping: Record<NonNullable<SupportedPage>, ScriptName> = {
   course: "coursePage",
@@ -54,8 +56,6 @@ async function setDefaultMoodleURL() {
  *   course/view.php                             "course-view-<format>"
  *   course/section.php (since 4.4)              "course-view-section-<format>"
  *
- * Of the scripts of a folder only its page lists files: "mod-folder-view".
- *
  * Returns undefined for every other page and for themes that do not write the id.
  */
 export function getPageFromBodyId(bodyId: string): SupportedPage | undefined {
@@ -69,10 +69,8 @@ export function getPageFromBodyId(bodyId: string): SupportedPage | undefined {
   // The video service is an activity module with a page script of its own
   if (pageType === "mod-videoservice-view") return "videoservice"
 
-  if (isFolderPageBodyId(bodyId)) return "folder"
+  if (pageType === FOLDER_PAGE_TYPE) return "folder"
 
-  // Every other script of an activity module except those of files and folders, like the
-  // address check below
   if (/^mod-(?!resource|folder)[a-z][a-z0-9_]*-/.test(pageType)) return "activity"
 
   return undefined
@@ -98,6 +96,10 @@ export function getSupportedPage(href = location.href, bodyId = ""): SupportedPa
   const addressWithoutQuery = href.split(/[?#]/)[0]
   if (matchesDashboardPattern && dashboardPathRegex.test(addressWithoutQuery)) return "dashboard"
 
+  if (FOLDER_PAGE_PATH.test(addressWithoutQuery)) {
+    return "folder"
+  }
+
   const coursePageRegex = getURLRegex("course")
   const courseResourcesPageRegex = getURLRegex("courseResources")
   const isCoursePage = Boolean(href.match(coursePageRegex) || href.match(courseResourcesPageRegex))
@@ -107,8 +109,6 @@ export function getSupportedPage(href = location.href, bodyId = ""): SupportedPa
   const videoServicePageRegex = getURLRegex("videoservice")
   const isVideoServicePage = Boolean(href.match(videoServicePageRegex))
   if (isVideoServicePage) return "videoservice"
-
-  if (isFolderPageAddress(href)) return "folder"
 
   const activityPageRegex = getURLRegex("activity")
   const isActivityPage = Boolean(href.match(activityPageRegex))

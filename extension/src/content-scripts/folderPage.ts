@@ -12,8 +12,6 @@ async function initFolderPage() {
   initMoodlePage(folder, "folder")
 }
 
-const isMoodlePage = checkForMoodle()
-
-if (isMoodlePage) {
+if (checkForMoodle()) {
   initFolderPage()
 }

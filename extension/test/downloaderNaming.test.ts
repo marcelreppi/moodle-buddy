@@ -1,11 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import type {
-  ExtensionOptions,
-  FolderStructure,
-  Resource,
-  VideoServiceResource,
-} from "../src/types"
+import type { ExtensionOptions, Resource, VideoServiceResource } from "../src/types"
 import {
   MOODLE,
   downloadedFileNames,
@@ -24,7 +19,7 @@ import {
 // downloaded files by name, so a change in any expected value below is a breaking change.
 
 // "No subfolders" on the options page
-const NO_SUBFOLDERS = "None" as FolderStructure
+const NO_SUBFOLDERS = "None"
 
 async function expectFileNames(
   resources: Resource[],

@@ -19,7 +19,8 @@ function getFileKey(resource: Resource): FileKey | undefined {
     return undefined
   }
 
-  return JSON.stringify([resource.type, resource.section, resource.partOfFolder, resource.name])
+  const { type, section, partOfFolder, subfolders = [], name } = resource
+  return JSON.stringify([type, section, partOfFolder, ...subfolders, name])
 }
 
 function getFileKeysByHref(resources: Resource[]): Map<Href, FileKey> {

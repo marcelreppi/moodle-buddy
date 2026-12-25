@@ -1,4 +1,3 @@
-import type { FolderStructure } from "../../src/types"
 import { expect, test } from "../support/fixtures"
 import { MOODLE_ORIGIN } from "../support/site"
 
@@ -119,12 +118,32 @@ test.describe("folder page", () => {
     expect(site.requestsTo(FOLDER)).toEqual([])
   })
 
+  test("tracks same-named files separately in each subfolder", async ({ extension, moodle }) => {
+    const page = await extension.openMoodlePage(FOLDER_WITH_SUBFOLDERS)
+    const first = await extension.openPopup(page)
+    await first.waitForScan()
+    await first.page.close()
+
+    const original = `${FIELD_RECORDING_FILES}/Station%20A/hydrophone-log.csv`
+    const replacement = original.replace("/content/3/", "/content/4/")
+    const body = (await page.content()).replace(original, replacement)
+    moodle.override(FOLDER_WITH_SUBFOLDERS, { body })
+    await extension.reload(page)
+
+    const popup = await extension.openPopup(page)
+    const { resources } = await popup.scanResult()
+    expect(resources.filter((file) => file.isUpdated)).toEqual([
+      expect.objectContaining({ name: "hydrophone-log.csv", subfolders: ["Station A"] }),
+    ])
+    expect(resources.filter((file) => file.isNew)).toEqual([])
+  })
+
   test("keeps the subfolders when files are saved without course folders", async ({
     extension,
   }) => {
     await extension.setOptions({
       // "No subfolders" on the options page
-      folderStructure: "None" as FolderStructure,
+      folderStructure: "None",
     })
     const page = await extension.openMoodlePage(FOLDER_WITH_SUBFOLDERS)
     const popup = await extension.openPopup(page)

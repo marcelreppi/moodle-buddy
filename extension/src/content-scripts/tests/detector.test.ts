@@ -88,6 +88,7 @@ describe("getSupportedPage", () => {
     expect(getSupportedPage(`${site}/mod/folder/view.php?id=7&forceview=1#maincontent`)).toBe(
       "folder"
     )
+    expect(getSupportedPage(`${site}/mod/folder/view.php`)).toBe("folder")
     expect(getSupportedPage(`${site}/mod/folder/edit.php?id=7`)).toBeUndefined()
     expect(getSupportedPage(`${site}/mod/folder/download_folder.php?id=7`)).toBeUndefined()
     expect(

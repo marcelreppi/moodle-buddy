@@ -58,12 +58,7 @@ describe("MoodlePage", () => {
     const origin = "https://moodle.example.edu"
     const folderFiles = `${origin}/pluginfile.php/27/mod_folder/content/0`
 
-    afterEach(() => {
-      vi.unstubAllGlobals()
-    })
-
     it("keeps the subfolders of its files when it is not downloaded as a ZIP file", async () => {
-      vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null)))
       const { document } = parseHTML(`
         <html><body><main id="region-main">
           <li id="module-13" class="activity folder modtype_folder">
@@ -75,16 +70,14 @@ describe("MoodlePage", () => {
           </li>
         </main></body></html>
       `)
+      const options = { ...defaultExtensionOptions, downloadFolderAsZip: false }
       const page = new MoodlePage(
         `${origin}/course/view.php?id=42`,
         document as unknown as Document,
-        {
-          ...defaultExtensionOptions,
-          downloadFolderAsZip: false,
-        }
+        options
       )
 
-      await page.scan(createMemoryPageStorage(createStorage()))
+      await page.scan(createMemoryPageStorage({ options }))
 
       expect(
         page.resources.map((resource) => [
