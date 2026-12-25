@@ -1,9 +1,9 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { releaseEnvironment } from "../scripts/release/environment"
-import { describe, expect, it } from "vitest"
-import { publicEnv, releasePlan } from "../scripts/release/plan"
+import { extensionEnvironment, releaseCredentials } from "../scripts/release/environment"
+import { describe, expect, it, onTestFinished } from "vitest"
+import { releasePlan } from "../scripts/release/plan"
 
 const version = "1.60.0"
 const workflow = {
@@ -46,32 +46,50 @@ describe("extension release", () => {
   ])("rejects invalid rollout options %s %s", (...args) => {
     expect(() => releasePlan([version, ...args], {})).toThrow(/Rollout/)
   })
-
-  it("only writes the public endpoint to the build configuration", () => {
-    expect(publicEnv("https://example.org")).toBe('API_URL="https://example.org"\n')
-    expect(() => publicEnv("https://example.org\nSECRET=value")).toThrow()
-  })
 })
 
 describe("release configuration", () => {
-  it("isolates extension settings from credentials and respects exported overrides", ({
-    onTestFinished,
-  }) => {
+  function fixture() {
     const root = mkdtempSync(join(tmpdir(), "release-test-"))
     onTestFinished(() => rmSync(root, { recursive: true, force: true }))
-    writeFileSync(join(root, ".env"), "API_URL=https://example.org\nGH_TOKEN=wrong")
-    expect(releaseEnvironment(root, {}).credentials.GH_TOKEN).toBeUndefined()
-    writeFileSync(join(root, ".env.release"), "API_URL=wrong\nAMO_JWT_SECRET=local")
-    const local = releaseEnvironment(root, {})
-    expect(local.apiUrl).toBe("https://example.org")
-    expect(local.credentials.AMO_JWT_SECRET).toBe("local")
-    const exported = releaseEnvironment(root, { AMO_JWT_SECRET: "exported" })
-    expect(exported.credentials.AMO_JWT_SECRET).toBe("exported")
-    const actions = releaseEnvironment(root, {
-      GITHUB_ACTIONS: "true",
-      EXTENSION_API_URL: "https://ci.example.org",
+    writeFileSync(join(root, ".env.example"), "FIRST=\nSECOND=")
+    return root
+  }
+
+  it("uses only declared settings and keeps release credentials separate", () => {
+    const root = fixture()
+    writeFileSync(join(root, ".env"), "FIRST=one\nSECOND=two\nGH_TOKEN=wrong")
+    writeFileSync(join(root, ".env.release"), "FIRST=wrong\nAMO_JWT_SECRET=local")
+    expect(extensionEnvironment(root, { SECOND: "override" })).toEqual({
+      names: ["FIRST", "SECOND"],
+      contents: 'FIRST="one"\nSECOND="override"\n',
     })
-    expect(actions.apiUrl).toBe("https://ci.example.org")
-    expect(actions.credentials.AMO_JWT_SECRET).toBeUndefined()
+    expect(releaseCredentials(root, {})).toEqual({ FIRST: "wrong", AMO_JWT_SECRET: "local" })
+    expect(releaseCredentials(root, { AMO_JWT_SECRET: "exported" }).AMO_JWT_SECRET).toBe("exported")
+  })
+
+  it("requires each declared setting in Actions even when local files exist", () => {
+    const root = fixture()
+    writeFileSync(join(root, ".env"), "FIRST=local\nSECOND=local")
+    const env = { GITHUB_ACTIONS: "true", EXTENSION_FIRST: "one" }
+    expect(() => extensionEnvironment(root, env)).toThrow(/EXTENSION_SECOND/)
+    expect(extensionEnvironment(root, { ...env, EXTENSION_SECOND: "two" }).contents).toBe(
+      'FIRST="one"\nSECOND="two"\n'
+    )
+  })
+
+  it.each(["", "# comment", "FIRST=one\nSECOND=  ", "FIRST=one"])(
+    "rejects incomplete settings %j",
+    (contents) => {
+      const root = fixture()
+      writeFileSync(join(root, ".env"), contents)
+      expect(() => extensionEnvironment(root, {})).toThrow(/Missing extension setting/)
+    }
+  )
+
+  it("rejects injected lines without printing values", () => {
+    expect(() => extensionEnvironment(fixture(), { FIRST: "one\nSECRET=value" })).toThrow(
+      /^Invalid extension setting FIRST$/
+    )
   })
 })

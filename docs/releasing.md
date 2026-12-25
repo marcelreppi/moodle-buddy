@@ -26,7 +26,7 @@ cd extension
 npm run release -- 1.60.0
 ```
 
-This dry run writes packages to `extension/dist/release/`. Add `--chrome` or `--firefox` to check credentials without uploading. A dry run can build without an API URL and can use a previously released version.
+This dry run writes packages to `extension/dist/release/`. Add `--chrome` or `--firefox` to check credentials without uploading. A dry run can use a previously released version. Both dry runs and publishing require a nonblank value for every key in `.env.example`. An empty configuration fails before installing dependencies.
 
 To publish, first make sure HEAD matches `origin/main`. This example creates the GitHub release and submits to both stores.
 
@@ -51,7 +51,7 @@ Configure the secrets below, select `main` and enter the version. Keep **Dry run
 ## Shared steps
 
 1. Preflight checks the version, lockfile, notes, tags and selected store credentials.
-2. The build runs `npm ci`, `npm run verify`, production configuration checks and a second Firefox lint with the pinned release version of web-ext. It packages both builds and the committed source for Mozilla. Only the public `API_URL` goes into the archived `extension/.env`.
+2. The build runs `npm ci`, `npm run verify`, production configuration checks and a second Firefox lint with the pinned release version of web-ext. It packages both builds and the committed source for Mozilla. The archived `extension/.env` contains exactly the public settings declared in `.env.example` and used for the build.
 3. Publishing creates the tag on the checked-out commit and attaches both browser ZIPs and the release notes to the GitHub release.
 4. Chrome uploads the ZIP and submits for review. Firefox submits the same build attached to GitHub plus the source archive and notes. Neither waits for review.
 
@@ -75,7 +75,7 @@ Do not add required reviewers to the environment, unless you want to approve eac
 
 ### Credentials for both paths
 
-Use the same names locally and in Actions. The local equivalent of `EXTENSION_API_URL` is `API_URL`.
+For each public setting in `.env.example`, pass the corresponding `EXTENSION_<NAME>` secret to the preflight and build jobs. Store credentials use the same names locally and in Actions.
 
 | Secret                                                    | Needed for              | Value                                                       |
 | --------------------------------------------------------- | ----------------------- | ----------------------------------------------------------- |

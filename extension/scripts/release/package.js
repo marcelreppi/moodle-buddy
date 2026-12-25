@@ -11,14 +11,14 @@
  * - release-notes.md, amo-metadata.json, SHA256SUMS.txt
  *
  * The source archive is the committed state of the repository (without the website and the
- * test tooling in SOURCE_EXCLUDES) plus only the public API_URL the build used, so a reviewer
+ * test tooling in SOURCE_EXCLUDES) plus the public extension settings the build used, so a reviewer
  * can reproduce the build exactly.
  * It is only correct if the builds come from a clean checkout, so the script refuses to run
  * with uncommitted changes unless --allow-dirty is passed.
  */
 const { execFileSync, execSync, spawnSync } = require("child_process")
 const crypto = require("crypto")
-const { publicEnv } = require("./plan")
+const { extensionEnvironment } = require("./environment")
 const fs = require("fs")
 const path = require("path")
 
@@ -85,16 +85,13 @@ for (const target of ["chrome", "firefox"]) {
 
 // --- Source archive for the addons.mozilla.org review
 const sourceArchive = path.join(RELEASE_DIR, `moodle-buddy-source-${tag}.zip`)
-const envFile = process.env.RELEASE_ENV_FILE || path.join(ROOT, ".env")
-const apiUrl = fs.existsSync(envFile)
-  ? require("node:util").parseEnv(fs.readFileSync(envFile, "utf8")).API_URL
-  : undefined
+const buildSettings = extensionEnvironment(ROOT, {}, process.env.RELEASE_ENV_FILE)
 
 git(
   "archive",
   "--format=zip",
   `--output=${sourceArchive}`,
-  ...(apiUrl ? [`--add-virtual-file=extension/.env:${publicEnv(apiUrl)}`] : []),
+  `--add-virtual-file=extension/.env:${buildSettings.contents}`,
   "HEAD",
   "--",
   ...SOURCE_PATHS,

@@ -47,9 +47,4 @@ function releasePlan(args, env) {
   return { ...config, steps: stage ? [stage] : steps }
 }
 
-function publicEnv(apiUrl) {
-  if (apiUrl && /[\r\n"]/.test(apiUrl)) throw new Error("Invalid API_URL")
-  return apiUrl ? `API_URL="${apiUrl}"\n` : ""
-}
-
-module.exports = { releasePlan, publicEnv }
+module.exports = { releasePlan }

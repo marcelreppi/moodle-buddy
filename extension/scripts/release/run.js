@@ -2,8 +2,8 @@ const { execFileSync } = require("node:child_process")
 const fs = require("node:fs")
 const os = require("node:os")
 const path = require("node:path")
-const { releaseEnvironment } = require("./environment")
-const { releasePlan, publicEnv } = require("./plan")
+const { extensionEnvironment, releaseCredentials } = require("./environment")
+const { releasePlan } = require("./plan")
 
 const ROOT = path.resolve(__dirname, "../..")
 const PACKAGES = path.join(ROOT, "dist/release")
@@ -33,7 +33,9 @@ function release(config) {
   const tag = `v${version}`
   const zip = (target) => path.join(PACKAGES, `moodle-buddy-${target}-${tag}.zip`)
   const commit = git("rev-parse", "HEAD")
-  const { apiUrl, credentials: env } = releaseEnvironment(ROOT, process.env)
+  const env = releaseCredentials(ROOT, process.env)
+  const needsBuildSettings = config.steps.includes("preflight") || config.steps.includes("build")
+  const settings = needsBuildSettings ? extensionEnvironment(ROOT, process.env) : undefined
   const githubEnv = env.GH_TOKEN ? { GH_TOKEN: env.GH_TOKEN } : {}
   const chromeEnv = { CWS_EXTENSION_ID: CHROME_ID }
   for (const key of [
@@ -52,37 +54,32 @@ function release(config) {
     if (publish) {
       const ref = stage ? process.env.GITHUB_REF : git("symbolic-ref", "HEAD")
       if (ref !== MAIN) throw new Error("Publish from main only")
-      if (!apiUrl) throw new Error("Set API_URL in .env or EXTENSION_API_URL in Actions")
       if (!stage) {
         const [remoteCommit] = git("ls-remote", "--exit-code", "origin", MAIN).split("\t")
         if (remoteCommit !== commit) throw new Error("HEAD must match origin/main")
         run("gh", ["auth", "status", "--active"], githubEnv)
       }
     }
-    if (!apiUrl) console.warn("Dry run without API_URL")
     run("node", ["scripts/release/preflight.js", version, ...(publish ? [] : ["--dry-run"])])
     if (chrome) run("node", ["scripts/release/chrome-web-store.js", "check"], chromeEnv)
     if (firefox) run("node", ["scripts/release/amo-check.js"], firefoxEnv)
   }
 
   function build() {
-    if (publish && !apiUrl) throw new Error("Missing production API_URL")
     run("npm", ["ci"])
     inTemporaryDirectory((directory) => {
       const envFile = path.join(directory, ".env")
-      fs.writeFileSync(envFile, publicEnv(apiUrl))
+      fs.writeFileSync(envFile, settings.contents)
       const buildEnv = { RELEASE_ENV_FILE: envFile }
       run("npm", ["run", "verify"], buildEnv)
-      if (apiUrl) {
-        for (const target of ["chrome", "firefox"]) {
-          run("node", [
-            "scripts/check-build.js",
-            target,
-            `dist/${target}`,
-            "--require-env",
-            "API_URL",
-          ])
-        }
+      for (const target of ["chrome", "firefox"]) {
+        run("node", [
+          "scripts/check-build.js",
+          target,
+          `dist/${target}`,
+          "--require-env",
+          settings.names.join(","),
+        ])
       }
       run(
         "npx",
