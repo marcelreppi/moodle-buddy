@@ -68,7 +68,6 @@ addExtensionEntry("pages/information/information.ts")
 addExtensionEntry("pages/install/install.ts")
 // addExtensionEntry("pages/legal/legal.ts")
 addExtensionEntry("pages/options/options.ts")
-addExtensionEntry("pages/update/update.ts")
 
 module.exports = {
   entry: entries,

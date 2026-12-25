@@ -2,11 +2,15 @@
 
 Run the release locally or start **Actions → Release → Run workflow**. Both use `npm run release` in `extension/`. Actions starts only on manual dispatch. Local releases need no Actions setup.
 
-## Prepare a version
+## Choose a version
 
 Collect user-facing changes in `extension/release-notes/unreleased.md` as PRs land. Keep the `# Unreleased` heading and group bullets under headings such as `## Fixed`. Use Markdown for links, emphasis and code. The update page escapes raw HTML and disables embedded images.
 
-From a clean release branch with dependencies installed, run the following in `extension/` with the exact target version.
+Give `npm run release` or Actions the exact target version. A newer version automatically runs preparation. The current version reuses its existing notes and leaves the draft alone. Older versions are rejected.
+
+### Optional preparation PR
+
+If branch protection requires a PR, or you want to review the version bump separately, run this from `extension/` on a clean release branch.
 
 ```sh
 npm run release:prepare -- 1.60.0
@@ -29,16 +33,22 @@ Keep extension settings and release credentials in separate ignored files. Copy 
 
 Move any existing store credentials and `GH_TOKEN` out of `.env` into `.env.release`. Use single quotes around a JSON service account key to preserve escaped newlines. Exported variables take precedence over file values. Actions reads its secrets directly and ignores both files.
 
-From a clean checkout, replace the example version with the one in package.json.
+To preview the next release, replace the example version with your target version.
 
 ```sh
 cd extension
 npm run release -- 1.60.0
 ```
 
-This dry run writes packages to `extension/dist/release/`. Add `--chrome` or `--firefox` to check credentials without uploading. A dry run can use a previously released version. Both dry runs and publishing require a nonblank value for every key in `.env.example`. An empty configuration fails before installing dependencies.
+A dry run snapshots tracked files and non-ignored untracked files into a temporary checkout. It includes pending changes to `unreleased.md`. Preparation, installation and verification happen there. Your source files, dependencies, Git index and branch stay unchanged. Successful runs replace the following generated output in `extension/dist/`.
 
-To publish, first make sure HEAD matches `origin/main`. This example creates the GitHub release and submits to both stores.
+- Open `chrome/pages/update/update.html` directly in a browser to see the version and formatted notes. Firefox ships the same page.
+- Load `chrome/` or `firefox/` to test the unpacked extension.
+- Find the promoted Markdown at `release/release-notes.md`, alongside the ZIPs and Firefox metadata.
+
+Add `--chrome` or `--firefox` to check credentials without uploading. Both dry runs and publishing require a nonblank value for every key in `.env.example`.
+
+To publish, start with a clean `main` matching `origin/main`. This example prepares the version if needed, verifies the packages, pushes any preparation commit to `main`, creates the GitHub release and submits to both stores. Direct preparation requires Git author information and permission to push to `main`. If direct pushes are blocked, use the preparation PR above.
 
 ```sh
 npm run release -- 1.60.0 --publish --chrome --firefox
@@ -52,7 +62,7 @@ Configure the secrets below, select `main` and enter the version. Keep **Dry run
 
 | Input                       | Default | Meaning                                                                                 |
 | --------------------------- | ------- | --------------------------------------------------------------------------------------- |
-| `version`                   |         | Has to equal the version in `extension/package.json`                                    |
+| `version`                   |         | Current or newer extension version                                    |
 | `dry_run`                   | on      | Publish nothing                                                                         |
 | `publish_chrome`            | off     | Upload to the Chrome Web Store and submit for review. It goes live when it is approved. |
 | `chrome_rollout_percentage` | empty   | Publish to this share of Chrome users. See the note below.                              |
@@ -60,16 +70,16 @@ Configure the secrets below, select `main` and enter the version. Keep **Dry run
 
 ## Shared steps
 
-1. Preflight checks the version, lockfile, notes, tags and selected store credentials.
+1. Preflight prepares a newer version and checks the version, lockfile, notes, tags and selected store credentials.
 2. The build runs `npm ci`, `npm run verify`, production configuration checks and a second Firefox lint with the pinned release version of web-ext. It packages both builds and the committed source for Mozilla. The archived `extension/.env` contains exactly the public settings declared in `.env.example` and used for the build.
-3. Publishing creates the tag on the checked-out commit and attaches both browser ZIPs and the release notes to the GitHub release.
+3. Publishing pushes a new preparation commit if needed, creates the tag on the verified commit and attaches both browser ZIPs and the release notes to the GitHub release.
 4. Chrome uploads the ZIP and submits for review. Firefox submits the same build attached to GitHub plus the source archive and notes. Neither waits for review.
 
-Actions runs the stages in separate jobs, keeps the packages for 30 days and can submit to both stores in parallel. Locally the stages run in order and stop at the first failure.
+Actions passes the exact preparation commit between jobs in a Git bundle, keeps the packages for 30 days and can submit to both stores in parallel. Locally the stages run in order and stop at the first failure.
 
 ## If something fails
 
-- **Before "Tag and GitHub release"**: nothing was published. Fix the problem and run the release again.
+- **Preparation or build failure**. A local publish can leave a preparation commit on your branch. Review and push it or merge it through a PR, then retry with the same version from up-to-date `main`. A failed push stops the release before tagging or store uploads.
 - **A store fails after the GitHub release**. In Actions fix the cause and use **Re-run failed jobs** on that run. Locally submit any remaining stores by hand using the saved packages in `extension/dist/release/`. Keep the source ZIP for Mozilla. Do not recreate the tag.
 - **Chrome: the upload worked, but submitting failed**: the package is a draft in the developer dashboard. Submit it there. A re-run would be rejected, because that version is already uploaded.
 - A version that has a tag is released. Do not reuse its number, release the fix as the next version.

@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Version to release, exactly as in extension/package.json (e.g. 1.60.0)
+        description: Current or newer version to release (e.g. 1.60.0)
         required: true
         type: string
       dry_run:
@@ -62,6 +62,7 @@ jobs:
       contents: read
     outputs:
       tag: ${{ steps.version.outputs.tag }}
+      prepared_commit: ${{ steps.version.outputs.prepared_commit }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -77,6 +78,11 @@ jobs:
         id: version
         env:
           RELEASE_STAGE: preflight
+          GIT_CONFIG_COUNT: "2"
+          GIT_CONFIG_KEY_0: user.name
+          GIT_CONFIG_VALUE_0: github-actions[bot]
+          GIT_CONFIG_KEY_1: user.email
+          GIT_CONFIG_VALUE_1: 41898282+github-actions[bot]@users.noreply.github.com
           EXTENSION_API_URL: ${{ secrets.EXTENSION_API_URL }}
           CWS_PUBLISHER_ID: ${{ secrets.CWS_PUBLISHER_ID }}
           CWS_SERVICE_ACCOUNT_KEY: ${{ secrets.CWS_SERVICE_ACCOUNT_KEY }}
@@ -86,6 +92,14 @@ jobs:
           AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
           AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
         run: npm run release
+
+      - uses: actions/upload-artifact@v7
+        if: steps.version.outputs.prepared_commit
+        with:
+          name: prepared-commit
+          path: ${{ runner.temp }}/prepared.bundle
+          if-no-files-found: error
+          overwrite: true
 
   build:
     name: Verify and build
@@ -105,9 +119,16 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           package-manager-cache: false
 
+      - uses: actions/download-artifact@v8
+        if: needs.preflight.outputs.prepared_commit
+        with:
+          name: prepared-commit
+          path: ${{ runner.temp }}
+
       - name: Verify and package
         env:
           RELEASE_STAGE: build
+          PREPARED_COMMIT: ${{ needs.preflight.outputs.prepared_commit }}
           EXTENSION_API_URL: ${{ secrets.EXTENSION_API_URL }}
         run: npm run release
 
@@ -130,12 +151,18 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          persist-credentials: false
+          persist-credentials: true
 
       - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           package-manager-cache: false
+
+      - uses: actions/download-artifact@v8
+        if: needs.preflight.outputs.prepared_commit
+        with:
+          name: prepared-commit
+          path: ${{ runner.temp }}
 
       - uses: actions/download-artifact@v8
         with:
@@ -145,6 +172,7 @@ jobs:
       - run: npm run release
         env:
           RELEASE_STAGE: github
+          PREPARED_COMMIT: ${{ needs.preflight.outputs.prepared_commit }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
 

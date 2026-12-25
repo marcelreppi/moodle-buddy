@@ -1,7 +1,6 @@
 const { execFileSync } = require("node:child_process")
 const fs = require("node:fs")
 const path = require("node:path")
-const semver = require("semver")
 
 const ROOT = path.resolve(__dirname, "../..")
 const UNRELEASED = "release-notes/unreleased.md"
@@ -10,12 +9,18 @@ const VERSION_FILES = ["package.json", "package-lock.json"]
 const MAX_VERSION_COMPONENT = 65535
 
 function releaseType(current, target) {
-  const isExactVersion = /^\d+\.\d+\.\d+$/.test(target) && semver.valid(target) === target
-  if (!isExactVersion || target.split(".").some((part) => Number(part) > MAX_VERSION_COMPONENT)) {
+  const components = target.split(".")
+  const isComponent = (part) => /^(0|[1-9]\d*)$/.test(part) && Number(part) <= MAX_VERSION_COMPONENT
+  const types = ["major", "minor", "patch"]
+  if (components.length !== types.length || !components.every(isComponent)) {
     throw new Error("Usage: npm run release:prepare -- X.Y.Z")
   }
-  if (!semver.gt(target, current)) throw new Error(`Version must be newer than ${current}`)
-  return semver.diff(current, target)
+  const previous = current.split(".").map(Number)
+  const index = components.findIndex((part, i) => Number(part) !== previous[i])
+  if (index === -1 || Number(components[index]) < previous[index]) {
+    throw new Error(`Version must be newer than ${current}`)
+  }
+  return types[index]
 }
 
 function nextNotes(markdown) {

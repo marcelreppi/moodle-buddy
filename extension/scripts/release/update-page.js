@@ -13,7 +13,9 @@ function renderUpdatePage(template) {
   const notes = fs.readFileSync(NOTES_FILE, "utf8").trim()
   if (!notes) throw new Error(`Empty release notes for ${version}`)
   if (!template.includes(PLACEHOLDER)) throw new Error("Missing release notes placeholder")
-  return template.replace(PLACEHOLDER, () => markdown.render(notes))
+  return template
+    .replaceAll("{{version}}", version)
+    .replace(PLACEHOLDER, () => markdown.render(notes))
 }
 
 module.exports = { renderUpdatePage, UPDATE_PAGE }

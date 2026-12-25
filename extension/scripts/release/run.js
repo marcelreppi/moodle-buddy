@@ -4,19 +4,20 @@ const os = require("node:os")
 const path = require("node:path")
 const { extensionEnvironment, releaseCredentials } = require("./environment")
 const { releasePlan } = require("./plan")
+const { dryRunCheckout, exportPreview } = require("./checkout")
+const { prepareRelease } = require("./prepare")
 
-const ROOT = path.resolve(__dirname, "../..")
-const PACKAGES = path.join(ROOT, "dist/release")
+const SOURCE = path.resolve(__dirname, "../..")
 const WEB_EXT = "web-ext@10.8.0"
 const CHROME_ID = "nomahjpllnbcpbggnpiehiecfbjmcaeo"
 const MAIN = "refs/heads/main"
 
-function run(command, args, env = {}, cwd = ROOT) {
+function run(command, args, env = {}, cwd = process.cwd()) {
   execFileSync(command, args, { cwd, env: { ...process.env, ...env }, stdio: "inherit" })
 }
 
 function git(...args) {
-  return execFileSync("git", args, { cwd: ROOT, encoding: "utf8" }).trim()
+  return execFileSync("git", args, { encoding: "utf8" }).trim()
 }
 
 function inTemporaryDirectory(action) {
@@ -28,14 +29,49 @@ function inTemporaryDirectory(action) {
   }
 }
 
-function release(config) {
+function bundlePath() {
+  return path.join(process.env.RUNNER_TEMP, "prepared.bundle")
+}
+
+function checkoutPreparedCommit(base) {
+  const expected = process.env.PREPARED_COMMIT
+  if (!expected) return base
+  git("fetch", bundlePath(), "HEAD")
+  const commit = git("rev-parse", "FETCH_HEAD")
+  if (commit !== expected || git("rev-parse", `${commit}^`) !== base) {
+    throw new Error("Prepared commit does not match the preflight checkout")
+  }
+  git("checkout", "--detach", commit)
+  return commit
+}
+
+function prepareIfNeeded(root, version, base, stage) {
+  const current = JSON.parse(fs.readFileSync("package.json", "utf8")).version
+  if (current === version) return base
+
+  prepareRelease(root, version)
+  const commit = git("rev-parse", "HEAD")
+  if (stage) {
+    git("bundle", "create", bundlePath(), "HEAD", `^${base}`)
+    fs.appendFileSync(process.env.GITHUB_OUTPUT, `prepared_commit=${commit}\n`)
+  }
+  return commit
+}
+
+function release(config, root) {
+  process.chdir(root)
+  const packages = path.join(root, "dist/release")
   const { version, publish, chrome, firefox, rollout, stage } = config
   const tag = `v${version}`
-  const zip = (target) => path.join(PACKAGES, `moodle-buddy-${target}-${tag}.zip`)
-  const commit = git("rev-parse", "HEAD")
-  const env = releaseCredentials(ROOT, process.env)
+  const zip = (target) => path.join(packages, `moodle-buddy-${target}-${tag}.zip`)
+  const base = git("rev-parse", "HEAD")
+  let commit = base
+  if (stage === "build" || stage === "github") {
+    commit = checkoutPreparedCommit(base)
+  }
+  const env = releaseCredentials(SOURCE, process.env)
   const needsBuildSettings = config.steps.includes("preflight") || config.steps.includes("build")
-  const settings = needsBuildSettings ? extensionEnvironment(ROOT, process.env) : undefined
+  const settings = needsBuildSettings ? extensionEnvironment(SOURCE, process.env) : undefined
   const githubEnv = env.GH_TOKEN ? { GH_TOKEN: env.GH_TOKEN } : {}
   const chromeEnv = { CWS_EXTENSION_ID: CHROME_ID }
   for (const key of [
@@ -60,6 +96,7 @@ function release(config) {
         run("gh", ["auth", "status", "--active"], githubEnv)
       }
     }
+    commit = prepareIfNeeded(root, version, base, stage)
     run("node", ["scripts/release/preflight.js", version, ...(publish ? [] : ["--dry-run"])])
     if (chrome) run("node", ["scripts/release/chrome-web-store.js", "check"], chromeEnv)
     if (firefox) run("node", ["scripts/release/amo-check.js"], firefoxEnv)
@@ -83,7 +120,7 @@ function release(config) {
       }
       run(
         "npx",
-        ["--yes", WEB_EXT, "lint", "--source-dir", path.join(ROOT, "dist/firefox")],
+        ["--yes", WEB_EXT, "lint", "--source-dir", path.join(root, "dist/firefox")],
         {},
         directory
       )
@@ -93,6 +130,9 @@ function release(config) {
   }
 
   function githubRelease() {
+    if (commit !== base) {
+      run("git", ["push", "origin", `${commit}:${MAIN}`])
+    }
     run(
       "gh",
       [
@@ -104,7 +144,7 @@ function release(config) {
         "--title",
         `Version ${tag}`,
         "--notes-file",
-        path.join(PACKAGES, "release-notes.md"),
+        path.join(packages, "release-notes.md"),
         zip("chrome"),
         zip("firefox"),
       ],
@@ -143,7 +183,7 @@ function release(config) {
           "--upload-source-code",
           zip("source"),
           "--amo-metadata",
-          path.join(PACKAGES, "amo-metadata.json"),
+          path.join(packages, "amo-metadata.json"),
           "--approval-timeout",
           "0",
           "--artifacts-dir",
@@ -167,8 +207,20 @@ function release(config) {
 }
 
 try {
-  process.chdir(ROOT)
-  release(releasePlan(process.argv.slice(2), process.env))
+  const config = releasePlan(process.argv.slice(2), process.env)
+  if (config.publish || config.stage) {
+    release(config, SOURCE)
+  } else {
+    inTemporaryDirectory((directory) => {
+      const root = dryRunCheckout(SOURCE, directory)
+      try {
+        release(config, root)
+        exportPreview(root, SOURCE)
+      } finally {
+        process.chdir(SOURCE)
+      }
+    })
+  }
 } catch (error) {
   console.error(error.message)
   process.exitCode = 1
