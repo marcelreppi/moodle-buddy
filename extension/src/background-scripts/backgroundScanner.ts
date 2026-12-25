@@ -2,6 +2,7 @@ import {
   CheckBackgroundScanMessage,
   BackgroundCourseScanMessage,
   BackgroundCourseScanResultMessage,
+  ExtensionOptions,
   ExtensionStorage,
   Message,
 } from "types"
@@ -17,11 +18,32 @@ const MAX_RETRIES = 100
 let courseUpdates: Record<string, number> = {}
 let isScanRunning = false
 
+async function isBackgroundScanningEnabled(): Promise<boolean> {
+  const { options } = (await chrome.storage.local.get("options")) as ExtensionStorage
+  return options.enableBackgroundScanning
+}
+
 async function warnAboutRequiredLogin() {
+  // The option may have been switched off while the scan was running
+  if (!(await isBackgroundScanningEnabled())) return
+
   await chrome.storage.local.set({
     backgroundScanNeedsLogin: true,
   } satisfies Partial<ExtensionStorage>)
   await setBadgeText(LOGIN_REQUIRED_BADGE_TEXT)
+}
+
+async function removeLoginWarning() {
+  const { nUpdates, backgroundScanNeedsLogin } = (await chrome.storage.local.get([
+    "nUpdates",
+    "backgroundScanNeedsLogin",
+  ])) as ExtensionStorage
+  if (!backgroundScanNeedsLogin) return
+
+  await chrome.storage.local.set({
+    backgroundScanNeedsLogin: false,
+  } satisfies Partial<ExtensionStorage>)
+  await setBadgeText(getUpdatesBadgeText(nUpdates))
 }
 
 async function backgroundScan() {
@@ -151,6 +173,18 @@ async function checkTriggerBackgroundScan(isSupportedMoodlePage: boolean) {
   } as ExtensionStorage)
   logger.debug(`Updated background scan timestamp to ${nowMillis}`)
 }
+
+const LOCAL_STORAGE_AREA = "local"
+
+chrome.storage.onChanged.addListener(async (changes, areaName) => {
+  const haveOptionsChanged = areaName === LOCAL_STORAGE_AREA && changes.options !== undefined
+  if (!haveOptionsChanged) return
+
+  const { enableBackgroundScanning } = changes.options.newValue as ExtensionOptions
+  if (!enableBackgroundScanning) {
+    await removeLoginWarning()
+  }
+})
 
 chrome.runtime.onMessage.addListener(
   async (message: Message, sender: chrome.runtime.MessageSender) => {
