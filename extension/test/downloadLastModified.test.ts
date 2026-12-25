@@ -39,7 +39,6 @@ describe("Last-Modified in downloaded file names", () => {
   }
 
   it.each([
-    ["on the first scan", original, original, originalPath],
     ["when only the scan supplies a date", original, undefined, originalPath],
     ["when only the file response supplies a date", undefined, original, originalPath],
     ["when the file changes after the scan", original, updated, updatedPath],

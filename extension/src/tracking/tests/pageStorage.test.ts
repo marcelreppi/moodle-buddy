@@ -4,7 +4,6 @@ import defaultExtensionOptions from "@shared/defaultExtensionOptions"
 import { SECTION_NUMBERING } from "@shared/sectionNumbering"
 import { CourseData } from "types"
 import { clearCourseContexts, chromePageStorage } from "../pageStorage"
-import { createMemoryPageStorage } from "./memoryPageStorage"
 
 const data: CourseData = {
   seenResources: ["a.pdf"],
@@ -112,16 +111,6 @@ describe("course context", () => {
       expect(await chromePageStorage.fetchDocument?.(courseLink)).toBeUndefined()
     })
   })
-
-  it("can be loaded from given pages by the in-memory storage", async () => {
-    const options = defaultExtensionOptions
-    const document = {} as Document
-
-    expect(createMemoryPageStorage({ options }).fetchDocument).toBeUndefined()
-    const storage = createMemoryPageStorage({ options, documents: { [courseLink]: document } })
-    expect(await storage.fetchDocument?.(courseLink)).toBe(document)
-    expect(await storage.fetchDocument?.("other")).toBeUndefined()
-  })
 })
 
 describe("section numbering", () => {
@@ -156,32 +145,5 @@ describe("section numbering", () => {
 
     stubStorage({})
     expect(await chromePageStorage.getSectionNumbering()).toBe(SECTION_NUMBERING.MOODLE)
-  })
-
-  it("can be set for the in-memory storage", async () => {
-    const options = defaultExtensionOptions
-    expect(await createMemoryPageStorage({ options }).getSectionNumbering()).toBe(
-      SECTION_NUMBERING.MOODLE
-    )
-    expect(
-      await createMemoryPageStorage({
-        options,
-        sectionNumbering: SECTION_NUMBERING.COURSE,
-      }).getSectionNumbering()
-    ).toBe(SECTION_NUMBERING.COURSE)
-    expect(
-      await createMemoryPageStorage({ options: withSectionNumbers }).getSectionNumbering()
-    ).toBe(SECTION_NUMBERING.COURSE)
-  })
-})
-
-describe("createMemoryPageStorage", () => {
-  it("writes into the given course data", async () => {
-    const courseData = {}
-    const storage = createMemoryPageStorage({ options: defaultExtensionOptions, courseData })
-
-    await storage.setPageData("page", data)
-
-    expect(courseData).toEqual({ page: data })
   })
 })

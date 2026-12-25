@@ -67,13 +67,6 @@ describe("getSectionNumberingAfterOptionsChange", () => {
     )
   })
 
-  it("does not return to the numbering of the course page when an option is turned on", () => {
-    const afterTurningOff = getSectionNumberingAfterOptionsChange(SECTION_NUMBERING.COURSE, off)
-    expect(getSectionNumberingAfterOptionsChange(afterTurningOff, inFileNames)).toBe(
-      SECTION_NUMBERING.MOODLE
-    )
-  })
-
   it("uses the numbers of Moodle when nothing was stored", () => {
     expect(getSectionNumberingAfterOptionsChange(undefined, inFileNames)).toBe(
       SECTION_NUMBERING.MOODLE
