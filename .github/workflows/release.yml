@@ -1,28 +1,23 @@
 name: Release
-run-name: Release ${{ inputs.version }}${{ inputs.dry_run && ' (dry run)' || '' }}
-
-# Releases the extension. See docs/releasing.md.
-#
-# This workflow only ever starts by hand ("Run workflow"). Nothing here runs on push.
-# A dry run, which is the default, verifies, builds and checks the store credentials, but
-# does not create a tag or a release and uploads nothing to the stores.
-#
-# Order of a real release: preflight -> verify and build -> tag and GitHub release ->
-# store uploads. Everything that can be checked is checked before the tag is created.
+run-name: Release ${{ github.head_ref || inputs.version }} (${{ inputs.mode || 'publish' }})
 
 on:
+  pull_request:
+    types: [closed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       version:
         description: Current or newer version to release (e.g. 1.60.0)
         required: true
         type: string
-      dry_run:
-        description: Dry run (verify, build and check credentials, but publish nothing)
-        type: boolean
-        default: true
+      mode:
+        description: Release action
+        type: choice
+        options: [dry-run, prepare, publish]
+        default: dry-run
       publish_chrome:
-        description: Upload to the Chrome Web Store and submit for review
+        description: Select Chrome (publishing defaults to both stores)
         type: boolean
         default: false
       chrome_rollout_percentage:
@@ -30,20 +25,22 @@ on:
         type: string
         default: ""
       publish_firefox:
-        description: Submit to addons.mozilla.org, including the source code
+        description: Select Firefox (publishing defaults to both stores)
         type: boolean
         default: false
 
 permissions: {}
 
 concurrency:
-  group: release
+  group: ${{ github.event_name == 'pull_request' && (!github.event.pull_request.merged || !startsWith(github.head_ref, 'release/v') || github.event.pull_request.head.repo.full_name != github.repository) && github.run_id || 'release' }}
   cancel-in-progress: false
 
 env:
   NODE_VERSION: "24"
   RELEASE_VERSION: ${{ inputs.version }}
-  DRY_RUN: ${{ inputs.dry_run }}
+  RELEASE_BRANCH: ${{ github.head_ref }}
+  MERGED_COMMIT: ${{ github.event.pull_request.merge_commit_sha }}
+  DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.mode != 'publish' }}
   PUBLISH_CHROME: ${{ inputs.publish_chrome }}
   PUBLISH_FIREFOX: ${{ inputs.publish_firefox }}
   ROLLOUT: ${{ inputs.chrome_rollout_percentage }}
@@ -53,19 +50,53 @@ defaults:
     working-directory: extension
 
 jobs:
+  prepare:
+    if: inputs.mode == 'prepare' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
+          fetch-depth: 0
+          token: ${{ secrets.RELEASE_PR_TOKEN }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          package-manager-cache: false
+      - run: npm run release -- "$RELEASE_VERSION" --prepare
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_PR_TOKEN }}
+          GIT_CONFIG_COUNT: "2"
+          GIT_CONFIG_KEY_0: user.name
+          GIT_CONFIG_VALUE_0: github-actions[bot]
+          GIT_CONFIG_KEY_1: user.email
+          GIT_CONFIG_VALUE_1: 41898282+github-actions[bot]@users.noreply.github.com
+
   preflight:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && inputs.mode != 'prepare' && github.ref == 'refs/heads/main') ||
+      (github.event.pull_request.merged && github.event.pull_request.head.repo.full_name == github.repository &&
+       startsWith(github.head_ref, 'release/v'))
     name: Preflight
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: release
     permissions:
       contents: read
+      pull-requests: read
     outputs:
+      chrome: ${{ steps.version.outputs.chrome }}
+      firefox: ${{ steps.version.outputs.firefox }}
+      publish: ${{ steps.version.outputs.publish }}
       tag: ${{ steps.version.outputs.tag }}
       prepared_commit: ${{ steps.version.outputs.prepared_commit }}
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
           fetch-depth: 0
           persist-credentials: false
 
@@ -78,6 +109,7 @@ jobs:
         id: version
         env:
           RELEASE_STAGE: preflight
+          GH_TOKEN: ${{ github.token }}
           GIT_CONFIG_COUNT: "2"
           GIT_CONFIG_KEY_0: user.name
           GIT_CONFIG_VALUE_0: github-actions[bot]
@@ -112,6 +144,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
           persist-credentials: false
 
       - uses: actions/setup-node@v7
@@ -143,26 +176,23 @@ jobs:
   github-release:
     name: Tag and GitHub release
     needs: [preflight, build]
-    if: ${{ !inputs.dry_run }}
+    if: needs.preflight.outputs.publish == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: write
+      pull-requests: read
     steps:
       - uses: actions/checkout@v7
         with:
-          persist-credentials: true
+          ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
 
       - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           package-manager-cache: false
-
-      - uses: actions/download-artifact@v8
-        if: needs.preflight.outputs.prepared_commit
-        with:
-          name: prepared-commit
-          path: ${{ runner.temp }}
 
       - uses: actions/download-artifact@v8
         with:
@@ -172,14 +202,13 @@ jobs:
       - run: npm run release
         env:
           RELEASE_STAGE: github
-          PREPARED_COMMIT: ${{ needs.preflight.outputs.prepared_commit }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
 
   chrome-web-store:
     name: Chrome Web Store
     needs: [preflight, github-release]
-    if: ${{ inputs.publish_chrome && !inputs.dry_run }}
+    if: needs.preflight.outputs.chrome == 'true' && needs.preflight.outputs.publish == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: release
@@ -188,6 +217,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
           persist-credentials: false
 
       - uses: actions/setup-node@v7
@@ -212,7 +242,7 @@ jobs:
   firefox-add-ons:
     name: addons.mozilla.org
     needs: [preflight, github-release]
-    if: ${{ inputs.publish_firefox && !inputs.dry_run }}
+    if: needs.preflight.outputs.firefox == 'true' && needs.preflight.outputs.publish == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: release
@@ -221,6 +251,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
           persist-credentials: false
 
       - uses: actions/setup-node@v7

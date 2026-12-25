@@ -1,24 +1,22 @@
 # Releasing
 
-Run the release locally or start **Actions → Release → Run workflow**. Both use `npm run release` in `extension/`. Actions starts only on manual dispatch. Local releases need no Actions setup.
+## Preview, prepare and merge
 
-## Choose a version
+Collect user-facing changes in `extension/release-notes/unreleased.md` as PRs land. Keep the `# Unreleased` heading and group bullets under headings such as `## Fixed`. The update page renders Markdown, escapes raw HTML and disables embedded images.
 
-Collect user-facing changes in `extension/release-notes/unreleased.md` as PRs land. Keep the `# Unreleased` heading and group bullets under headings such as `## Fixed`. Use Markdown for links, emphasis and code. The update page escapes raw HTML and disables embedded images.
-
-Give `npm run release` or Actions the exact target version. A newer version automatically runs preparation. The current version reuses its existing notes and leaves the draft alone. Older versions are rejected.
-
-### Optional preparation PR
-
-If branch protection requires a PR, or you want to review the version bump separately, run this from `extension/` on a clean release branch.
+Run these commands from `extension/` with the exact target version.
 
 ```sh
-npm run release:prepare -- 1.60.0
+npm run release -- 1.60.0
+npm run release -- 1.60.0 --prepare
 ```
 
-The command infers patch, minor or major from the first changed version component. It updates the package and lockfile, moves everything below `# Unreleased` into `release-notes/v1.60.0.md`, resets the draft to its heading and commits those four files locally. It rejects empty notes, existing versions and downgrades. It does not push, tag or publish.
+1. **Preview**. The first command is a dry run. It prepares a newer version in a temporary checkout or reuses the current version and its notes. Review the output described below.
+2. **Prepare**. Start from a clean `main` matching `origin/main`. The second command creates `release/v1.60.0`, updates the package and lockfile, promotes the draft to `release-notes/v1.60.0.md`, resets the draft to its heading and commits the four files. It pushes only the release branch and opens a PR against `main`. Git push access and an authenticated GitHub CLI are required. The branch stays checked out locally.
+3. **Review**. CI runs its normal checks and a release dry run with a test endpoint and no store credentials. Download the `release-preview` artifact to inspect the proposed packages.
+4. **Merge to publish**. Merging is the final approval. The Release workflow verifies the exact merged commit, creates the GitHub release and submits to Chrome and Firefox in parallel. Keep the preparation commit intact or use a squash merge so that the merge commit increases the version relative to its first parent.
 
-Review the commit, run `npm run verify`, and merge it into `main` before publishing. The same versioned Markdown supplies GitHub, Firefox and the page that opens after an extension update. Both browser build checks verify that page against the Markdown.
+The standalone `npm run release:prepare -- 1.60.0` remains available to create only a local commit. Use the exact release branch name above if opening the PR by hand.
 
 ## Run locally
 
@@ -48,38 +46,25 @@ A dry run snapshots tracked files and non-ignored untracked files into a tempora
 
 Add `--chrome` or `--firefox` to check credentials without uploading. Both dry runs and publishing require a nonblank value for every key in `.env.example`.
 
-To publish, start with a clean `main` matching `origin/main`. This example prepares the version if needed, verifies the packages, pushes any preparation commit to `main`, creates the GitHub release and submits to both stores. Direct preparation requires Git author information and permission to push to `main`. If direct pushes are blocked, use the preparation PR above.
+## Manual publishing and recovery
 
-```sh
-npm run release -- 1.60.0 --publish --chrome --firefox
-```
+Use `npm run release -- 1.60.0 --publish` only if automatic publication did not complete and no tag or GitHub release exists. Start on clean, up-to-date `main` at the release merge commit. Avoid concurrent manual and automatic runs.
 
-Omit either store flag to skip that store. With only `--publish`, the script creates the GitHub release and tag. Use `--chrome --rollout 25` for a partial rollout if eligible. Avoid running local and remote releases concurrently.
+Both paths require a merged PR from this repository's `release/vX.Y.Z` branch into `main` at the exact commit being published. The package version must increase, match the branch and lockfile, have nonempty versioned notes and be newer than existing release tags. The checks run again before creating the GitHub release. Publishing never prepares a version or pushes to `main`.
+
+Publishing defaults to both stores. To select a single store manually, pass only `--chrome` or `--firefox`. Use `--chrome --rollout 25` for an eligible partial Chrome rollout. The GitHub release includes both ZIPs regardless of store selection.
 
 ## Run in Actions
 
-Configure the secrets below, select `main` and enter the version. Keep **Dry run** selected first. Download the packages from the run to try them. To publish, start a new run with **Dry run** cleared and select the desired stores. GitHub provides the token for creating the release.
+Open **Actions → Release → Run workflow** on `main`, enter the target version and choose a mode.
 
-| Input                       | Default | Meaning                                                                                 |
-| --------------------------- | ------- | --------------------------------------------------------------------------------------- |
-| `version`                   |         | Current or newer extension version                                    |
-| `dry_run`                   | on      | Publish nothing                                                                         |
-| `publish_chrome`            | off     | Upload to the Chrome Web Store and submit for review. It goes live when it is approved. |
-| `chrome_rollout_percentage` | empty   | Publish to this share of Chrome users. See the note below.                              |
-| `publish_firefox`           | off     | Submit to addons.mozilla.org together with the source code archive                      |
-
-## Shared steps
-
-1. Preflight prepares a newer version and checks the version, lockfile, notes, tags and selected store credentials.
-2. The build runs `npm ci`, `npm run verify`, production configuration checks and a second Firefox lint with the pinned release version of web-ext. It packages both builds and the committed source for Mozilla. The archived `extension/.env` contains exactly the public settings declared in `.env.example` and used for the build.
-3. Publishing pushes a new preparation commit if needed, creates the tag on the verified commit and attaches both browser ZIPs and the release notes to the GitHub release.
-4. Chrome uploads the ZIP and submits for review. Firefox submits the same build attached to GitHub plus the source archive and notes. Neither waits for review.
-
-Actions passes the exact preparation commit between jobs in a Git bundle, keeps the packages for 30 days and can submit to both stores in parallel. Locally the stages run in order and stop at the first failure.
+- `dry-run` is the default. It checks selected credentials and keeps packages for 30 days. Extract a browser ZIP to open `pages/update/update.html`.
+- `prepare` opens the release PR. Configure `RELEASE_PR_TOKEN` in the release environment for this mode only. Use a fine-grained token scoped to this repository with read and write access to contents and pull requests so the PR triggers CI. Local PR creation and automatic publication do not require this secret.
+- `publish` runs the manual recovery flow above. Leaving both store selections blank publishes to both.
 
 ## If something fails
 
-- **Preparation or build failure**. A local publish can leave a preparation commit on your branch. Review and push it or merge it through a PR, then retry with the same version from up-to-date `main`. A failed push stops the release before tagging or store uploads.
+- **Preparation or build failure**. If the branch was pushed but PR creation failed, open a PR from that branch. If a merged release fails before tagging, fix the cause and rerun the failed jobs on that merge.
 - **A store fails after the GitHub release**. In Actions fix the cause and use **Re-run failed jobs** on that run. Locally submit any remaining stores by hand using the saved packages in `extension/dist/release/`. Keep the source ZIP for Mozilla. Do not recreate the tag.
 - **Chrome: the upload worked, but submitting failed**: the package is a draft in the developer dashboard. Submit it there. A re-run would be rejected, because that version is already uploaded.
 - A version that has a tag is released. Do not reuse its number, release the fix as the next version.
@@ -91,7 +76,7 @@ Actions passes the exact preparation commit between jobs in a Git bundle, keeps 
 1. Create an environment named `release` under **Settings → Environments**. Under **Deployment branches and tags** choose **Selected branches and tags** and add `main`.
 2. Add the secrets below as **environment secrets** of `release`, not as repository secrets. This limits access to jobs using that environment on `main`.
 
-Do not add required reviewers to the environment, unless you want to approve each of the four jobs that use it.
+Leave required reviewers off the environment to use the PR merge as the final approval.
 
 ### Credentials for both paths
 

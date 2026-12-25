@@ -20,7 +20,38 @@ describe("extension release", () => {
       "preflight",
       "build",
     ])
-    expect(releasePlan([version, "--publish"], {}).steps).toEqual(["preflight", "build", "github"])
+    expect(releasePlan([version, "--publish"], {}).steps).toEqual([
+      "preflight",
+      "build",
+      "github",
+      "chrome",
+      "firefox",
+    ])
+  })
+
+  it("only creates a PR with an explicit prepare flag", () => {
+    expect(releasePlan([version], {}).steps).toEqual(["preflight", "build"])
+    expect(releasePlan([version, "--prepare"], {}).steps).toEqual(["prepare"])
+    expect(() => releasePlan([version, "--prepare", "--publish"], {})).toThrow(/prepare/)
+  })
+
+  it("publishes both stores on merge and accepts a single explicit store for recovery", () => {
+    const merged = { GITHUB_ACTIONS: "true", RELEASE_BRANCH: "release/v1.60.0", DRY_RUN: "false" }
+    for (const stage of ["chrome", "firefox"]) {
+      expect(releasePlan([], { ...merged, RELEASE_STAGE: stage })).toMatchObject({
+        version,
+        publish: true,
+        chrome: true,
+        firefox: true,
+        steps: [stage],
+      })
+    }
+    expect(releasePlan([version, "--publish", "--firefox"], {}).steps).toEqual([
+      "preflight",
+      "build",
+      "github",
+      "firefox",
+    ])
   })
 
   it("runs the same steps and rollout locally and across Actions jobs", () => {

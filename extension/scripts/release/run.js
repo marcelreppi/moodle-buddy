@@ -10,7 +10,7 @@ const { prepareRelease } = require("./prepare")
 const SOURCE = path.resolve(__dirname, "../..")
 const WEB_EXT = "web-ext@10.8.0"
 const CHROME_ID = "nomahjpllnbcpbggnpiehiecfbjmcaeo"
-const MAIN = "refs/heads/main"
+const { openReleasePR, checkPublication, REPOSITORY } = require("./pull-request")
 
 function run(command, args, env = {}, cwd = process.cwd()) {
   execFileSync(command, args, { cwd, env: { ...process.env, ...env }, stdio: "inherit" })
@@ -66,13 +66,14 @@ function release(config, root) {
   const zip = (target) => path.join(packages, `moodle-buddy-${target}-${tag}.zip`)
   const base = git("rev-parse", "HEAD")
   let commit = base
-  if (stage === "build" || stage === "github") {
+  if (!publish && stage === "build") {
     commit = checkoutPreparedCommit(base)
   }
   const env = releaseCredentials(SOURCE, process.env)
   const needsBuildSettings = config.steps.includes("preflight") || config.steps.includes("build")
   const settings = needsBuildSettings ? extensionEnvironment(SOURCE, process.env) : undefined
-  const githubEnv = env.GH_TOKEN ? { GH_TOKEN: env.GH_TOKEN } : {}
+  const githubEnv = { GH_REPO: REPOSITORY }
+  if (env.GH_TOKEN) githubEnv.GH_TOKEN = env.GH_TOKEN
   const chromeEnv = { CWS_EXTENSION_ID: CHROME_ID }
   for (const key of [
     "CWS_PUBLISHER_ID",
@@ -87,19 +88,17 @@ function release(config, root) {
 
   function preflight() {
     if (git("status", "--porcelain")) throw new Error("Release requires a clean working tree")
-    if (publish) {
-      const ref = stage ? process.env.GITHUB_REF : git("symbolic-ref", "HEAD")
-      if (ref !== MAIN) throw new Error("Publish from main only")
-      if (!stage) {
-        const [remoteCommit] = git("ls-remote", "--exit-code", "origin", MAIN).split("\t")
-        if (remoteCommit !== commit) throw new Error("HEAD must match origin/main")
-        run("gh", ["auth", "status", "--active"], githubEnv)
-      }
-    }
-    commit = prepareIfNeeded(root, version, base, stage)
+    if (!publish) commit = prepareIfNeeded(root, version, base, stage)
     run("node", ["scripts/release/preflight.js", version, ...(publish ? [] : ["--dry-run"])])
+    if (publish) checkPublication(commit, version, githubEnv)
     if (chrome) run("node", ["scripts/release/chrome-web-store.js", "check"], chromeEnv)
     if (firefox) run("node", ["scripts/release/amo-check.js"], firefoxEnv)
+    if (stage) {
+      fs.appendFileSync(
+        process.env.GITHUB_OUTPUT,
+        `publish=${publish}\nchrome=${chrome}\nfirefox=${firefox}\n`
+      )
+    }
   }
 
   function build() {
@@ -130,9 +129,9 @@ function release(config, root) {
   }
 
   function githubRelease() {
-    if (commit !== base) {
-      run("git", ["push", "origin", `${commit}:${MAIN}`])
-    }
+    if (git("rev-parse", "HEAD") !== commit) throw new Error("HEAD changed before publishing")
+    run("node", ["scripts/release/preflight.js", version])
+    checkPublication(commit, version, githubEnv)
     run(
       "gh",
       [
@@ -197,6 +196,7 @@ function release(config, root) {
   }
 
   const actions = {
+    prepare: () => openReleasePR(root, version, githubEnv),
     preflight,
     build,
     github: githubRelease,
@@ -208,7 +208,7 @@ function release(config, root) {
 
 try {
   const config = releasePlan(process.argv.slice(2), process.env)
-  if (config.publish || config.stage) {
+  if (config.prepare || config.publish || config.stage) {
     release(config, SOURCE)
   } else {
     inTemporaryDirectory((directory) => {

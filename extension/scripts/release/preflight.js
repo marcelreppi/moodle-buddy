@@ -41,7 +41,7 @@ function listTags() {
       if (tag) tags.add(tag)
     }
   } catch (error) {
-    warnings.push(
+    softError(
       `Could not read tags from origin, only local tags were checked (${error.message.split("\n")[0]})`
     )
   }
@@ -70,7 +70,7 @@ const tag = `v${version}`
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"))
 if (pkg.version !== version) {
   errors.push(
-    `package.json is at version ${pkg.version}, but ${version} was requested. Bump the version on main first.`
+    `package.json is at version ${pkg.version}, but ${version} was requested. Merge the matching release PR first.`
   )
 }
 

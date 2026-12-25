@@ -5,6 +5,7 @@ function options(args, env) {
     args,
     allowPositionals: true,
     options: {
+      prepare: { type: "boolean" },
       publish: { type: "boolean" },
       chrome: { type: "boolean" },
       firefox: { type: "boolean" },
@@ -14,7 +15,9 @@ function options(args, env) {
   if (env.GITHUB_ACTIONS === "true" && env.RELEASE_STAGE) {
     return {
       stage: env.RELEASE_STAGE,
-      version: env.RELEASE_VERSION,
+      version: env.RELEASE_BRANCH
+        ? env.RELEASE_BRANCH.replace(/^release\/v/, "")
+        : env.RELEASE_VERSION,
       publish: env.DRY_RUN === "false",
       chrome: env.PUBLISH_CHROME === "true",
       firefox: env.PUBLISH_FIREFOX === "true",
@@ -23,7 +26,7 @@ function options(args, env) {
   }
   if (positionals.length !== 1) {
     throw new Error(
-      "Usage: npm run release -- X.Y.Z [--publish] [--chrome] [--rollout N] [--firefox]"
+      "Usage: npm run release -- X.Y.Z [--prepare | --publish] [--chrome] [--rollout N] [--firefox]"
     )
   }
   return { ...values, version: positionals[0] }
@@ -31,12 +34,19 @@ function options(args, env) {
 
 function releasePlan(args, env) {
   const config = options(args, env)
-  const { version, chrome, firefox, publish, rollout, stage } = config
+  const { version, prepare, publish, rollout, stage } = config
+  if (prepare && (publish || config.chrome || config.firefox || rollout)) {
+    throw new Error("--prepare cannot be combined with publishing or store flags")
+  }
+  const bothStores = publish && !config.chrome && !config.firefox
+  const chrome = bothStores || config.chrome
+  const firefox = bothStores || config.firefox
   if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error("Expected version X.Y.Z")
   if (rollout && (!chrome || !/^([1-9]\d?|100)$/.test(rollout))) {
     throw new Error("Rollout requires Chrome and a whole number from 1 to 100")
   }
 
+  if (prepare) return { ...config, steps: ["prepare"] }
   const steps = ["preflight", "build"]
   if (publish) {
     steps.push("github")
@@ -44,7 +54,7 @@ function releasePlan(args, env) {
     if (firefox) steps.push("firefox")
   }
   if (stage && !steps.includes(stage)) throw new Error(`Unexpected release stage: ${stage}`)
-  return { ...config, steps: stage ? [stage] : steps }
+  return { ...config, chrome, firefox, steps: stage ? [stage] : steps }
 }
 
 module.exports = { releasePlan }
