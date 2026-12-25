@@ -128,6 +128,44 @@ test.describe("expired Moodle session", () => {
     await expect(popup.unsupportedView).toBeVisible()
     await expect(popup.backgroundScanLoginHint).toBeHidden()
   })
+
+  test("removes the warning when background scanning is switched off", async ({ extension }) => {
+    const loginPage = await extension.openMoodlePage(UNSUPPORTED_MOODLE_PAGE)
+    await loginPage.bringToFront()
+    await expect.poll(() => extension.badgeText()).toBe(LOGIN_REQUIRED_BADGE)
+
+    await extension.setOptions({ enableBackgroundScanning: false })
+
+    await expect.poll(() => extension.badgeText()).toBe(UPDATES_BEFORE_LOGOUT.toString())
+    expect(await extension.badgeColor()).toEqual(DEFAULT_BADGE_COLOR)
+    expect((await extension.storage()).backgroundScanNeedsLogin).toBe(false)
+
+    const otherWebsite = await extension.context.newPage()
+    await otherWebsite.goto(EXTERNAL_ORIGIN)
+    await extension.waitForContentScript(otherWebsite)
+    await otherWebsite.bringToFront()
+    await expect.poll(() => extension.badgeText()).toBe(UPDATES_BEFORE_LOGOUT.toString())
+    const popup = await extension.openPopup(otherWebsite)
+    await expect(popup.unsupportedView).toBeVisible()
+    await expect(popup.backgroundScanLoginHint).toBeHidden()
+  })
+
+  test("does not warn when background scanning is switched off", async ({ extension, moodle }) => {
+    const courseRequests = moodle.requestsTo(COURSE_PATH).length
+    await extension.setOptions({ enableBackgroundScanning: false })
+
+    const loginPage = await extension.openMoodlePage(UNSUPPORTED_MOODLE_PAGE)
+    await loginPage.bringToFront()
+    await loginPage.waitForTimeout(1500)
+
+    expect(moodle.requestsTo(COURSE_PATH)).toHaveLength(courseRequests)
+    expect(await extension.badgeText()).toBe(UPDATES_BEFORE_LOGOUT.toString())
+    expect(await extension.badgeColor()).toEqual(DEFAULT_BADGE_COLOR)
+    expect((await extension.storage()).backgroundScanNeedsLogin).toBeFalsy()
+    const popup = await extension.openPopup(loginPage)
+    await expect(popup.unsupportedView).toBeVisible()
+    await expect(popup.backgroundScanLoginHint).toBeHidden()
+  })
 })
 
 test("skips a course that leads to another page than the login page", async ({
