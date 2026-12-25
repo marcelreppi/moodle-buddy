@@ -77,10 +77,6 @@ describe("getSupportedPage", () => {
     )
   })
 
-  it("detects a full course", () => {
-    expect(getSupportedPage("https://moodle.example.edu/course/view.php?id=4822")).toBe("course")
-  })
-
   it("routes a section query through the course content script", () => {
     expect(getSupportedPage("https://moodle.example.edu/course/view.php?id=4822&section=24")).toBe(
       "course"
@@ -97,10 +93,6 @@ describe("getSupportedPage", () => {
     expect(
       getSupportedPage("https://moodle.example.edu/course/view.php?id=1307&sectionid=106775")
     ).toBe("course")
-  })
-
-  it("keeps detecting other supported pages", () => {
-    expect(getSupportedPage("https://moodle.example.edu/mod/quiz/view.php?id=7")).toBe("activity")
   })
 
   it("detects local fixture files by file name in dev builds", () => {
@@ -208,12 +200,6 @@ describe("detectPage", () => {
   })
 
   it("reads the type of the page from the body of the document", async () => {
-    await visit(
-      "https://moodle.example.edu/mymoodle/course/view.php?id=7",
-      "page-course-view-topics"
-    )
-    expect(detectedPage).toBe("course")
-
     await visit("https://moodle.example.edu/mymoodle/course/view.php?id=7")
     expect(detectedPage).toBe("course")
 

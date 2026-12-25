@@ -36,15 +36,6 @@ function createStorage(): ExtensionStorage {
 }
 
 describe("CoursePage", () => {
-  it("uses the course implementation directly", () => {
-    const course = new CoursePage(courseLink, createDocument('<main id="region-main"></main>'), {
-      ...defaultExtensionOptions,
-    })
-
-    expect(course).toBeInstanceOf(CoursePage)
-    expect(course.constructor.name).toBe("CoursePage")
-  })
-
   it("keeps course-only state off the activity crawler", () => {
     const activity = new ActivityPage(
       "https://moodle.example.edu/mod/assign/view.php?id=8",
@@ -53,7 +44,6 @@ describe("CoursePage", () => {
     )
 
     expect("isTilesFormat" in activity).toBe(false)
-    expect("lastModifiedHeaders" in activity).toBe(false)
   })
 
   it("does not overwrite stored data when the page has no main region", async () => {

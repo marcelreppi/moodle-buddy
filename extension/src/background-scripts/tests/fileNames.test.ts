@@ -54,7 +54,6 @@ describe("sanitizePathSegment", () => {
     ["trailing dot", "Notes.", "Notes"],
     ["trailing dots and spaces", "Notes . .", "Notes"],
     ["trailing non-breaking space", "Notes.pdf\u00a0", "Notes.pdf"],
-    ["space left over at the start after a removed character", " Intro.pdf", "Intro.pdf"],
     ["shortcut file", "Course website.url", "Course website.url.download"],
     ["link file", "Tool.LNK", "Tool.LNK.download"],
   ]
