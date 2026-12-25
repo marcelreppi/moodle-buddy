@@ -1,16 +1,6 @@
+import { getOrigin, parseURL } from "./url"
+
 const loginPathRegex = /\/(login|auth)\//i
-
-function parseURL(url: string): URL | undefined {
-  try {
-    return new URL(url)
-  } catch {
-    return undefined
-  }
-}
-
-export function getOrigin(url: string): string {
-  return parseURL(url)?.origin ?? ""
-}
 
 export function isLoginPage(url: string, moodleURL: string): boolean {
   const response = parseURL(url)
