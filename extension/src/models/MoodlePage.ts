@@ -5,6 +5,7 @@ import {
   FileResource,
   FolderResource,
   Resource,
+  SupportedPage,
 } from "types"
 import { type FileType, getFileTypeOfFileName, getFileTypeOfMoodleIcon } from "@shared/fileTypes"
 import * as parser from "@shared/parser"
@@ -27,7 +28,8 @@ import {
 
 const courseURLRegex = getURLRegex("course")
 
-class MoodlePage {
+abstract class MoodlePage {
+  abstract readonly pageType: SupportedPage
   link: string
   HTMLDocument: Document
   mainHTML: HTMLElement | null

@@ -256,8 +256,9 @@ for (const version of capturedVersions()) {
               })
             )
 
-            check(page, "page type", () => {
+            check(page, "page type", async () => {
               expect(parsedPage().querySelector("#region-main")).not.toBeNull()
+              expect((await model()).pageType).toBe("course")
               expect(getSupportedPage(urlOf(page))).toBe("course")
               expect(getPageFromBodyId(parsedPage().body.id)).toBe("course")
             })
@@ -457,7 +458,8 @@ for (const version of capturedVersions()) {
               })
             )
 
-            check(page, "page type", () => {
+            check(page, "page type", async () => {
+              expect((await model()).pageType).toBe("course")
               expect(getSupportedPage(urlOf(page))).toBe("course")
               expect(getPageFromBodyId(parse(html).body.id)).toBe("course")
             })
@@ -561,7 +563,8 @@ for (const version of capturedVersions()) {
               )
             )
 
-            check(page, "page type", () => {
+            check(page, "page type", async () => {
+              expect((await model()).pageType).toBe(pageType)
               const document = parse(html)
               const seeded = seededModule(manifest, "topics", module)
               expect(document.querySelector("#region-main")).not.toBeNull()

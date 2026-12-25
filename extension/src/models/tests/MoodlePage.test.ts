@@ -6,7 +6,11 @@ import { ExtensionStorage } from "types"
 import MoodlePage from "../MoodlePage"
 import { createMemoryPageStorage } from "../../tracking/tests/memoryPageStorage"
 
-class CustomSectionPage extends MoodlePage {
+class TestPage extends MoodlePage {
+  readonly pageType = "course"
+}
+
+class CustomSectionPage extends TestPage {
   protected getSectionName(): string {
     return "Overridden section"
   }
@@ -71,7 +75,7 @@ describe("MoodlePage", () => {
         </main></body></html>
       `)
       const options = { ...defaultExtensionOptions, downloadFolderAsZip: false }
-      const page = new MoodlePage(
+      const page = new TestPage(
         `${origin}/course/view.php?id=42`,
         document as unknown as Document,
         options
@@ -110,7 +114,7 @@ describe("MoodlePage", () => {
       const { document } = parseHTML(
         `<html><body><main id="region-main">${body}</main></body></html>`
       )
-      const page = new MoodlePage(link, document as unknown as Document, {
+      const page = new TestPage(link, document as unknown as Document, {
         ...defaultExtensionOptions,
       })
       await page.scan(createMemoryPageStorage(createStorage()))
@@ -301,7 +305,7 @@ describe("MoodlePage", () => {
           </li>
         </main></body></html>
       `)
-      return new MoodlePage(`${origin}/course/view.php?id=42`, document as unknown as Document, {
+      return new TestPage(`${origin}/course/view.php?id=42`, document as unknown as Document, {
         ...options,
       })
     }

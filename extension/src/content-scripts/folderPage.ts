@@ -9,7 +9,7 @@ async function initFolderPage() {
   const folderLink = parsePageLink(location.href)
   const folder = new FolderPage(folderLink, document, options)
 
-  initMoodlePage(folder, "folder")
+  initMoodlePage(folder)
 }
 
 if (checkForMoodle()) {

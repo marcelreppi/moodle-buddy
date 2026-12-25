@@ -1,11 +1,5 @@
 import MoodlePage from "@/models/MoodlePage"
-import {
-  CourseCrawlMessage,
-  DownloadMessage,
-  Message,
-  PageScanResultMessage,
-  SupportedPage,
-} from "@/types"
+import { CourseCrawlMessage, DownloadMessage, Message, PageScanResultMessage } from "@/types"
 import { COMMANDS } from "@shared/constants"
 import { getCourseDownloadId, sendLog, updateIconFromCourses } from "@shared/helpers"
 import { getMoodleDiagnostics } from "@shared/moodleDiagnostics"
@@ -20,10 +14,10 @@ function sendScanResults(page: MoodlePage) {
 }
 
 /**
- * Scans a course, section or activity page and answers the popup's commands for it: sending
+ * Scans a Moodle page and answers the popup's commands for it: sending
  * scan results, marking files as seen and downloading selected files.
  */
-function initMoodlePage(page: MoodlePage, pageType: NonNullable<SupportedPage>) {
+function initMoodlePage(page: MoodlePage) {
   let initialScanCompleted = false
 
   // Initial scan
@@ -37,7 +31,7 @@ function initMoodlePage(page: MoodlePage, pageType: NonNullable<SupportedPage>) 
     })
     .catch((err) => {
       logger.error(err)
-      sendLog({ errorMessage: err.message, url: location.href, page: pageType })
+      sendLog({ errorMessage: err.message, url: location.href, page: page.pageType })
       chrome.runtime.sendMessage({
         command: COMMANDS.ERROR_VIEW,
       } satisfies Message)

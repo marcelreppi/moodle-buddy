@@ -18,7 +18,7 @@ async function initCoursePage() {
     ? new SectionPage(parsePageLink(location.href), document, options)
     : new CoursePage(parseCourseLink(location.href), document, options)
 
-  initMoodlePage(course, "course")
+  initMoodlePage(course)
 }
 
 const isMoodlePage = checkForMoodle()
