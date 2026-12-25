@@ -103,6 +103,51 @@ test.describe("course page", () => {
     expect(await popup.listedFolders()).toEqual([])
   })
 
+  test("selects only the listed files with All after a search", async ({ extension }) => {
+    const page = await extension.openMoodlePage(COURSE)
+    const popup = await extension.openPopup(page)
+    await popup.waitForScan()
+    await popup.openDetailedSelection()
+
+    await popup.searchField.fill("lecture")
+    await popup.selectAllListedResources()
+    await popup.download()
+
+    await extension.expectDownloads([
+      "Marine Biology 101/Lecture 1 slides.pdf",
+      "Marine Biology 101/Lecture 2 slides.pdf",
+    ])
+  })
+
+  test("selects a file although the mouse moves a little during the click", async ({
+    extension,
+  }) => {
+    const page = await extension.openMoodlePage(COURSE)
+    const popup = await extension.openPopup(page)
+    await popup.waitForScan()
+    await popup.openDetailedSelection()
+
+    await popup.clickResourceWithUnsteadyHand("Tide table")
+
+    expect(await popup.isResourceSelected("Tide table")).toBe(true)
+  })
+
+  test("selects the files that the pressed mouse is dragged over", async ({ extension }) => {
+    const page = await extension.openMoodlePage(COURSE)
+    const popup = await extension.openPopup(page)
+    await popup.waitForScan()
+    await popup.openDetailedSelection()
+
+    await popup.dragOverResources("Course syllabus", "Plankton diagram")
+    await popup.download()
+
+    await extension.expectDownloads([
+      "Marine Biology 101/Course syllabus.pdf",
+      "Marine Biology 101/Lecture 1 slides.pdf",
+      "Marine Biology 101/Plankton diagram.png",
+    ])
+  })
+
   test("stores the file type that Moodle shows as an icon with every file", async ({
     extension,
   }) => {
