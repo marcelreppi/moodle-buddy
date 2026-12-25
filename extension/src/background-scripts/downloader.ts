@@ -40,7 +40,8 @@ import {
 } from "./fileNames"
 import { sendLog, sendDownloadData } from "./tracker"
 import logger from "@shared/logger"
-import { getOrigin, isLoginPage } from "@shared/loginPage"
+import { isLoginPage } from "@shared/loginPage"
+import { getOrigin } from "@shared/url"
 import { COMMANDS } from "@shared/constants"
 
 let downloaders: Record<number, Downloader> = {}

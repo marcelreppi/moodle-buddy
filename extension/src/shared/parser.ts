@@ -1,6 +1,7 @@
 import { ExtensionOptions } from "types"
 import { UNKNOWN_FILENAME } from "./constants"
 import { getURLRegex } from "./regexHelpers"
+import { parseURL } from "./url"
 import logger from "./logger"
 
 export function checkForMoodle(): boolean {
@@ -242,14 +243,6 @@ export function parsePageLink(href: string): string {
 
   const query = params.toString()
   return `${url.origin}${url.pathname}${query ? `?${query}` : ""}`
-}
-
-function parseURL(href: string | null | undefined): URL | undefined {
-  try {
-    return href ? new URL(href) : undefined
-  } catch {
-    return undefined
-  }
 }
 
 const SITE_COURSE_ID = 1
