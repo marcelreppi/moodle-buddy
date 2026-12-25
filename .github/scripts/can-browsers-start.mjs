@@ -1,37 +1,51 @@
+// @ts-check
 /**
- * Exits with 0 if every given Playwright browser starts on this machine, with 1 otherwise.
- *
  * Usage, from a directory that has @playwright/test installed:
  *   node can-browsers-start.mjs <chromium|firefox|webkit>[:channel] ...
  *
- * CI uses it to skip `playwright install-deps` (an apt-get run of 10 to 30 seconds) on runner
- * images that already ship the system packages. If a browser does not start, the workflow
- * installs the packages as before.
+ * CI only runs `playwright install-deps` (apt-get) if this exits with a failure.
  */
 import { createRequire } from "node:module"
 import path from "node:path"
 
+/** @typedef {{ launch(options: { channel?: string }): Promise<{ close(): Promise<void> }> }} BrowserType */
+/** @typedef {{ browser: string, startError?: string }} StartAttempt */
+
 const CHANNEL_SEPARATOR = ":"
+const EXIT_CODE_ALL_BROWSERS_START = 0
 const EXIT_CODE_BROWSER_DOES_NOT_START = 1
 
 const requireFromWorkingDirectory = createRequire(path.join(process.cwd(), "package.json"))
+/** @type {Record<string, BrowserType>} */
 const playwright = requireFromWorkingDirectory("@playwright/test")
 
-async function canBrowserStart(browser) {
+/**
+ * @param {string} browser
+ * @returns {Promise<StartAttempt>}
+ */
+async function attemptStart(browser) {
   const [browserName, channel] = browser.split(CHANNEL_SEPARATOR)
   try {
     const instance = await playwright[browserName].launch({ channel })
     await instance.close()
-    console.log(`${browser} starts`)
-    return true
+    return { browser }
   } catch (error) {
-    console.log(`${browser} does not start: ${error.message}`)
-    return false
+    return { browser, startError: String(error) }
   }
 }
 
-const browsers = process.argv.slice(2)
-const startResults = await Promise.all(browsers.map(canBrowserStart))
-const canAllBrowsersStart = browsers.length > 0 && startResults.every(Boolean)
+/** @param {StartAttempt} attempt */
+function describeAttempt({ browser, startError }) {
+  if (startError) {
+    return `${browser} does not start: ${startError}`
+  }
+  return `${browser} starts`
+}
 
-process.exit(canAllBrowsersStart ? 0 : EXIT_CODE_BROWSER_DOES_NOT_START)
+const browsers = process.argv.slice(2)
+const attempts = await Promise.all(browsers.map(attemptStart))
+console.log(attempts.map(describeAttempt).join("\n"))
+
+const hasBrowsers = attempts.length > 0
+const canAllBrowsersStart = hasBrowsers && attempts.every((attempt) => !attempt.startError)
+process.exit(canAllBrowsersStart ? EXIT_CODE_ALL_BROWSERS_START : EXIT_CODE_BROWSER_DOES_NOT_START)
