@@ -1,12 +1,44 @@
 # Releasing
 
-Releases are made by the **Release** workflow (`.github/workflows/release.yml`). It only starts by hand and never runs on push.
+Run the release locally or start **Actions → Release → Run workflow**. Both use `npm run release` in `extension/`. Actions starts only on manual dispatch. Local releases need no Actions setup.
 
-## Release a version
+## Prepare a version
 
-1. On `main`: set the new `version` in `extension/package.json`, run `npm install` in `extension/` so that `package-lock.json` follows, and add `extension/release-notes/vX.Y.Z.md`. Wait for CI to pass.
-2. Open **Actions → Release → Run workflow** on `main` and enter the version, for example `1.60.0`. Leave **Dry run** ticked for the first run. A dry run verifies, builds and checks the store credentials. It publishes nothing. The packages are attached to the run as an artifact, so you can install and try them.
-3. Run it again with **Dry run** unticked. Tick the stores you want to upload to.
+Set the version in `extension/package.json`, run `npm install` in `extension/` to update the lockfile and add `extension/release-notes/vX.Y.Z.md`. Commit the changes and wait for CI. Publish from `main`.
+
+## Run locally
+
+Use Node.js 24, npm and Git 2.38 or newer. For publishing, sign into the GitHub CLI with `gh auth login` or set `GH_TOKEN`. Firefox submission also needs `unzip`.
+
+Keep extension settings and release credentials in separate ignored files. Copy each example only if the corresponding local file is missing.
+
+| Local file | Example | Contents |
+| --- | --- | --- |
+| `extension/.env` | [`.env.example`](../extension/.env.example) | Public extension settings including the production `API_URL` |
+| `extension/.env.release` | [`.env.release.example`](../extension/.env.release.example) | Optional `GH_TOKEN` and credentials for the selected stores |
+
+Move any existing store credentials and `GH_TOKEN` out of `.env` into `.env.release`. Use single quotes around a JSON service account key to preserve escaped newlines. Exported variables take precedence over file values. Actions reads its secrets directly and ignores both files.
+
+From a clean checkout, replace the example version with the one in package.json.
+
+```sh
+cd extension
+npm run release -- 1.60.0
+```
+
+This dry run writes packages to `extension/dist/release/`. Add `--chrome` or `--firefox` to check credentials without uploading. A dry run can build without an API URL and can use a previously released version.
+
+To publish, first make sure HEAD matches `origin/main`. This example creates the GitHub release and submits to both stores.
+
+```sh
+npm run release -- 1.60.0 --publish --chrome --firefox
+```
+
+Omit either store flag to skip that store. With only `--publish`, the script creates the GitHub release and tag. Use `--chrome --rollout 25` for a partial rollout if eligible. Avoid running local and remote releases concurrently.
+
+## Run in Actions
+
+Configure the secrets below, select `main` and enter the version. Keep **Dry run** selected first. Download the packages from the run to try them. To publish, start a new run with **Dry run** cleared and select the desired stores. GitHub provides the token for creating the release.
 
 | Input                       | Default | Meaning                                                                                 |
 | --------------------------- | ------- | --------------------------------------------------------------------------------------- |
@@ -16,35 +48,34 @@ Releases are made by the **Release** workflow (`.github/workflows/release.yml`).
 | `chrome_rollout_percentage` | empty   | Publish to this share of Chrome users. See the note below.                              |
 | `publish_firefox`           | off     | Submit to addons.mozilla.org together with the source code archive                      |
 
-## What the workflow does
+## Shared steps
 
-| Job                    | What happens                                                                                                                                                                                                                                              |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Preflight              | Checks that the version, `release-notes/vX.Y.Z.md` and a not yet existing tag `vX.Y.Z` line up, that the run is on `main`, that the secrets for the selected stores exist and that the store credentials work (read only).                                |
-| Verify and build       | `npm ci`, writes `extension/.env` from the `EXTENSION_API_URL` secret, runs `npm run verify`, lints the Firefox build with the current `web-ext`, and packages the Chrome zip, the Firefox zip and the source code zip for the addons.mozilla.org review. |
-| Tag and GitHub release | Creates the tag `vX.Y.Z` on the commit the run uses and a GitHub release with the release notes and both zips.                                                                                                                                            |
-| Chrome Web Store       | Uploads the Chrome zip and submits it for review (Chrome Web Store API v2).                                                                                                                                                                               |
-| addons.mozilla.org     | Submits the Firefox zip as a listed version with the source code zip and the release notes (`web-ext sign`). It does not wait for the review.                                                                                                             |
+1. Preflight checks the version, lockfile, notes, tags and selected store credentials.
+2. The build runs `npm ci`, `npm run verify`, production configuration checks and a second Firefox lint with the pinned release version of web-ext. It packages both builds and the committed source for Mozilla. Only the public `API_URL` goes into the archived `extension/.env`.
+3. Publishing creates the tag on the checked-out commit and attaches both browser ZIPs and the release notes to the GitHub release.
+4. Chrome uploads the ZIP and submits for review. Firefox submits the same build attached to GitHub plus the source archive and notes. Neither waits for review.
 
-The source code zip is the committed state of the repository without the website and without the test tooling that is not needed for the build (end-to-end tests, Moodle version matrix; see `SOURCE_EXCLUDES` in `scripts/release/package.js`), plus the `extension/.env` file of the build, so that a reviewer can reproduce the build exactly. `API_URL` is part of the published extension anyway.
-
-To build the same packages locally: `npm run verify && node scripts/release/package.js` in `extension/`. They are written to `extension/dist/release`.
+Actions runs the stages in separate jobs, keeps the packages for 30 days and can submit to both stores in parallel. Locally the stages run in order and stop at the first failure.
 
 ## If something fails
 
-- **Before "Tag and GitHub release"**: nothing was published. Fix the problem and run the workflow again.
-- **A store job fails after the release was created**: fix the cause, for example an expired credential, and use **Re-run failed jobs** on the same run. The packages are kept for 30 days. Alternatively upload the zip from the GitHub release by hand.
+- **Before "Tag and GitHub release"**: nothing was published. Fix the problem and run the release again.
+- **A store fails after the GitHub release**. In Actions fix the cause and use **Re-run failed jobs** on that run. Locally submit any remaining stores by hand using the saved packages in `extension/dist/release/`. Keep the source ZIP for Mozilla. Do not recreate the tag.
 - **Chrome: the upload worked, but submitting failed**: the package is a draft in the developer dashboard. Submit it there. A re-run would be rejected, because that version is already uploaded.
 - A version that has a tag is released. Do not reuse its number, release the fix as the next version.
 
 ## One-time setup
 
-### Environment and secrets
+### Optional Actions environment
 
 1. Create an environment named `release` under **Settings → Environments**. Under **Deployment branches and tags** choose **Selected branches and tags** and add `main`.
-2. Add the secrets below as **environment secrets** of `release`, not as repository secrets. That way only the Release workflow on `main` can read them. A workflow that was changed on another branch cannot.
+2. Add the secrets below as **environment secrets** of `release`, not as repository secrets. This limits access to jobs using that environment on `main`.
 
 Do not add required reviewers to the environment, unless you want to approve each of the four jobs that use it.
+
+### Credentials for both paths
+
+Use the same names locally and in Actions. The local equivalent of `EXTENSION_API_URL` is `API_URL`.
 
 | Secret                                                    | Needed for              | Value                                                       |
 | --------------------------------------------------------- | ----------------------- | ----------------------------------------------------------- |
@@ -54,7 +85,7 @@ Do not add required reviewers to the environment, unless you want to approve eac
 | `CWS_CLIENT_ID`, `CWS_CLIENT_SECRET`, `CWS_REFRESH_TOKEN` | Chrome Web Store, way B | OAuth client and refresh token                              |
 | `AMO_JWT_ISSUER`, `AMO_JWT_SECRET`                        | addons.mozilla.org      | From <https://addons.mozilla.org/developers/addon/api/key/> |
 
-A release without store uploads only needs `EXTENSION_API_URL`. If a store is selected and its secrets are missing, the run stops in the preflight.
+Store credentials are required only for selected stores, including during dry runs.
 
 ### Chrome Web Store
 
@@ -87,7 +118,3 @@ Create API credentials at <https://addons.mozilla.org/developers/addon/api/key/>
 ### Branch protection
 
 Under **Settings → Branches** (or **Rules → Rulesets**), protect `main`: require a pull request before merging and require the status checks `Extension` and `Website` from the CI workflow.
-
-## Old manual scripts
-
-`npm run publish` and `npm run release` in `extension/` still exist. They skip the checks above, so use the workflow.

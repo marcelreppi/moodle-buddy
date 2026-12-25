@@ -16,4 +16,5 @@ test/**
 *.zip
 *.env*
 !.env.example
+!.env.release.example
 !.env.e2e

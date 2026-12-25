@@ -18,7 +18,8 @@ const IS_E2E = process.env.E2E === "true"
 
 function getEnvFile() {
   if (IS_E2E) return ".env.e2e"
-  return IS_PROD ? ".env" : ".env.dev"
+  if (!IS_PROD) return ".env.dev"
+  return process.env.RELEASE_ENV_FILE || ".env"
 }
 
 // Development builds get their own directory per browser. A production build (for example from

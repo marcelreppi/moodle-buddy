@@ -35,7 +35,7 @@
     "prettify": "prettier --check .",
     "prettify:fix": "prettier --write .",
     "verify": "node scripts/verify.js",
-    "release": "cd scripts && sh release.sh"
+    "release": "node scripts/release/run.js"
   },
   "repository": {
     "type": "git",
