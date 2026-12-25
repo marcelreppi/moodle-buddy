@@ -1,6 +1,5 @@
 import { ExtensionOptions } from "types"
 import { UNKNOWN_FILENAME } from "./constants"
-import { FileType, getFileTypeOfFileName, getFileTypeOfMoodleIcon } from "./fileTypes"
 import { getURLRegex } from "./regexHelpers"
 import logger from "./logger"
 
@@ -456,35 +455,24 @@ export function parseURLFromNode(
   return ""
 }
 
+const ACTIVITY_ICON = "img.activityicon"
+const FILE_ICON_PATH = /\/f\/([^/]+)$/
+const FILE_ICON_PARAMETER = /(?:^|&)image=f(?:\/|%2F)([^&]+)/i
+
 /**
- * Moodle shows a file type icon (f/pdf, f/video, ...) for a link that points to a file and the
- * icon of the link activity for everything else. The icon name is either the end of the image
- * path or, on sites without slash arguments, the image parameter.
+ * Moodle shows a file type icon (f/pdf, f/video, ...) for a file and for a link that points to a
+ * file, and the icon of the activity for everything else. The icon name is either the end of the
+ * image path or, on sites without slash arguments, the image parameter.
  */
-function getFileIconName(iconURL: string | null | undefined): string | undefined {
+export function parseFileIconNameFromNode(node: HTMLElement): string | undefined {
+  return getFileIconName(node.querySelector(ACTIVITY_ICON)?.getAttribute("src"))
+}
+
+export function getFileIconName(iconURL: string | null | undefined): string | undefined {
   if (!iconURL) return undefined
 
   const [path, query = ""] = iconURL.split("#")[0].split("?")
-  const pathIcon = path.match(/\/f\/([^/]+)$/)?.[1]
-  if (pathIcon) return pathIcon
-
-  return query.match(/(?:^|&)image=f(?:\/|%2F)([^&]+)/i)?.[1]
-}
-
-export function isFileTypeIcon(iconURL: string | null | undefined): boolean {
-  return getFileIconName(iconURL) !== undefined
-}
-
-/**
- * Moodle knows the real file behind a file activity and picks the icon from it, while the name
- * of the activity is a title that rarely has an extension. The name is the fallback for themes
- * and versions that show the same icon for every file.
- */
-export function parseFileTypeFromNode(node: HTMLElement): FileType | undefined {
-  const iconURL = node.querySelector("img.activityicon")?.getAttribute("src")
-  const iconName = getFileIconName(iconURL)
-  const fileTypeOfIcon = iconName === undefined ? undefined : getFileTypeOfMoodleIcon(iconName)
-  return fileTypeOfIcon ?? getFileTypeOfFileName(parseFileNameFromNode(node))
+  return path.match(FILE_ICON_PATH)?.[1] ?? query.match(FILE_ICON_PARAMETER)?.[1]
 }
 
 export function parseFileNameFromNode(node: HTMLElement): string {

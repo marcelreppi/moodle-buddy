@@ -140,26 +140,26 @@ test.describe("course page", () => {
     ]
 
     await popup.searchField.fill("pdf")
-    expect(await namesOfListedFiles()).toEqual(pdfFiles)
+    await expect.poll(namesOfListedFiles).toEqual(pdfFiles)
     expect(await popup.listedFolders()).toEqual([])
 
     await popup.searchField.fill(".PDF")
-    expect(await namesOfListedFiles()).toEqual(pdfFiles)
+    await expect.poll(namesOfListedFiles).toEqual(pdfFiles)
 
     await popup.searchField.fill("image")
-    expect(await namesOfListedFiles()).toEqual(["Plankton diagram"])
+    await expect.poll(namesOfListedFiles).toEqual(["Plankton diagram"])
 
     await popup.searchField.fill("png")
-    expect(await namesOfListedFiles()).toEqual(["Plankton diagram"])
+    await expect.poll(namesOfListedFiles).toEqual(["Plankton diagram"])
 
     await popup.searchField.fill("video")
-    expect(await namesOfListedFiles()).toEqual(["reef-dive.mp4"])
+    await expect.poll(namesOfListedFiles).toEqual(["reef-dive.mp4"])
 
     await popup.searchField.fill("image|video")
-    expect(await namesOfListedFiles()).toEqual(["Plankton diagram", "reef-dive.mp4"])
+    await expect.poll(namesOfListedFiles).toEqual(["Plankton diagram", "reef-dive.mp4"])
 
     await popup.searchField.fill("xlsx")
-    expect(await namesOfListedFiles()).toEqual([])
+    await expect.poll(namesOfListedFiles).toEqual([])
   })
 
   test("downloads the files found by type under their own names", async ({ extension }) => {

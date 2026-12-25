@@ -2,7 +2,7 @@
 
 ## Added
 
-- Search for files by type in the detailed selection. Most file names on Moodle have no extension, so Moodle Buddy now reads the type from the icon that Moodle shows next to a file. Type `pdf`, `powerpoint`, `xlsx` or `video` to find all files of that type. Moodle 4.0 shows the same icon for every file, so the search by type does not work there. ([#63](https://github.com/marcelreppi/moodle-buddy/issues/63))
+- Search by name or file type in Detailed selection. Try `pdf`, `powerpoint`, `xlsx` or `video`. Moodle Buddy uses the Moodle icon to identify the file family. When the icon is generic, as on Moodle 4.0, it uses the filename extension if available. ([#63](https://github.com/marcelreppi/moodle-buddy/issues/63))
 
 ## Fixed
 

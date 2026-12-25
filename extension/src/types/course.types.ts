@@ -1,4 +1,4 @@
-import { FileType } from "@shared/fileTypes"
+import type { FileType } from "@shared/fileTypes"
 
 export type ResourceTypes = FileResourceTypes | "folder" | "activity"
 export type FileResourceTypes = "file" | "pluginfile" | "url" | "videoservice"

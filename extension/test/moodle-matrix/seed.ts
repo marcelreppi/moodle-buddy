@@ -10,7 +10,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import path from "node:path"
 
-import { FileType } from "@shared/fileTypes"
+import type { FileType } from "@shared/fileTypes"
 
 export const SITE_ORIGIN = "https://moodle.example.edu"
 

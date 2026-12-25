@@ -97,13 +97,8 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from "vue"
 import { Resource } from "types"
-import {
-  isFile,
-  isFolder,
-  isVideoServiceVideo,
-  matchesSearch,
-  setResourceSelected,
-} from "@shared/resourceHelpers"
+import { isFile, isFolder, isVideoServiceVideo, setResourceSelected } from "@shared/resourceHelpers"
+import { getResourceMatcher } from "@shared/resourceSearch"
 import useNavigation from "../composables/useNavigation"
 import { onlyNewResources } from "../state"
 import { ArrowTopRightOnSquareIcon } from "@heroicons/vue/24/outline"
@@ -121,25 +116,14 @@ const allCb = ref<HTMLInputElement>()
 const cbRefs = reactive<Record<string, any>>({})
 const setCbRef = (key: string) => (el: any) => (el ? (cbRefs[key] = el) : null)
 
-const filteredResources = computed(() => {
-  if (searchInput.value === "") {
-    if (onlyNewResources.value) {
-      return props.resources.filter((r) => r.isNew)
-    }
+const matchesSearch = computed(() => getResourceMatcher(searchInput.value))
 
-    return props.resources
-  }
-
-  return props.resources.filter((r) => {
-    const isMatch = matchesSearch(r.name, searchInput.value, r.fileType)
-
-    if (onlyNewResources.value) {
-      return r.isNew && isMatch
-    }
-
-    return isMatch
+const filteredResources = computed(() =>
+  props.resources.filter((resource) => {
+    const isHiddenByNewFilter = onlyNewResources.value && !resource.isNew
+    return !isHiddenByNewFilter && matchesSearch.value(resource)
   })
-})
+)
 const fileResources = computed(() =>
   filteredResources.value.filter((r) => isFile(r) || isVideoServiceVideo(r))
 )

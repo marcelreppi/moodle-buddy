@@ -72,7 +72,6 @@ export class PopupPage {
     return results[results.length - 1]
   }
 
-  /** The search field of the "Detailed" tab */
   get searchField(): Locator {
     return this.page.getByPlaceholder("Search by name or type, e.g. PDF")
   }

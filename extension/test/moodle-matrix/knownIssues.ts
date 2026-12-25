@@ -15,6 +15,7 @@ export type Check =
   | "url resources"
   | "embedded files"
   | "file types"
+  | "linked file types"
   | "images"
   | "activities"
   | "hidden content"
@@ -69,7 +70,8 @@ export const knownIssues: KnownIssue[] = [
   },
   {
     id: "file-type-generic-icon",
-    summary: "Moodle 4.0 shows the same icon for every file, so files have no file type",
+    summary:
+      "Moodle 4.0 uses a generic file activity icon, leaving titles without extensions untyped",
     // Moodle 4.0 only, both themes. 3.x and 4.1 and later show an icon per file type.
     applies: ({ version, page }) =>
       version === "4.0" && (page.startsWith("course-") || page.startsWith("section-paged-")),

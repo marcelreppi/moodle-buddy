@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest"
 
 import defaultExtensionOptions from "@shared/defaultExtensionOptions"
 import {
-  isFileTypeIcon,
+  getFileIconName,
   getModuleKey,
   parseActivityNameFromNode,
   parseCourseId,
@@ -82,25 +82,33 @@ describe("parsePageLink", () => {
   })
 })
 
-describe("isFileTypeIcon", () => {
+describe("getFileIconName", () => {
   const image = "https://moodle.example.edu/theme/image.php"
 
   it("recognises the icons Moodle shows for file types", () => {
-    expect(isFileTypeIcon(`${image}/boost/core/1700000000/f/pdf?filtericon=1`)).toBe(true)
-    expect(isFileTypeIcon(`${image}/_s/classic/core/1700000000/f/powerpoint-24`)).toBe(true)
-    expect(isFileTypeIcon(`${image}?theme=boost&component=core&rev=1&image=f%2Fvideo`)).toBe(true)
-    expect(isFileTypeIcon(`${image}?theme=boost&component=core&image=f/archive&rev=1`)).toBe(true)
+    expect(getFileIconName(`${image}/boost/core/1700000000/f/pdf?filtericon=1`)).toBe("pdf")
+    expect(getFileIconName(`${image}/_s/classic/core/1700000000/f/powerpoint-24`)).toBe(
+      "powerpoint-24"
+    )
+    expect(getFileIconName(`${image}?theme=boost&component=core&rev=1&image=f%2Fvideo`)).toBe(
+      "video"
+    )
+    expect(getFileIconName(`${image}?theme=boost&component=core&image=f/archive&rev=1`)).toBe(
+      "archive"
+    )
   })
 
   it("rejects activity icons and missing icons", () => {
-    expect(isFileTypeIcon(`${image}/boost/url/1700000000/monologo?filtericon=1`)).toBe(false)
-    expect(isFileTypeIcon(`${image}/boost/url/1700000000/icon`)).toBe(false)
-    expect(isFileTypeIcon(`${image}?theme=boost&component=url&rev=1&image=monologo`)).toBe(false)
-    expect(isFileTypeIcon(`${image}/boost/format_tiles/1700000000/play`)).toBe(false)
-    expect(isFileTypeIcon("https://moodle.example.edu/pix/f/")).toBe(false)
-    expect(isFileTypeIcon("")).toBe(false)
-    expect(isFileTypeIcon(null)).toBe(false)
-    expect(isFileTypeIcon(undefined)).toBe(false)
+    expect(getFileIconName(`${image}/boost/url/1700000000/monologo?filtericon=1`)).toBeUndefined()
+    expect(getFileIconName(`${image}/boost/url/1700000000/icon`)).toBeUndefined()
+    expect(
+      getFileIconName(`${image}?theme=boost&component=url&rev=1&image=monologo`)
+    ).toBeUndefined()
+    expect(getFileIconName(`${image}/boost/format_tiles/1700000000/play`)).toBeUndefined()
+    expect(getFileIconName("https://moodle.example.edu/pix/f/")).toBeUndefined()
+    expect(getFileIconName("")).toBeUndefined()
+    expect(getFileIconName(null)).toBeUndefined()
+    expect(getFileIconName(undefined)).toBeUndefined()
   })
 })
 

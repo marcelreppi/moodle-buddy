@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest"
 
 import {
   FILE_TYPES,
-  FileType,
+  type FileType,
   getFileTypeOfFileName,
   getFileTypeOfMoodleIcon,
   getSearchTermsOfFileType,
 } from "@shared/fileTypes"
 
-const ALL_FILE_TYPES = Object.keys(FILE_TYPES) as FileType[]
+const ALL_FILE_TYPES = Object.values(FILE_TYPES)
 
 describe("getFileTypeOfMoodleIcon", () => {
   it.each([
@@ -119,7 +119,7 @@ describe("getSearchTermsOfFileType", () => {
   it("does not offer one extension or icon for two types", () => {
     const fileTypesByTerm = new Map<string, FileType[]>()
     for (const fileType of ALL_FILE_TYPES) {
-      for (const searchTerm of new Set(getSearchTermsOfFileType(fileType))) {
+      for (const searchTerm of getSearchTermsOfFileType(fileType)) {
         fileTypesByTerm.set(searchTerm, [...(fileTypesByTerm.get(searchTerm) ?? []), fileType])
       }
     }

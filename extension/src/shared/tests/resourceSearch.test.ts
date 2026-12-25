@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest"
 
-import { matchesSearch } from "@shared/resourceHelpers"
+import type { FileType } from "@shared/fileTypes"
+import { getResourceMatcher } from "@shared/resourceSearch"
+
+function matchesSearch(name: string, searchText: string, fileType?: FileType) {
+  return getResourceMatcher(searchText)({ name, fileType })
+}
 
 describe("matchesSearch", () => {
   it("finds the search text regardless of case", () => {

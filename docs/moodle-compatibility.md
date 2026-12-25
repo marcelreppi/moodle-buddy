@@ -42,12 +42,12 @@ exactly what was seeded. The suite is part of `npm test`.
 | 5.3 LTS            | 5.3.2+ (Build: 20261208)  | boost   | pass      | known issues: `inline-folder-files-twice`                           | known issues: `inline-folder-files-twice`                           | pass          | pass        | not in this version |
 | main (development) | 6.0dev (Build: 20261208)  | boost   | pass      | known issues: `inline-folder-files-twice`                           | known issues: `inline-folder-files-twice`                           | pass          | pass        | not in this version |
 
-2644 assertions over 14 Moodle versions: 2554 pass, 90 are expected failures.
+2822 assertions over 14 Moodle versions: 2732 pass, 90 are expected failures.
 
 Known issues (details, markup and likely fix in `extension/test/moodle-matrix/knownIssues.ts`):
 
 - `inline-folder-files-twice`: Files of a folder shown inline on the course page are listed twice. Versions: 3.9, 3.10, 3.11, 4.0, 4.1, 4.2, 4.3, 4.4, 4.5, 5.0, 5.1, 5.2, 5.3, main. Themes: boost, classic.
-- `file-type-generic-icon`: Moodle 4.0 shows the same icon for every file, so files have no file type. Versions: 4.0. Themes: boost, classic.
+- `file-type-generic-icon`: Moodle 4.0 uses a generic file activity icon, leaving titles without extensions untyped. Versions: 4.0. Themes: boost, classic.
 
 <!-- matrix:end -->
 

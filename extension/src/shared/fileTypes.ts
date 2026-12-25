@@ -25,84 +25,81 @@ interface FileTypeDefinition {
    */
   moodleIcons: string[]
   extensions: string[]
-  /** What a student may type into the search besides an icon name or an extension. */
-  searchWords: string[]
+  otherSearchWords: string[]
 }
 
 const FILE_TYPE_DEFINITIONS: Record<FileType, FileTypeDefinition> = {
   PDF: {
     moodleIcons: ["pdf"],
     extensions: ["pdf"],
-    searchWords: [],
+    otherSearchWords: [],
   },
   DOCUMENT: {
     moodleIcons: ["document", "writer"],
     extensions: ["doc", "docx", "docm", "dot", "dotx", "odt", "ott", "rtf", "pages"],
-    searchWords: ["word"],
+    otherSearchWords: ["word"],
   },
   PRESENTATION: {
     moodleIcons: ["powerpoint", "impress"],
     extensions: ["ppt", "pptx", "pptm", "pps", "ppsx", "pot", "potx", "odp", "otp", "key"],
-    searchWords: ["presentation"],
+    otherSearchWords: ["presentation"],
   },
   SPREADSHEET: {
     moodleIcons: ["spreadsheet", "calc"],
     extensions: ["xls", "xlsx", "xlsm", "xlsb", "xlt", "xltx", "ods", "ots", "csv", "tsv"],
-    searchWords: ["excel"],
+    otherSearchWords: ["excel"],
   },
   ARCHIVE: {
     moodleIcons: ["archive"],
     extensions: ["zip", "7z", "rar", "tar", "gz", "tgz", "bz2"],
-    searchWords: [],
+    otherSearchWords: [],
   },
   VIDEO: {
     moodleIcons: ["video", "mpeg", "avi", "quicktime", "wmv"],
     extensions: ["mp4", "m4v", "mov", "avi", "mkv", "webm", "wmv", "mpg", "mpeg", "flv"],
-    searchWords: [],
+    otherSearchWords: [],
   },
   AUDIO: {
     moodleIcons: ["audio", "mp3", "wav"],
     extensions: ["mp3", "wav", "ogg", "oga", "m4a", "flac", "aac", "wma"],
-    searchWords: [],
+    otherSearchWords: [],
   },
   IMAGE: {
     moodleIcons: ["image", "jpeg", "png", "gif", "bmp", "tiff", "psd", "eps"],
     extensions: ["jpg", "jpeg", "png", "gif", "bmp", "svg", "tif", "tiff", "webp", "psd", "eps"],
-    searchWords: ["picture"],
+    otherSearchWords: ["picture"],
   },
   TEXT: {
     moodleIcons: ["text"],
     extensions: ["txt"],
-    searchWords: [],
+    otherSearchWords: [],
   },
   MARKUP: {
     moodleIcons: ["markup", "html"],
     extensions: ["html", "htm", "xml"],
-    searchWords: [],
+    otherSearchWords: [],
   },
   SOURCE_CODE: {
     moodleIcons: ["sourcecode", "json"],
     extensions: ["json", "c", "cpp", "h", "java", "py", "js", "php", "css", "sql", "sh"],
-    searchWords: ["code"],
+    otherSearchWords: ["code"],
   },
   DATABASE: {
     moodleIcons: ["database", "base"],
     extensions: ["mdb", "accdb", "odb", "sqlite"],
-    searchWords: [],
+    otherSearchWords: [],
   },
   EBOOK: {
     moodleIcons: ["epub"],
     extensions: ["epub", "mobi"],
-    searchWords: [],
+    otherSearchWords: [],
   },
 }
 
-const FILE_TYPE_ENTRIES = Object.entries(FILE_TYPE_DEFINITIONS) as [FileType, FileTypeDefinition][]
-
 function mapToFileType(pickKeys: (definition: FileTypeDefinition) => string[]) {
   const fileTypeByKey = new Map<string, FileType>()
-  for (const [fileType, definition] of FILE_TYPE_ENTRIES) {
-    for (const key of pickKeys(definition)) {
+  for (const fileType of Object.values(FILE_TYPES)) {
+    for (const key of pickKeys(FILE_TYPE_DEFINITIONS[fileType])) {
       fileTypeByKey.set(key, fileType)
     }
   }
@@ -115,6 +112,7 @@ const FILE_TYPE_BY_EXTENSION = mapToFileType((definition) => definition.extensio
 // Moodle up to 4.2 appends the size to the icon name (pdf-24), some themes "monologo"
 const MOODLE_ICON_SUFFIX = /-(?:\d+|monologo)$/
 const FILE_EXTENSION = /\.([a-z0-9]+)$/
+const WORD_SEPARATOR_OF_FILE_TYPE = "_"
 
 export function getFileTypeOfMoodleIcon(iconName: string): FileType | undefined {
   const iconWithoutSuffix = iconName.toLowerCase().replace(MOODLE_ICON_SUFFIX, "")
@@ -123,13 +121,15 @@ export function getFileTypeOfMoodleIcon(iconName: string): FileType | undefined 
 
 export function getFileTypeOfFileName(fileName: string): FileType | undefined {
   const extension = fileName.trim().toLowerCase().match(FILE_EXTENSION)?.[1]
-  if (extension === undefined) return undefined
+  if (extension === undefined) {
+    return undefined
+  }
 
   return FILE_TYPE_BY_EXTENSION.get(extension)
 }
 
 export function getSearchTermsOfFileType(fileType: FileType): string[] {
-  const { moodleIcons, extensions, searchWords } = FILE_TYPE_DEFINITIONS[fileType]
-  const fileTypeAsWords = fileType.toLowerCase().replace("_", " ")
-  return [fileTypeAsWords, ...moodleIcons, ...extensions, ...searchWords]
+  const { moodleIcons, extensions, otherSearchWords } = FILE_TYPE_DEFINITIONS[fileType]
+  const fileTypeAsWords = fileType.toLowerCase().replace(WORD_SEPARATOR_OF_FILE_TYPE, " ")
+  return [...new Set([fileTypeAsWords, ...moodleIcons, ...extensions, ...otherSearchWords])]
 }

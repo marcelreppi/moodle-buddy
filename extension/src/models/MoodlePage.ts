@@ -6,7 +6,7 @@ import {
   FolderResource,
   Resource,
 } from "types"
-import { getFileTypeOfFileName } from "@shared/fileTypes"
+import { type FileType, getFileTypeOfFileName, getFileTypeOfMoodleIcon } from "@shared/fileTypes"
 import * as parser from "@shared/parser"
 import { getMoodleBaseURL, getURLRegex } from "@shared/regexHelpers"
 import logger from "@shared/logger"
@@ -119,18 +119,26 @@ class MoodlePage {
     this.resources.push(resource)
   }
 
-  private async addFile(node: HTMLElement) {
-    const href = parser.parseURLFromNode(node, "file", this.options)
+  private getFileTypeOfModule(node: HTMLElement, name: string): FileType | undefined {
+    const iconName = parser.parseFileIconNameFromNode(node)
+    const fileTypeOfIcon = iconName === undefined ? undefined : getFileTypeOfMoodleIcon(iconName)
+    // The name is a title the teacher typed, while Moodle picks the icon from the real file
+    return fileTypeOfIcon ?? getFileTypeOfFileName(name)
+  }
+
+  private async addFile(node: HTMLElement, type: "file" | "url") {
+    const href = parser.parseURLFromNode(node, type, this.options)
     if (href === "") return
 
     const section = this.getSectionName(node)
     const sectionIndex = this.getSectionIndex(section, node, href)
+    const name = parser.parseFileNameFromNode(node)
     const resource: FileResource = {
       href,
-      name: parser.parseFileNameFromNode(node),
-      fileType: parser.parseFileTypeFromNode(node),
+      name,
+      fileType: this.getFileTypeOfModule(node, name),
       section,
-      type: "file",
+      type,
       isNew: false,
       isUpdated: false,
       resourceIndex: this.resources.length + 1,
@@ -174,31 +182,7 @@ class MoodlePage {
    * Every other link leads to a website, which cannot be downloaded.
    */
   private isLinkToFile(node: HTMLElement): boolean {
-    const activityIcon = node.querySelector("img.activityicon")
-    return parser.isFileTypeIcon(activityIcon?.getAttribute("src"))
-  }
-
-  /** Adds a link activity that points to a file as a resource. */
-  private async addURLNode(node: HTMLElement) {
-    const href = parser.parseURLFromNode(node, "url", this.options)
-    if (href === "") return
-
-    const section = this.getSectionName(node)
-    const sectionIndex = this.getSectionIndex(section, node, href)
-    const resourceNode: FileResource = {
-      href,
-      name: parser.parseFileNameFromNode(node),
-      fileType: parser.parseFileTypeFromNode(node),
-      section,
-      type: "url",
-      isNew: false,
-      isUpdated: false,
-      resourceIndex: this.resources.length + 1,
-      sectionIndex,
-      lastModified: await this.getLastModifiedHeader(href),
-    }
-
-    this.addResource(resourceNode)
+    return parser.parseFileIconNameFromNode(node) !== undefined
   }
 
   private async addFolder(node: HTMLElement) {
@@ -309,12 +293,12 @@ class MoodlePage {
         }
 
         if (isFile) {
-          await this.addFile(node)
+          await this.addFile(node, "file")
         } else if (isFolder) {
           await this.addFolder(node)
         } else if (isURL) {
           if (this.isLinkToFile(node)) {
-            await this.addURLNode(node)
+            await this.addFile(node, "url")
           } else if (parser.parseURLFromNode(node, "activity", this.options) !== "") {
             // A link to a website is not a file but still something the course offers
             await this.addActivityNode(node)
@@ -360,9 +344,9 @@ class MoodlePage {
         )
       )
 
-      await Promise.all(fileNodes.map((n) => this.addFile(n)))
+      await Promise.all(fileNodes.map((n) => this.addFile(n, "file")))
       await Promise.all(pluginFileNodes.map((n) => this.addPluginFile(n)))
-      await Promise.all(urlFileNodes.map((n) => this.addURLNode(n)))
+      await Promise.all(urlFileNodes.map((n) => this.addFile(n, "url")))
       await Promise.all(mediaFileNodes.map((n) => this.addPluginFile(n)))
       await Promise.all(folderNodes.map((n) => this.addFolder(n)))
       await Promise.all(activities.map((n) => this.addActivityNode(n)))
