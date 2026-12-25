@@ -23,7 +23,11 @@ function getEnvFile() {
 
 // Development builds get their own directory per browser. A production build (for example from
 // `npm run verify`) deletes its output directory first, which would break a running dev session.
+// `npm run verify` builds both browsers at the same time and gives each build its own directory.
+const BUILD_DIR_OVERRIDE = process.env.MB_BUILD_DIR
+
 function getBuildDirectory() {
+  if (BUILD_DIR_OVERRIDE) return BUILD_DIR_OVERRIDE
   if (IS_E2E) return "build-e2e"
   if (IS_PROD) return "build"
   return join("build-dev", process.env.TARGET)
