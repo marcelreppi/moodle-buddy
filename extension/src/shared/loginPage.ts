@@ -1,14 +1,19 @@
 const loginPathRegex = /\/(login|auth)\//i
 
-export function getOrigin(url: string): string {
+function parseURL(url: string): URL | undefined {
   try {
-    return new URL(url).origin
-  } catch (err) {
-    return ""
+    return new URL(url)
+  } catch {
+    return undefined
   }
 }
 
-// Whether a request to Moodle ended on the page where Moodle asks to log in
+export function getOrigin(url: string): string {
+  return parseURL(url)?.origin ?? ""
+}
+
 export function isLoginPage(url: string, moodleURL: string): boolean {
-  return getOrigin(url) === getOrigin(moodleURL) && loginPathRegex.test(new URL(url).pathname)
+  const response = parseURL(url)
+  if (!response) return false
+  return response.origin === getOrigin(moodleURL) && loginPathRegex.test(response.pathname)
 }

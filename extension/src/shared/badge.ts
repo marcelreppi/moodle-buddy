@@ -1,4 +1,4 @@
-import { ExtensionStorage } from "@types"
+import type { ExtensionStorage } from "@types"
 
 export const LOGIN_REQUIRED_BADGE_TEXT = "!"
 

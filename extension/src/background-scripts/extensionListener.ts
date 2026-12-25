@@ -11,6 +11,7 @@ import {
   PageDataMessage,
   SetBadgeMessage,
 } from "types"
+import { stopBackgroundScanning } from "./backgroundScanner"
 import { clearCourseContexts } from "../tracking/pageStorage"
 import defaultExtensionOptions from "@shared/defaultExtensionOptions"
 import { isDev } from "@shared/helpers"
@@ -165,9 +166,14 @@ async function updateSectionNumbering(changedOptions: ExtensionOptions) {
 
 chrome.storage.onChanged.addListener(async (changes, areaName) => {
   const haveOptionsChanged = areaName === LOCAL_STORAGE_AREA && changes.options !== undefined
-  if (haveOptionsChanged) {
-    await updateSectionNumbering(changes.options.newValue as ExtensionOptions)
+  if (!haveOptionsChanged) return
+
+  const options = changes.options.newValue as ExtensionOptions | undefined
+  if (!options) return
+  if (!options.enableBackgroundScanning) {
+    await stopBackgroundScanning()
   }
+  await updateSectionNumbering(options)
 })
 
 chrome.runtime.onMessage.addListener(

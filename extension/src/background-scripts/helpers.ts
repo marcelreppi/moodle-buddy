@@ -23,16 +23,12 @@ export async function setIcon(tabId?: number): Promise<void> {
   }
 }
 
-const BADGE_COLORS = {
-  DEFAULT: "#555555",
-  WARNING: "#d97706",
-}
-
-chrome.action.setBadgeBackgroundColor({ color: BADGE_COLORS.DEFAULT })
+const DEFAULT_BADGE_COLOR = "#555555"
+const WARNING_BADGE_COLOR = "#d97706"
 
 export async function setBadgeText(text: string, tabId?: number): Promise<void> {
   const isWarning = text === LOGIN_REQUIRED_BADGE_TEXT
-  const color = isWarning ? BADGE_COLORS.WARNING : BADGE_COLORS.DEFAULT
+  const color = isWarning ? WARNING_BADGE_COLOR : DEFAULT_BADGE_COLOR
   await chrome.action.setBadgeBackgroundColor({ color, tabId })
 
   if (tabId) {

@@ -1,3 +1,4 @@
+import { getUpdatesBadgeText } from "./badge"
 import {
   EventMessage,
   LogMessage,
@@ -71,8 +72,7 @@ export async function updateIconFromCourses(courses: MoodlePage[]) {
 
   await chrome.storage.local.set({ nUpdates } satisfies Partial<ExtensionStorage>)
 
-  // If there are no further updates reset the icon
-  const text = nUpdates === 0 ? "" : nUpdates.toString()
+  const text = getUpdatesBadgeText(nUpdates)
   chrome.runtime.sendMessage({
     command: COMMANDS.SET_BADGE,
     text,
