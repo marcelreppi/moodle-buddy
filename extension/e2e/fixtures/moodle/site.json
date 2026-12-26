@@ -44,7 +44,18 @@
     {
       "path": "/mod/folder/view.php?id=1005",
       "file": "folder-1005.html",
-      "type": "unsupported"
+      "type": "folder"
+    },
+    {
+      "path": "/mod/folder/view.php?id=1008",
+      "file": "folder-1008.html",
+      "type": "folder"
+    },
+    {
+      "path": "/mod/folder/view.php?id=1009",
+      "file": "folder-1009.html",
+      "type": "folder",
+      "allowEmpty": true
     },
     {
       "path": "/mod/resource/view.php?id=1004",

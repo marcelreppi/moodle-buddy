@@ -379,6 +379,7 @@ describe("same-name file replacements", () => {
     { name: "notes.pdf" },
     { section: "Week 2" },
     { partOfFolder: "Lab" },
+    { subfolders: ["Solutions"] },
     { type: "pluginfile" },
   ])("requires an exact match within the same location and file type %o", (change) => {
     const first = scan([original])

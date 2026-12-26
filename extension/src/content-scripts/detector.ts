@@ -13,9 +13,13 @@ import logger from "@shared/logger"
 import { COMMANDS } from "@shared/constants"
 import { loadOptions } from "@shared/options"
 
+const FOLDER_PAGE_TYPE = "mod-folder-view"
+const FOLDER_PAGE_PATH = /\/mod\/folder\/view\.php$/i
+
 const pageToScriptMapping: Record<NonNullable<SupportedPage>, ScriptName> = {
   course: "coursePage",
   activity: "activityPage",
+  folder: "folderPage",
   dashboard: "dashboardPage",
   videoservice: "videoservicePage",
 }
@@ -65,7 +69,8 @@ export function getPageFromBodyId(bodyId: string): SupportedPage | undefined {
   // The video service is an activity module with a page script of its own
   if (pageType === "mod-videoservice-view") return "videoservice"
 
-  // Every script of an activity module except files and folders, like the address check below
+  if (pageType === FOLDER_PAGE_TYPE) return "folder"
+
   if (/^mod-(?!resource|folder)[a-z][a-z0-9_]*-/.test(pageType)) return "activity"
 
   return undefined
@@ -90,6 +95,10 @@ export function getSupportedPage(href = location.href, bodyId = ""): SupportedPa
   // An address of the dashboard itself is the dashboard, whatever else it contains
   const addressWithoutQuery = href.split(/[?#]/)[0]
   if (matchesDashboardPattern && dashboardPathRegex.test(addressWithoutQuery)) return "dashboard"
+
+  if (FOLDER_PAGE_PATH.test(addressWithoutQuery)) {
+    return "folder"
+  }
 
   const coursePageRegex = getURLRegex("course")
   const courseResourcesPageRegex = getURLRegex("courseResources")

@@ -5,11 +5,13 @@ import {
   FileResource,
   FolderResource,
   Resource,
+  SupportedPage,
 } from "types"
 import { type FileType, getFileTypeOfFileName, getFileTypeOfMoodleIcon } from "@shared/fileTypes"
 import * as parser from "@shared/parser"
 import { getMoodleBaseURL, getURLRegex } from "@shared/regexHelpers"
 import logger from "@shared/logger"
+import { parseSubfoldersFromFolderFileURL } from "@shared/folderPage"
 import {
   SECTION_NUMBERING,
   SectionNumbering,
@@ -26,7 +28,8 @@ import {
 
 const courseURLRegex = getURLRegex("course")
 
-class MoodlePage {
+abstract class MoodlePage {
+  abstract readonly pageType: SupportedPage
   link: string
   HTMLDocument: Document
   mainHTML: HTMLElement | null
@@ -149,14 +152,35 @@ class MoodlePage {
     this.addResource(resource)
   }
 
-  private async addPluginFile(node: HTMLElement, partOfFolder = "") {
-    let href = parser.parseURLFromNode(node, "pluginfile", this.options)
-    if (href === "") return
+  /** The ZIP file of a folder that contains the file and is to be saved in its place. */
+  protected getFolderArchiveURLOfFile(href: string): string | undefined {
+    return undefined
+  }
 
-    // Avoid duplicates
-    const detectedURLs = this.resources.map((r) => r.href)
-    if (detectedURLs.includes(href)) return
+  protected async addFolderFiles(
+    container: HTMLElement,
+    folderName: string,
+    type: "pluginfile" | "media" = "pluginfile"
+  ): Promise<void> {
+    const selector = parser.getQuerySelector(type, this.options)
+    for (const node of Array.from(container.querySelectorAll<HTMLElement>(selector))) {
+      await this.addPluginFile(node, folderName)
+    }
+  }
 
+  private async addPluginFile(node: HTMLElement, folderName?: string): Promise<void> {
+    const href = parser.parseURLFromNode(node, "pluginfile", this.options)
+    if (!href) {
+      return
+    }
+
+    const isAlreadyListed = this.resources.some((resource) => resource.href === href)
+    if (isAlreadyListed) {
+      return
+    }
+
+    const subfolders = folderName === undefined ? [] : parseSubfoldersFromFolderFileURL(href)
+    const folderArchiveURL = this.getFolderArchiveURLOfFile(href)
     const section = this.getSectionName(node)
     const sectionIndex = this.getSectionIndex(section, node, href)
     const name = parser.parseFileNameFromPluginFileURL(href)
@@ -166,7 +190,9 @@ class MoodlePage {
       fileType: getFileTypeOfFileName(name),
       section,
       type: "pluginfile",
-      partOfFolder,
+      partOfFolder: folderName ?? "",
+      ...(subfolders.length > 0 && { subfolders }),
+      ...(folderArchiveURL !== undefined && { folderArchiveURL }),
       isNew: false,
       isUpdated: false,
       resourceIndex: this.resources.length + 1,
@@ -185,57 +211,62 @@ class MoodlePage {
     return parser.parseFileIconNameFromNode(node) !== undefined
   }
 
-  private async addFolder(node: HTMLElement) {
-    const href = parser.parseURLFromNode(node, "folder", this.options)
+  /** The address of the ZIP file of a folder, if the user wants it and Moodle offers it. */
+  protected getFolderArchiveURL(node: HTMLElement): string | undefined {
+    if (!this.options.downloadFolderAsZip) {
+      return undefined
+    }
 
+    const downloadForm = parser.getDownloadButton(node)
+    if (downloadForm === null) {
+      return undefined
+    }
+
+    const downloadId = parser.getDownloadIdTag(downloadForm)?.getAttribute("value")
+    if (!downloadId) {
+      return undefined
+    }
+
+    const baseURL = getMoodleBaseURL(this.link)
+    return `${baseURL}/mod/folder/download_folder.php?id=${downloadId}`
+  }
+
+  protected async addFolderResource(
+    node: HTMLElement,
+    folder: Pick<FolderResource, "href" | "name" | "isInline">
+  ): Promise<void> {
     const section = this.getSectionName(node)
-    const sectionIndex = this.getSectionIndex(section, node, href)
+    const sectionIndex = this.getSectionIndex(section, node, folder.href)
     const resource: FolderResource = {
-      href,
-      name: parser.parseFileNameFromNode(node),
+      ...folder,
       section,
       type: "folder",
-      isInline: false,
       isNew: false,
       isUpdated: false,
       resourceIndex: this.resources.length + 1,
       sectionIndex,
-    }
-
-    if (resource.href === "") {
-      // Folder could be displayed inline
-      const downloadButtonVisible = parser.getDownloadButton(node) !== null
-      const { downloadFolderAsZip } = this.options
-
-      if (downloadFolderAsZip && downloadButtonVisible) {
-        const downloadIdTag = parser.getDownloadIdTag(node)
-        if (downloadIdTag === null) return
-
-        const baseURL = getMoodleBaseURL(this.link)
-        const downloadId = downloadIdTag.getAttribute("value")
-        const downloadURL = `${baseURL}/mod/folder/download_folder.php?id=${downloadId}`
-
-        resource.href = downloadURL
-        resource.isInline = true
-      } else {
-        // Not downloading via button as ZIP
-        // Download folder as individual pluginfiles
-        // Look for any pluginfiles
-        const folderFiles = node.querySelectorAll<HTMLElement>(
-          parser.getQuerySelector("pluginfile", this.options)
-        )
-        for (const pluginFile of Array.from(folderFiles)) {
-          await this.addPluginFile(pluginFile, resource.name)
-        }
-        return
-      }
-    }
-
-    if (resource.href !== "") {
-      resource.lastModified = await this.getLastModifiedHeader(resource.href)
+      lastModified: await this.getLastModifiedHeader(folder.href),
     }
 
     this.addResource(resource)
+  }
+
+  private async addFolder(node: HTMLElement) {
+    const name = parser.parseFileNameFromNode(node)
+    const href = parser.parseURLFromNode(node, "folder", this.options)
+    if (href !== "") {
+      await this.addFolderResource(node, { href, name, isInline: false })
+      return
+    }
+
+    // The folder is shown inline on the course page
+    const archiveURL = this.getFolderArchiveURL(node)
+    if (archiveURL === undefined) {
+      await this.addFolderFiles(node, name)
+      return
+    }
+
+    await this.addFolderResource(node, { href: archiveURL, name, isInline: true })
   }
 
   private async addActivityNode(node: HTMLElement) {
@@ -279,7 +310,16 @@ class MoodlePage {
       return
     }
 
-    const modules = this.mainHTML.querySelectorAll<HTMLElement>("li[id^='module-']")
+    await this.addItemsOfPage(this.mainHTML)
+
+    logger.debug(
+      { resourceCount: this.resources.length, activityCount: this.activities.length },
+      "Resource and activity detection finished"
+    )
+  }
+
+  protected async addItemsOfPage(mainHTML: HTMLElement): Promise<void> {
+    const modules = mainHTML.querySelectorAll<HTMLElement>("li[id^='module-']")
     if (modules && modules.length !== 0) {
       for (const node of Array.from(modules)) {
         const isFile = node.classList.contains("resource")
@@ -310,38 +350,32 @@ class MoodlePage {
 
       // Check for pluginfiles that could be anywhere on the page
       const pluginFileNodes = Array.from(
-        this.mainHTML.querySelectorAll<HTMLElement>(
-          parser.getQuerySelector("pluginfile", this.options)
-        )
+        mainHTML.querySelectorAll<HTMLElement>(parser.getQuerySelector("pluginfile", this.options))
       )
       const mediaFileNodes = Array.from(
-        this.mainHTML.querySelectorAll<HTMLElement>(parser.getQuerySelector("media", this.options))
+        mainHTML.querySelectorAll<HTMLElement>(parser.getQuerySelector("media", this.options))
       )
       await Promise.all(pluginFileNodes.map((n) => this.addPluginFile(n)))
       await Promise.all(mediaFileNodes.map((n) => this.addPluginFile(n)))
     } else {
       // Backup solution that is a little more brute force
       const fileNodes = Array.from(
-        this.mainHTML.querySelectorAll<HTMLElement>(parser.getQuerySelector("file", this.options))
+        mainHTML.querySelectorAll<HTMLElement>(parser.getQuerySelector("file", this.options))
       )
       const pluginFileNodes = Array.from(
-        this.mainHTML.querySelectorAll<HTMLElement>(
-          parser.getQuerySelector("pluginfile", this.options)
-        )
+        mainHTML.querySelectorAll<HTMLElement>(parser.getQuerySelector("pluginfile", this.options))
       )
       const urlFileNodes = Array.from(
-        this.mainHTML.querySelectorAll<HTMLElement>(parser.getQuerySelector("url", this.options))
+        mainHTML.querySelectorAll<HTMLElement>(parser.getQuerySelector("url", this.options))
       ).filter((n) => this.isLinkToFile(n))
       const mediaFileNodes = Array.from(
-        this.mainHTML.querySelectorAll<HTMLElement>(parser.getQuerySelector("media", this.options))
+        mainHTML.querySelectorAll<HTMLElement>(parser.getQuerySelector("media", this.options))
       )
       const folderNodes = Array.from(
-        this.mainHTML.querySelectorAll<HTMLElement>(parser.getQuerySelector("folder", this.options))
+        mainHTML.querySelectorAll<HTMLElement>(parser.getQuerySelector("folder", this.options))
       )
       const activities = Array.from(
-        this.mainHTML.querySelectorAll<HTMLElement>(
-          parser.getQuerySelector("activity", this.options)
-        )
+        mainHTML.querySelectorAll<HTMLElement>(parser.getQuerySelector("activity", this.options))
       )
 
       await Promise.all(fileNodes.map((n) => this.addFile(n, "file")))
@@ -351,11 +385,6 @@ class MoodlePage {
       await Promise.all(folderNodes.map((n) => this.addFolder(n)))
       await Promise.all(activities.map((n) => this.addActivityNode(n)))
     }
-
-    logger.debug(
-      { resourceCount: this.resources.length, activityCount: this.activities.length },
-      "Resource and activity detection finished"
-    )
   }
 
   async scan(storage: PageStorage = chromePageStorage): Promise<void> {

@@ -9,6 +9,7 @@
  */
 const fs = require("fs")
 const path = require("path")
+const ts = require("typescript")
 const pkg = require("../package.json")
 const { renderUpdatePage, UPDATE_PAGE } = require("./release/update-page")
 
@@ -136,17 +137,24 @@ for (const file of referencedFiles) {
 // --- Every content script that is injected at runtime exists
 // These are not listed in the manifest. The background script injects
 // `content-scripts/<ScriptName>.js`, so a missing file only fails on a real Moodle page.
-const messageTypes = fs.readFileSync(
-  path.join(__dirname, "..", "src", "types", "messages.types.ts"),
-  "utf8"
+const messageTypesPath = path.join(__dirname, "..", "src", "types", "messages.types.ts")
+const messageTypes = ts.createSourceFile(
+  messageTypesPath,
+  fs.readFileSync(messageTypesPath, "utf8"),
+  ts.ScriptTarget.Latest
 )
-const scriptNames = [
-  ...(messageTypes.match(/export type ScriptName =([^\n]+)/)?.[1] ?? "").matchAll(/"([^"]+)"/g),
-].map(([, name]) => name)
-check(
-  scriptNames.length > 0,
-  "could not read the ScriptName type from src/types/messages.types.ts. Update scripts/check-build.js."
-)
+const scriptNameType = messageTypes.statements.find(
+  (statement) => ts.isTypeAliasDeclaration(statement) && statement.name.text === "ScriptName"
+)?.type
+if (!scriptNameType || !ts.isUnionTypeNode(scriptNameType)) {
+  throw new Error("Expected a ScriptName union in " + messageTypesPath)
+}
+const scriptNames = scriptNameType.types.map((member) => {
+  if (!ts.isLiteralTypeNode(member) || !ts.isStringLiteral(member.literal)) {
+    throw new Error("Expected a string literal in ScriptName")
+  }
+  return member.literal.text
+})
 for (const scriptName of scriptNames) {
   const file = `content-scripts/${scriptName}.js`
   check(exists(file), `${file} is injected at runtime but is not in the build`)

@@ -5,6 +5,7 @@ import {
   DownloadMessage,
   MarkAsSeenMessage,
   Message,
+  SupportedPage,
   ScanInProgressMessage,
   ExtensionStorage,
   DownloadProgressMessage,
@@ -19,6 +20,8 @@ import { getMoodleDiagnostics } from "@shared/moodleDiagnostics"
 import logger from "@shared/logger"
 import { COMMANDS } from "@shared/constants"
 import { loadOptions } from "@shared/options"
+
+const PAGE_TYPE = "dashboard" satisfies SupportedPage
 
 let error = false
 let scanInProgress = true
@@ -171,7 +174,7 @@ async function scanOverview(retry = 0) {
           scanTotal--
           failedCourses++
           logger.error(err)
-          sendLog({ errorMessage: err.message, url: link, page: "dashboard" }, courseDocument)
+          sendLog({ errorMessage: err.message, url: link, page: PAGE_TYPE }, courseDocument)
         }
         sendScanProgress()
       }
@@ -191,7 +194,7 @@ async function scanOverview(retry = 0) {
   } catch (err) {
     error = true
     logger.error(err)
-    sendLog({ errorMessage: err.message, url: location.href, page: "dashboard" })
+    sendLog({ errorMessage: err.message, url: location.href, page: PAGE_TYPE })
   }
 }
 

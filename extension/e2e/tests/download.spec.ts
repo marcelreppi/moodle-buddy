@@ -1,5 +1,4 @@
 import { expect, test } from "../support/fixtures"
-import type { FolderStructure } from "../../src/types"
 import { MOODLE_ORIGIN } from "../support/site"
 
 const COURSE = "/course/view.php?id=101"
@@ -77,7 +76,7 @@ test.describe("download all", () => {
     await extension.setOptions({
       useMoodleFileName: false,
       // "No subfolders" on the options page
-      folderStructure: "None" as FolderStructure,
+      folderStructure: "None",
       downloadFolderAsZip: false,
     })
     const page = await extension.openMoodlePage(COURSE)

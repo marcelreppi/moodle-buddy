@@ -6,6 +6,7 @@ import {
   getFileIconName,
   getModuleKey,
   parseActivityNameFromNode,
+  parseActivityNameFromPage,
   parseCourseId,
   parseCourseLinkFromPage,
   parseCourseNameFromCoursePage,
@@ -488,5 +489,43 @@ describe("course of a page", () => {
       expect(getModuleKey(`${base}/mod/assign/index.php`)).toBeUndefined()
       expect(getModuleKey("not a link")).toBeUndefined()
     })
+  })
+})
+
+describe("parseActivityNameFromPage", () => {
+  function pageOf(body: string): Document {
+    return parseHTML(`<html><body>${body}</body></html>`).document as unknown as Document
+  }
+
+  it("reads the name from the activity header of Moodle 4.3 and later", () => {
+    const document = pageOf(`
+      <div class="page-header-headings"><h1>Lab materials (heading)</h1></div>
+      <div id="region-main">
+        <div data-region="activity-information" data-activityname=" Lab materials "></div>
+        <h2>Another heading</h2>
+      </div>
+    `)
+    expect(parseActivityNameFromPage(document)).toBe("Lab materials")
+  })
+
+  it("reads the heading of the main region, where the page heading is the course", () => {
+    const document = pageOf(`
+      <div class="page-header-headings"><h1>Marine Biology 101</h1></div>
+      <div id="region-main"><div role="main"><h2> Lab materials </h2></div></div>
+      <aside><h2>Blocks</h2></aside>
+    `)
+    expect(parseActivityNameFromPage(document)).toBe("Lab materials")
+  })
+
+  it("reads the page heading of the Boost theme in Moodle 4.0 to 4.2", () => {
+    const document = pageOf(`
+      <div class="page-header-headings"><h1>Lab materials</h1></div>
+      <div id="region-main"><div role="main"></div></div>
+    `)
+    expect(parseActivityNameFromPage(document)).toBe("Lab materials")
+  })
+
+  it("is empty for a page that does not name its activity", () => {
+    expect(parseActivityNameFromPage(pageOf('<div id="region-main"></div>'))).toBe("")
   })
 })

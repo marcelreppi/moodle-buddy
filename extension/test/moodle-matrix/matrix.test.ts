@@ -9,11 +9,13 @@ import { afterAll, describe, expect, it } from "vitest"
 
 import { getPageFromBodyId, getSupportedPage } from "@/content-scripts/detector"
 import ActivityPage from "@/models/ActivityPage"
+import FolderPage from "@/models/FolderPage"
 import CoursePage from "@/models/CoursePage"
 import MoodlePage from "@/models/MoodlePage"
 import SectionPage from "@/models/SectionPage"
 import { createMemoryPageStorage } from "@/tracking/tests/memoryPageStorage"
 import defaultExtensionOptions from "@shared/defaultExtensionOptions"
+import { replaceFilesWithFolderArchives } from "@shared/folderArchive"
 import {
   getDownloadButton,
   getDownloadIdTag,
@@ -59,6 +61,17 @@ afterAll(() => {
     writeFileSync(process.env.MOODLE_MATRIX_REPORT, JSON.stringify(results, null, 2))
   }
 })
+
+const FOLDER_PAGE = "activity-folder"
+
+function compareByName(first: { name: string }, second: { name: string }): number {
+  return first.name.localeCompare(second.name)
+}
+
+/** "/Solutions/Week 1/" in the seed is the subfolder "Week 1" inside the subfolder "Solutions". */
+function getSeededSubfolders(path = "/"): string[] {
+  return path.split("/").filter((subfolder) => subfolder !== "")
+}
 
 /** Moodle links some files with a download flag; the file is the same with and without it. */
 function withoutQuery(href: string): string {
@@ -244,8 +257,9 @@ for (const version of capturedVersions()) {
               })
             )
 
-            check(page, "page type", () => {
+            check(page, "page type", async () => {
               expect(parsedPage().querySelector("#region-main")).not.toBeNull()
+              expect((await model()).pageType).toBe("course")
               expect(getSupportedPage(urlOf(page))).toBe("course")
               expect(getPageFromBodyId(parsedPage().body.id)).toBe("course")
             })
@@ -382,11 +396,11 @@ for (const version of capturedVersions()) {
 
           check(page, "embedded files", async () => {
             const found = (await model()).resources.filter((r) => r.type === "pluginfile")
-            const byName = (a: { name: string }, b: { name: string }) =>
-              a.name.localeCompare(b.name)
             expect(
-              found.map((r) => ({ name: r.name, href: withoutQuery(r.href) })).sort(byName)
-            ).toEqual(expected.embedded.map((e) => ({ name: e.name, href: e.href })).sort(byName))
+              found.map((r) => ({ name: r.name, href: withoutQuery(r.href) })).sort(compareByName)
+            ).toEqual(
+              expected.embedded.map((e) => ({ name: e.name, href: e.href })).sort(compareByName)
+            )
           })
 
           async function checkFileTypes(typedFiles: ExpectedContent["files"]) {
@@ -445,7 +459,8 @@ for (const version of capturedVersions()) {
               })
             )
 
-            check(page, "page type", () => {
+            check(page, "page type", async () => {
+              expect((await model()).pageType).toBe("course")
               expect(getSupportedPage(urlOf(page))).toBe("course")
               expect(getPageFromBodyId(parse(html).body.id)).toBe("course")
             })
@@ -476,11 +491,12 @@ for (const version of capturedVersions()) {
 
         // --- Folder page -------------------------------------------------------------
 
-        // A folder page is not scanned by a content script. The downloader fetches it and
-        // reads the archive button or the file links from it (see downloader.ts).
-        if (captured("activity-folder")) {
-          describe("activity-folder", () => {
-            const page = "activity-folder"
+        // What the downloader reads from a folder page that it fetches for a download from the
+        // course page: the archive button or the file links (see downloader.ts). The scan of
+        // an opened folder page is checked with the activity pages below.
+        if (captured(FOLDER_PAGE)) {
+          describe(`${FOLDER_PAGE} (fetched for a download)`, () => {
+            const page = FOLDER_PAGE
             const document = parse(loadPage(version.id, theme, page))
             const { module } = seededModule(manifest, "topics", "folder-page")
 
@@ -513,31 +529,50 @@ for (const version of capturedVersions()) {
             page: "activity-assign",
             module: "assign",
             // Task files handed out by the teacher and the student's own submission.
-            files: ["introAttachments", "submission"] as const,
+            files: ["introAttachments", "submission"],
+            pageType: "activity",
+            Model: ActivityPage,
           },
-          { page: "activity-page", module: "page", files: ["files"] as const },
-        ]
+          {
+            page: "activity-page",
+            module: "page",
+            files: ["files"],
+            pageType: "activity",
+            Model: ActivityPage,
+          },
+          {
+            page: FOLDER_PAGE,
+            module: "folder-page",
+            files: ["files"],
+            pageType: "folder",
+            Model: FolderPage,
+          },
+        ] as const
 
-        for (const { page, module, files } of activityCases) {
+        for (const { page, module, files, pageType, Model } of activityCases) {
           if (!captured(page)) continue
 
           describe(page, () => {
             const html = loadPage(version.id, theme, page)
             const expectedFiles = expectedModuleFiles(manifest, "topics", module, [...files])
+            // A folder page lists its files only when the folder is not downloaded as a ZIP file
+            const fileByFileOptions = { ...defaultExtensionOptions, downloadFolderAsZip: false }
             const model = memoize(() =>
-              scan(
-                new ActivityPage(parsePageLink(urlOf(page)), parse(html), {
-                  ...defaultExtensionOptions,
-                }),
-                { ...defaultExtensionOptions }
-              )
+              scan(new Model(parsePageLink(urlOf(page)), parse(html), { ...fileByFileOptions }), {
+                ...fileByFileOptions,
+              })
             )
 
-            check(page, "page type", () => {
+            check(page, "page type", async () => {
+              expect((await model()).pageType).toBe(pageType)
               const document = parse(html)
+              const seeded = seededModule(manifest, "topics", module)
               expect(document.querySelector("#region-main")).not.toBeNull()
-              expect(getSupportedPage(urlOf(page))).toBe("activity")
-              expect(getPageFromBodyId(document.body.id)).toBe("activity")
+              expect(getSupportedPage(urlOf(page))).toBe(pageType)
+              expect(getPageFromBodyId(document.body.id)).toBe(pageType)
+              expect(urlOf(page)).toBe(
+                `${SITE_ORIGIN}/mod/${seeded.def.type}/view.php?id=${seeded.module.cmid}`
+              )
             })
 
             check(page, "course name", async () => {
@@ -575,7 +610,7 @@ for (const version of capturedVersions()) {
                   sectionNumbering: numbering,
                   documents: { [courseLink]: coursePage() },
                 })
-                const activity = new ActivityPage(activityLink, parse(html), {
+                const activity = new Model(activityLink, parse(html), {
                   ...defaultExtensionOptions,
                 })
                 await activity.scan(storage)
@@ -594,21 +629,64 @@ for (const version of capturedVersions()) {
 
             check(page, "embedded files", async () => {
               const scanned = await model()
-              const byName = (a: { name: string }, b: { name: string }) =>
-                a.name.localeCompare(b.name)
 
               expect(scanned.resources.every((r) => r.type === "pluginfile")).toBe(true)
               expect(
                 scanned.resources
                   .map((r) => ({ name: r.name, href: withoutQuery(r.href) }))
-                  .sort(byName)
-              ).toEqual(expectedFiles.map((e) => ({ name: e.name, href: e.href })).sort(byName))
+                  .sort(compareByName)
+              ).toEqual(
+                expectedFiles.map((e) => ({ name: e.name, href: e.href })).sort(compareByName)
+              )
             })
 
             check(page, "activities", async () => {
               // Activities are only tracked on course pages.
               expect((await model()).activities).toEqual([])
             })
+
+            if (page === FOLDER_PAGE) {
+              check(page, "folder contents", async () => {
+                const { def } = seededModule(manifest, "topics", module)
+                const seededFiles = (def.files ?? []).map((file) => ({
+                  name: file.name,
+                  partOfFolder: def.name,
+                  subfolders: getSeededSubfolders(file.path),
+                }))
+                const found = (await model()).resources.map((resource) => ({
+                  name: resource.name,
+                  partOfFolder: resource.partOfFolder,
+                  subfolders: resource.subfolders ?? [],
+                }))
+
+                expect(found.sort(compareByName)).toEqual(seededFiles.sort(compareByName))
+              })
+
+              check(page, "folder as ZIP file", async () => {
+                const { def, module: seeded } = seededModule(manifest, "topics", module)
+                const zipOptions = { ...defaultExtensionOptions, downloadFolderAsZip: true }
+                const folder = await scan(
+                  new Model(parsePageLink(urlOf(page)), parse(html), { ...zipOptions }),
+                  { ...zipOptions }
+                )
+
+                const folderArchiveURL = `${SITE_ORIGIN}/mod/folder/download_folder.php?id=${seeded.cmid}`
+
+                expect(folder.resources.length).toBeGreaterThan(0)
+                expect(folder.resources.map((resource) => resource.folderArchiveURL)).toEqual(
+                  folder.resources.map(() => folderArchiveURL)
+                )
+                expect(
+                  replaceFilesWithFolderArchives(folder.resources, folder.resources).map(
+                    (resource) => ({
+                      name: resource.name,
+                      href: resource.href,
+                      type: resource.type,
+                    })
+                  )
+                ).toEqual([{ name: def.name, href: folderArchiveURL, type: "folder" }])
+              })
+            }
           })
         }
       })

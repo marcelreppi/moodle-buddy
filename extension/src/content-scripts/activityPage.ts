@@ -9,7 +9,7 @@ async function initActivityPage() {
   const activityLink = parsePageLink(location.href)
   const activity = new ActivityPage(activityLink, document, options)
 
-  initMoodlePage(activity, "activity")
+  initMoodlePage(activity)
 }
 
 const isMoodlePage = checkForMoodle()

@@ -6,6 +6,7 @@ import { PageStorage } from "../tracking/pageStorage"
 import MoodlePage from "./MoodlePage"
 
 class CoursePage extends MoodlePage {
+  readonly pageType = "course"
   isTilesFormat: boolean
 
   constructor(link: string, HTMLDocument: Document, options: ExtensionOptions) {

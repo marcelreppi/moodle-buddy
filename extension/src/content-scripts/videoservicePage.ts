@@ -4,6 +4,7 @@ import {
   CourseCrawlMessage,
   DownloadMessage,
   Message,
+  SupportedPage,
   VideoScanResultMessage,
   VideoServiceResource,
 } from "types"
@@ -14,6 +15,8 @@ import { getMoodleDiagnostics } from "@shared/moodleDiagnostics"
 import logger from "@shared/logger"
 import { COMMANDS } from "@shared/constants"
 import { loadOptions } from "@shared/options"
+
+const PAGE_TYPE = "videoservice" satisfies SupportedPage
 
 let videoNodes: HTMLAnchorElement[] = []
 let videoResources: VideoServiceResource[] = []
@@ -94,7 +97,7 @@ async function scanForVideos(options: ExtensionOptions) {
     }
   } catch (err) {
     logger.error(err)
-    sendLog({ errorMessage: err.message, url: location.href, page: "videoservice" })
+    sendLog({ errorMessage: err.message, url: location.href, page: PAGE_TYPE })
     error = true
   }
 }
@@ -222,7 +225,7 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
       }
     } catch (err) {
       logger.error(err)
-      sendLog({ errorMessage: err.message, url: location.href, page: "videoservice" })
+      sendLog({ errorMessage: err.message, url: location.href, page: PAGE_TYPE })
       error = true
       chrome.runtime.sendMessage({
         command: COMMANDS.ERROR_VIEW,

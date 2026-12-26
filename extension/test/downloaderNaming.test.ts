@@ -18,6 +18,9 @@ import {
 // These tests pin the file names and folder structure for ordinary inputs. Users find already
 // downloaded files by name, so a change in any expected value below is a breaking change.
 
+// "No subfolders" on the options page
+const NO_SUBFOLDERS = "None"
+
 async function expectFileNames(
   resources: Resource[],
   options: Partial<ExtensionOptions>,
@@ -239,6 +242,44 @@ describe("Download file names: resource types", () => {
     ])
   })
 
+  it("recreates the subfolders of a file from a folder page", async () => {
+    await expectFileNames(
+      [pluginFile({ partOfFolder: "Lab materials", subfolders: ["Solutions", "Week: 1"] })],
+      {},
+      ["Physics/Lab materials/Solutions/Week 1/lecture.pdf"]
+    )
+  })
+
+  it("saves a file of a folder page into its course, section, folder and subfolders", async () => {
+    await expectFileNames(
+      [pluginFile({ partOfFolder: "Lab materials", subfolders: ["Solutions"] })],
+      { folderStructure: "CourseSectionFile" },
+      ["Physics/Oscillations/Lab materials/Solutions/lecture.pdf"]
+    )
+  })
+
+  it("keeps the subfolders when files are saved without course and section folders", async () => {
+    await expectFileNames(
+      [pluginFile({ partOfFolder: "Lab materials", subfolders: ["Solutions"] })],
+      { folderStructure: NO_SUBFOLDERS },
+      ["Lab materials/Solutions/lecture.pdf"]
+    )
+  })
+
+  it("does not let the name of a subfolder lead out of the download folder", async () => {
+    await expectFileNames(
+      [pluginFile({ partOfFolder: "Lab materials", subfolders: ["..", "Solutions"] })],
+      {},
+      ["Physics/Lab materials/Solutions/lecture.pdf"]
+    )
+  })
+
+  it("saves a file of a folder page without a name into its subfolders", async () => {
+    await expectFileNames([pluginFile({ partOfFolder: "", subfolders: ["Solutions"] })], {}, [
+      "Physics/Solutions/lecture.pdf",
+    ])
+  })
+
   it("downloads an inline folder as a zip file", async () => {
     const folder = folderResource({ isInline: true, href: `${MOODLE}/mod/folder/download.php` })
 
@@ -273,12 +314,12 @@ describe("Download file names: resource types", () => {
     </form>
   `)
 
-  it("downloads the files of a folder one by one when zip download is switched off", async () => {
+  it("downloads the files of a folder one by one into their subfolders when zip download is switched off", async () => {
     mockFetch({ [folderResource().href]: { body: folderPage } })
 
     await expectFileNames([folderResource()], { downloadFolderAsZip: false }, [
       "Physics/Exercises/sheet 1.pdf",
-      "Physics/Exercises/sheet 1 solution.pdf",
+      "Physics/Exercises/solutions/sheet 1 solution.pdf",
     ])
     expect(downloadedURLs()).toEqual([
       `${MOODLE}/pluginfile.php/41/mod_folder/content/2/sheet%201.pdf?forcedownload=1`,
@@ -298,7 +339,7 @@ describe("Download file names: resource types", () => {
       },
       [
         "Physics/Oscillations/001_Exercises/sheet 1.pdf",
-        "Physics/Oscillations/001_Exercises/sheet 1 solution.pdf",
+        "Physics/Oscillations/001_Exercises/solutions/sheet 1 solution.pdf",
       ]
     )
   })

@@ -6,7 +6,11 @@ import { ExtensionStorage } from "types"
 import MoodlePage from "../MoodlePage"
 import { createMemoryPageStorage } from "../../tracking/tests/memoryPageStorage"
 
-class CustomSectionPage extends MoodlePage {
+class TestPage extends MoodlePage {
+  readonly pageType = "course"
+}
+
+class CustomSectionPage extends TestPage {
   protected getSectionName(): string {
     return "Overridden section"
   }
@@ -54,6 +58,44 @@ describe("MoodlePage", () => {
     expect(page.activities[0].section).toBe("Overridden section")
   })
 
+  describe("folder shown on the course page", () => {
+    const origin = "https://moodle.example.edu"
+    const folderFiles = `${origin}/pluginfile.php/27/mod_folder/content/0`
+
+    it("keeps the subfolders of its files when it is not downloaded as a ZIP file", async () => {
+      const { document } = parseHTML(`
+        <html><body><main id="region-main">
+          <li id="module-13" class="activity folder modtype_folder">
+            <div class="foldertree">
+              <span class="fp-filename">Inline handouts</span>
+              <a href="${folderFiles}/Extra/Week%201/handout-b.pdf?forcedownload=1">handout-b.pdf</a>
+              <a href="${folderFiles}/handout-a.pdf?forcedownload=1">handout-a.pdf</a>
+            </div>
+          </li>
+        </main></body></html>
+      `)
+      const options = { ...defaultExtensionOptions, downloadFolderAsZip: false }
+      const page = new TestPage(
+        `${origin}/course/view.php?id=42`,
+        document as unknown as Document,
+        options
+      )
+
+      await page.scan(createMemoryPageStorage({ options }))
+
+      expect(
+        page.resources.map((resource) => [
+          resource.name,
+          resource.partOfFolder,
+          resource.subfolders,
+        ])
+      ).toEqual([
+        ["handout-b.pdf", "Inline handouts", ["Extra", "Week 1"]],
+        ["handout-a.pdf", "Inline handouts", undefined],
+      ])
+    })
+  })
+
   describe("link activities", () => {
     const origin = "https://moodle.example.edu"
     const courseLink = `${origin}/course/view.php?id=42`
@@ -72,7 +114,7 @@ describe("MoodlePage", () => {
       const { document } = parseHTML(
         `<html><body><main id="region-main">${body}</main></body></html>`
       )
-      const page = new MoodlePage(link, document as unknown as Document, {
+      const page = new TestPage(link, document as unknown as Document, {
         ...defaultExtensionOptions,
       })
       await page.scan(createMemoryPageStorage(createStorage()))
@@ -263,7 +305,7 @@ describe("MoodlePage", () => {
           </li>
         </main></body></html>
       `)
-      return new MoodlePage(`${origin}/course/view.php?id=42`, document as unknown as Document, {
+      return new TestPage(`${origin}/course/view.php?id=42`, document as unknown as Document, {
         ...options,
       })
     }

@@ -1,6 +1,6 @@
 import path from "node:path"
 
-import type { FolderStructure, Resource } from "../../../src/types"
+import type { Resource } from "../../../src/types"
 import { downloadReport, expectSaved, type ExpectedDownloads } from "../support/downloads"
 import { expect, test } from "../support/realMoodle"
 import { courseFolder, onDisk, seededBytes, seededPage } from "../support/seeded"
@@ -107,7 +107,7 @@ test("saves every file under the name it was uploaded with when Moodle's names a
   await extension.setOptions({
     useMoodleFileName: false,
     // "No subfolders" on the options page
-    folderStructure: "None" as FolderStructure,
+    folderStructure: "None",
     downloadFolderAsZip: false,
   })
   const seeded = seededPage(realMoodle, "topics")

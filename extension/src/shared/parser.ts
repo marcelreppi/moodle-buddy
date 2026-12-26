@@ -220,6 +220,33 @@ export function parsePageTitle(document: Document, options: ExtensionOptions): s
   return parseCourseNameFromCoursePage(document, options)
 }
 
+const ACTIVITY_NAME_ATTRIBUTE = "data-activityname"
+const ACTIVITY_NAME_SELECTORS = ["#region-main h2", ".page-header-headings h1"]
+
+/**
+ * The name of the activity an activity page belongs to. Moodle 4.3 and later write it into
+ * the activity header. Before that it is the heading of the main region and, in the Boost
+ * theme of Moodle 4.0 to 4.2, the heading of the page.
+ */
+export function parseActivityNameFromPage(document: Document): string {
+  const declaredName = document
+    .querySelector(`[${ACTIVITY_NAME_ATTRIBUTE}]`)
+    ?.getAttribute(ACTIVITY_NAME_ATTRIBUTE)
+    ?.trim()
+  if (declaredName) {
+    return declaredName
+  }
+
+  for (const selector of ACTIVITY_NAME_SELECTORS) {
+    const heading = document.querySelector(selector)?.textContent?.trim()
+    if (heading) {
+      return heading
+    }
+  }
+
+  return ""
+}
+
 const pageLinkParams = ["id", "section", "sectionid"]
 
 /**

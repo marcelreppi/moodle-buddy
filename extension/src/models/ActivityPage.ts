@@ -1,4 +1,4 @@
-import { CourseContext, ExtensionOptions, SectionOfModule } from "types"
+import { CourseContext, ExtensionOptions, SectionOfModule, SupportedPage } from "types"
 import * as parser from "@shared/parser"
 import { SECTION_NUMBERING, getSectionIndexOfMoodleNumber } from "@shared/sectionNumbering"
 import { getPositionInCourse, resolveCourseContext } from "../course-context/courseContext"
@@ -7,6 +7,7 @@ import { PageStorage } from "../tracking/pageStorage"
 import MoodlePage from "./MoodlePage"
 
 class ActivityPage extends MoodlePage {
+  readonly pageType: SupportedPage = "activity"
   private sectionOfActivity?: SectionOfModule
   private sectionIndexOfActivity?: number
 

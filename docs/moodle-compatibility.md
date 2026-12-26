@@ -42,7 +42,7 @@ exactly what was seeded. The suite is part of `npm test`.
 | 5.3 LTS            | 5.3.2+ (Build: 20261208)  | boost   | pass      | known issues: `inline-folder-files-twice`                           | known issues: `inline-folder-files-twice`                           | pass          | pass        | not in this version |
 | main (development) | 6.0dev (Build: 20261208)  | boost   | pass      | known issues: `inline-folder-files-twice`                           | known issues: `inline-folder-files-twice`                           | pass          | pass        | not in this version |
 
-2822 assertions over 14 Moodle versions: 2732 pass, 90 are expected failures.
+3030 assertions over 14 Moodle versions: 2940 pass, 90 are expected failures.
 
 Known issues (details, markup and likely fix in `extension/test/moodle-matrix/knownIssues.ts`):
 

@@ -62,7 +62,10 @@ logger.debug({ env: process.env.NODE_ENV, isDev })
 const page = ref<SupportedPage>()
 
 const showDashboardPageView = computed(() => page.value === "dashboard")
-const showCourseView = computed(() => page.value === "course" || page.value === "activity")
+const PAGES_WITH_COURSE_VIEW: readonly SupportedPage[] = ["course", "activity", "folder"]
+const showCourseView = computed(
+  () => page.value !== undefined && PAGES_WITH_COURSE_VIEW.includes(page.value)
+)
 const showVideoServiceView = computed(() => page.value === "videoservice")
 const showNoMoodle = computed(() => page.value === undefined)
 const showErrorView = ref(false)
