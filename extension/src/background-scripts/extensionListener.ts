@@ -22,6 +22,7 @@ import {
 } from "@shared/sectionNumbering"
 import { uuidv4, setIcon, setBadgeText } from "./helpers"
 import { sendEvent, sendPageData, sendFeedback, sendLog } from "./tracker"
+import { addDevLogEntry } from "@shared/devLog"
 import logger from "@shared/logger"
 import { COMMANDS } from "@shared/constants"
 
@@ -211,12 +212,15 @@ chrome.runtime.onMessage.addListener(
         await chrome.storage.local.set({
           courseData: {},
         } satisfies Partial<ExtensionStorage>)
+        void addDevLogEntry("Cleared the stored data of all courses")
         break
       case COMMANDS.RESET_STORAGE:
         await clearCourseContexts()
         await chrome.storage.local.set({
           ...initialStorage,
         } satisfies Partial<ExtensionStorage>)
+        await setBadgeText("")
+        void addDevLogEntry("Reset the storage. Open your Moodle dashboard to find courses again")
         break
       case COMMANDS.DEV_CLEAR_SEEN_RESOURCES:
         const { courseData } = (await chrome.storage.local.get("courseData")) as ExtensionStorage
@@ -234,6 +238,9 @@ chrome.runtime.onMessage.addListener(
         await chrome.storage.local.set({
           courseData,
         } satisfies Partial<ExtensionStorage>)
+        void addDevLogEntry(
+          `Forgot the seen resources of all known courses (${Object.keys(courseData).length}). Reload the page or scan to see them as new`
+        )
         break
       case COMMANDS.EXECUTE_SCRIPT:
         if (!sender.tab?.id) {
