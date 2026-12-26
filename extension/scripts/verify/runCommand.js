@@ -8,29 +8,39 @@ const EXIT_CODE_SUCCESS = 0
 
 /**
  * @param {string} command
- * @param {{ cwd: string, env?: Record<string, string> }} options
+ * @param {{ cwd: string, args?: string[], env?: Record<string, string> }} options
  * @returns {Promise<CommandResult>} The output is stdout and stderr in the order they were written
  */
-function runCommand(command, { cwd, env = {} }) {
+function runCommand(command, { cwd, args, env = {} }) {
   return new Promise((resolve) => {
-    let output = `$ ${command}\n`
+    const invocation = [command, ...(args ?? [])].join(" ")
+    let output = ""
     const collectOutput = (/** @type {string} */ chunk) => {
       output += chunk
     }
 
-    const child = spawn(command, {
+    const child = spawn(command, args ?? [], {
       cwd,
       env: { ...process.env, ...env },
-      shell: true,
+      shell: args === undefined,
       stdio: ["ignore", "pipe", "pipe"],
     })
     child.stdout.setEncoding(OUTPUT_ENCODING).on("data", collectOutput)
     child.stderr.setEncoding(OUTPUT_ENCODING).on("data", collectOutput)
     child.on("error", (error) => {
-      resolve({ passed: false, output: `${output}${error.message}\n` })
+      resolve({ passed: false, output: `$ ${invocation}\n${output}${error.message}\n` })
     })
-    child.on("close", (exitCode) => {
-      resolve({ passed: exitCode === EXIT_CODE_SUCCESS, output })
+    child.on("close", (exitCode, signal) => {
+      const passed = exitCode === EXIT_CODE_SUCCESS
+      const lines = [`$ ${invocation}`, output.trimEnd()]
+      if (!passed) {
+        if (!output.trim()) lines.push("No output on stdout or stderr.")
+        const reason = signal ? `signal ${signal}` : `exit code ${exitCode}`
+        lines.push(
+          `Command failed with ${reason} (Node ${process.version}, ${process.platform} ${process.arch}).`
+        )
+      }
+      resolve({ passed, output: lines.join("\n") })
     })
   })
 }
