@@ -1,66 +1,39 @@
 <template>
-  <div class="text-sm border-mb-red border-2 p-2">
-    <div class="text-center mb-2">Dev Tools</div>
-    <div class="space-x-2 space-y-2">
-      <button class="btn btn-xs btn-primary" @click="triggerBackgroundScan">BG Scan</button>
-      <button class="btn btn-xs btn-primary" @click="openUpdatePage">Open update page</button>
-      <button class="btn btn-xs btn-primary" @click="clearCourses">Clear courses</button>
-      <button class="btn btn-xs btn-primary" @click="resetStorage">Reset storage</button>
-      <button class="btn btn-xs btn-primary" @click="makeResourcesAppearAsNew">
+  <div class="p-2 space-y-2 text-sm border-2 border-mb-red">
+    <div class="text-center">Dev Tools</div>
+    <dev-tools-status />
+    <div class="flex flex-wrap gap-2">
+      <button class="btn btn-xs btn-primary" @click="send(COMMANDS.BACKGROUND_SCAN)">
+        BG Scan
+      </button>
+      <button class="btn btn-xs btn-primary" @click="send(COMMANDS.DEV_CLEAR_SEEN_RESOURCES)">
         Make all resources appear as new
       </button>
+      <button class="btn btn-xs btn-primary" @click="send(COMMANDS.CLEAR_COURSE_DATA)">
+        Clear courses
+      </button>
+      <button class="btn btn-xs btn-primary" @click="send(COMMANDS.RESET_STORAGE)">
+        Reset storage
+      </button>
+      <button class="btn btn-xs btn-primary" @click="openUpdatePage">Open update page</button>
     </div>
+    <dev-tools-log />
   </div>
 </template>
 
 <script setup lang="ts">
-import { activeTab } from "../state"
-import { ExtensionStorage, Message } from "@types"
-import logger from "@shared/logger"
+import type { Message } from "@types"
 import { COMMANDS } from "@shared/constants"
+import DevToolsLog from "./DevToolsLog.vue"
+import DevToolsStatus from "./DevToolsStatus.vue"
 
-function triggerBackgroundScan() {
-  if (activeTab.value?.id) {
-    logger.debug(`[MB DevTools] Triggering background scan`)
-    chrome.runtime.sendMessage({
-      command: COMMANDS.BACKGROUND_SCAN,
-    } satisfies Message)
-  }
+const UPDATE_PAGE_URL = "/pages/update/update.html"
+
+function send(command: Message["command"]) {
+  chrome.runtime.sendMessage({ command } satisfies Message)
 }
 
-async function clearCourses() {
-  logger.debug(`[MB DevTools] Clearing course data`)
-  const { courseData: courseDataBefore } = (await chrome.storage.local.get(
-    "courseData"
-  )) as ExtensionStorage
-  logger.debug(`Stored courses before: ${Object.keys(courseDataBefore).length}`)
-  await chrome.runtime.sendMessage({
-    command: COMMANDS.CLEAR_COURSE_DATA,
-  } satisfies Message)
-  const { courseData: courseDataAfter } = (await chrome.storage.local.get(
-    "courseData"
-  )) as ExtensionStorage
-  logger.debug(`Stored courses after: ${Object.keys(courseDataAfter).length}`)
-}
-
-async function resetStorage() {
-  logger.debug(`[MB DevTools] Resetting storage`)
-  await chrome.runtime.sendMessage({
-    command: COMMANDS.RESET_STORAGE,
-  } satisfies Message)
-}
-
-async function makeResourcesAppearAsNew() {
-  logger.debug(`[MB DevTools] Make resources appear as new`)
-  await chrome.runtime.sendMessage({
-    command: COMMANDS.DEV_CLEAR_SEEN_RESOURCES,
-  } satisfies Message)
-}
-
-async function openUpdatePage() {
-  logger.debug(`[MB DevTools] Opening update page`)
-  chrome.tabs.create({
-    url: "/pages/update/update.html",
-  })
+function openUpdatePage() {
+  chrome.tabs.create({ url: UPDATE_PAGE_URL })
 }
 </script>

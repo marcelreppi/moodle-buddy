@@ -5,9 +5,10 @@ import type {
   ExtensionStorage,
   Message,
 } from "types"
-import logger from "@shared/logger"
+import { addDevLogEntry } from "@shared/devLog"
 import { isLoggedOutPage, isLoginPage } from "@shared/loginPage"
 import { COMMANDS } from "@shared/constants"
+import { parseURL } from "@shared/url"
 import { LOGIN_REQUIRED_BADGE_TEXT, getUpdatesBadgeText } from "@shared/badge"
 import { setBadgeText } from "./helpers"
 
@@ -19,8 +20,16 @@ const WEB_PAGE_URL_PATTERNS = ["http://*/*", "https://*/*"]
 const courseUpdates = new Map<string, number | undefined>()
 let activeScan: AbortController | undefined
 
+function getShortLink(link: string): string {
+  const url = parseURL(link)
+  return url ? `${url.pathname}${url.search}` : link
+}
+
 export async function stopBackgroundScanning(): Promise<void> {
-  activeScan?.abort()
+  if (activeScan) {
+    activeScan.abort()
+    void addDevLogEntry("Stopped the scan because background scanning was switched off")
+  }
   const { nUpdates, backgroundScanNeedsLogin } = (await chrome.storage.local.get([
     "nUpdates",
     "backgroundScanNeedsLogin",
@@ -76,11 +85,14 @@ async function requestCourseScan(href: string, html: string, signal: AbortSignal
   courseUpdates.set(href, undefined)
   for (const tabId of tabIds) {
     if (signal.aborted) return
-    if (await wasDeliveredToTab(tabId, message)) return
+    if (await wasDeliveredToTab(tabId, message)) {
+      void addDevLogEntry(`${getShortLink(href)}: loaded, reading it in tab ${tabId}`)
+      return
+    }
   }
 
   courseUpdates.delete(href)
-  logger.debug({ href }, "No open web page could scan the course")
+  void addDevLogEntry(`${getShortLink(href)}: skipped, no open web page could read it`)
 }
 
 async function getUpdateCount(signal: AbortSignal): Promise<number | undefined> {
@@ -95,13 +107,25 @@ async function getUpdateCount(signal: AbortSignal): Promise<number | undefined> 
   return counts.reduce((sum, count) => sum + count, 0)
 }
 
+function getMissingLoginReason(
+  link: string,
+  responseURL: string,
+  html: string
+): string | undefined {
+  if (isLoginPage(responseURL, link)) return "Moodle redirected to its login page"
+  if (isLoggedOutPage(html)) return "Moodle shows it to a visitor who is not logged in"
+  return undefined
+}
+
 async function scanOverviewCourses(links: string[], signal: AbortSignal): Promise<void> {
   for (const link of links) {
     const response = await fetch(link, { signal })
     const html = await response.text()
     if (signal.aborted) return
 
-    if (isLoginPage(response.url, link) || isLoggedOutPage(html)) {
+    const missingLoginReason = getMissingLoginReason(link, response.url, html)
+    if (missingLoginReason) {
+      void addDevLogEntry(`${getShortLink(link)}: ${missingLoginReason}. Showing the login warning`)
       await warnAboutRequiredLogin(signal)
       return
     }
@@ -109,13 +133,21 @@ async function scanOverviewCourses(links: string[], signal: AbortSignal): Promis
     const isCoursePage = response.ok && response.url === link
     if (isCoursePage) {
       await requestCourseScan(link, html, signal)
+    } else {
+      void addDevLogEntry(
+        `${getShortLink(link)}: skipped, got status ${response.status} from ${response.url}`
+      )
     }
   }
 
   const nUpdates = await getUpdateCount(signal)
-  if (!signal.aborted && nUpdates !== undefined) {
-    await showUpdateCount(nUpdates)
+  if (signal.aborted) return
+  if (nUpdates === undefined) {
+    void addDevLogEntry("Scan finished without a course that could be read")
+    return
   }
+  await showUpdateCount(nUpdates)
+  void addDevLogEntry(`Scan finished, updates in total: ${nUpdates}`)
 }
 
 type ScanTrigger = CheckBackgroundScanMessage | { command: typeof COMMANDS.BACKGROUND_SCAN }
@@ -124,10 +156,23 @@ type ScanSettings = Pick<
   "options" | "lastBackgroundScanMillis" | "backgroundScanNeedsLogin" | "overviewCourseLinks"
 >
 
+function getScanObstacle({ options }: ScanSettings): string | undefined {
+  if (!options?.enableBackgroundScanning) return "background scanning is switched off"
+  if (activeScan) return "a scan is already running"
+  return undefined
+}
+
 function shouldStartScan(trigger: ScanTrigger, settings: ScanSettings): boolean {
   const { options, lastBackgroundScanMillis, backgroundScanNeedsLogin } = settings
-  if (!options?.enableBackgroundScanning || activeScan) return false
-  if (trigger.command === COMMANDS.BACKGROUND_SCAN) return true
+  const isRequestedByButton = trigger.command === COMMANDS.BACKGROUND_SCAN
+  const obstacle = getScanObstacle(settings)
+  if (obstacle) {
+    if (isRequestedByButton) {
+      void addDevLogEntry(`Did not start a scan because ${obstacle}`)
+    }
+    return false
+  }
+  if (isRequestedByButton) return true
 
   const intervalMillis = MILLISECONDS_PER_MINUTE * options.backgroundScanInterval
   const isScanDue = Date.now() - lastBackgroundScanMillis > intervalMillis
@@ -146,11 +191,16 @@ async function startBackgroundScan(trigger: ScanTrigger): Promise<void> {
 
   activeScan = new AbortController()
   const startedAt = Date.now()
+  const { overviewCourseLinks } = settings
+  void addDevLogEntry(`Scan started, courses to scan: ${overviewCourseLinks.length}`)
+  if (overviewCourseLinks.length === 0) {
+    void addDevLogEntry("No courses known yet. Open your Moodle dashboard to find them")
+  }
   try {
-    await scanOverviewCourses(settings.overviewCourseLinks, activeScan.signal)
+    await scanOverviewCourses(overviewCourseLinks, activeScan.signal)
   } catch (error) {
     if (!activeScan.signal.aborted) {
-      logger.debug({ error }, "Could not finish background scan")
+      void addDevLogEntry(`Scan failed: ${error}`)
     }
   } finally {
     courseUpdates.clear()
@@ -171,6 +221,7 @@ chrome.runtime.onMessage.addListener((message: Message) => {
       const { href, nUpdates } = message as BackgroundCourseScanResultMessage
       if (courseUpdates.has(href)) {
         courseUpdates.set(href, nUpdates)
+        void addDevLogEntry(`${getShortLink(href)}: scanned, updates: ${nUpdates}`)
       }
   }
 })
