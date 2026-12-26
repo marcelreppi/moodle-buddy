@@ -14,6 +14,7 @@ import { setBadgeText } from "./helpers"
 const MILLISECONDS_PER_MINUTE = 60_000
 const RESULT_POLL_INTERVAL_MS = 1000
 const MAX_RESULT_POLLS = 100
+const WEB_PAGE_URL_PATTERNS = ["http://*/*", "https://*/*"]
 
 const courseUpdates = new Map<string, number | undefined>()
 let activeScan: AbortController | undefined
@@ -46,16 +47,40 @@ async function warnAboutRequiredLogin(signal: AbortSignal): Promise<void> {
   }
 }
 
+async function getWebPageTabIds(): Promise<number[]> {
+  const tabs = await chrome.tabs.query({ url: WEB_PAGE_URL_PATTERNS, discarded: false })
+  const activeTabs = tabs.filter((tab) => tab.active)
+  const inactiveTabs = tabs.filter((tab) => !tab.active)
+  return [...activeTabs, ...inactiveTabs]
+    .map((tab) => tab.id)
+    .filter((tabId) => tabId !== undefined)
+}
+
+async function wasDeliveredToTab(
+  tabId: number,
+  message: BackgroundCourseScanMessage
+): Promise<boolean> {
+  try {
+    await chrome.tabs.sendMessage(tabId, message)
+    return true
+  } catch {
+    // Tabs opened before the extension was installed or updated have no running content script
+    return false
+  }
+}
+
 async function requestCourseScan(href: string, html: string, signal: AbortSignal): Promise<void> {
-  const [activeTab] = await chrome.tabs.query({ active: true })
-  if (!activeTab?.id || signal.aborted) return
+  const message: BackgroundCourseScanMessage = { command: COMMANDS.BG_COURSE_SCAN, href, html }
+  const tabIds = await getWebPageTabIds()
 
   courseUpdates.set(href, undefined)
-  await chrome.tabs.sendMessage(activeTab.id, {
-    command: COMMANDS.BG_COURSE_SCAN,
-    href,
-    html,
-  } satisfies BackgroundCourseScanMessage)
+  for (const tabId of tabIds) {
+    if (signal.aborted) return
+    if (await wasDeliveredToTab(tabId, message)) return
+  }
+
+  courseUpdates.delete(href)
+  logger.debug({ href }, "No open web page could scan the course")
 }
 
 async function getUpdateCount(signal: AbortSignal): Promise<number | undefined> {

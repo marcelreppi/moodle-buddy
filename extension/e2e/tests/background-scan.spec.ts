@@ -6,6 +6,7 @@ import { MOODLE_ORIGIN } from "../support/site"
 const SCAN_TIMEOUT_MS = 20_000
 const COURSE_PATH = "/course/view.php"
 const UNSUPPORTED_MOODLE_PAGE = "/user/profile.php?id=7"
+const BROWSER_PAGE = "chrome://version"
 const LOGIN_REQUIRED_BADGE = "!"
 const WARNING_BADGE_COLOR = [217, 119, 6, 255]
 const DEFAULT_BADGE_COLOR = [85, 85, 85, 255]
@@ -42,6 +43,25 @@ test("announces updates found by the background scan on any page", async ({
   const popup = await extension.openPopup(page)
   await expect(popup.unsupportedView).toBeVisible()
   await expect(popup.page.getByText(/There is\s+1\s+update\s+to your courses/)).toBeVisible()
+})
+
+test("scans on request while a browser page without content scripts is active", async ({
+  extension,
+  moodle,
+}) => {
+  await watchDashboardCourses(extension)
+  const website = await extension.context.newPage()
+  await website.goto(EXTERNAL_ORIGIN)
+  await extension.waitForContentScript(website)
+  moodle.override(`${COURSE_PATH}?id=102`, { file: "course-102.update.html" })
+
+  const browserPage = await extension.context.newPage()
+  await browserPage.goto(BROWSER_PAGE)
+  await browserPage.bringToFront()
+  await extension.triggerBackgroundScan()
+
+  await expect.poll(() => extension.badgeText(), { timeout: SCAN_TIMEOUT_MS }).toBe("1")
+  expect((await extension.storage()).nUpdates).toBe(1)
 })
 
 test("stops requesting courses when scanning is disabled mid-scan", async ({
