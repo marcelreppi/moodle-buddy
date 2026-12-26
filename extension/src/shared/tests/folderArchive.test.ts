@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { getFilesSavedAsFolderArchive, replaceFilesWithFolderArchives } from "@shared/folderArchive"
+import { replaceFilesWithFolderArchives } from "@shared/folderArchive"
 import type { Resource } from "@types"
 
 const SITE = "https://moodle.example.edu"
@@ -78,15 +78,5 @@ describe("replaceFilesWithFolderArchives", () => {
     expect(
       replaceFilesWithFolderArchives(LISTED, selectedCopies).map((resource) => resource.href)
     ).toEqual([FOLDER_ARCHIVE])
-  })
-})
-
-describe("getFilesSavedAsFolderArchive", () => {
-  it("names the files the ZIP file replaces", () => {
-    expect(getFilesSavedAsFolderArchive(LISTED, LISTED)).toEqual([LAB_SHEET, SOLUTION])
-  })
-
-  it("names none when only some of the folder are selected", () => {
-    expect(getFilesSavedAsFolderArchive(LISTED, [LAB_SHEET, SAFETY_RULES])).toEqual([])
   })
 })

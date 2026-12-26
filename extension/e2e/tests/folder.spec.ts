@@ -75,9 +75,6 @@ test.describe("folder page", () => {
     expect(await popup.listedFolders()).toEqual([])
 
     await popup.page.getByText("Simple", { exact: true }).click()
-    await expect(popup.folderArchiveHint).toHaveText(
-      "The 2 files of this folder are saved as one ZIP file."
-    )
     await popup.download()
     await extension.expectDownloads(["Marine Biology 101/02_Week 1 Plankton/Reading pack.zip"])
     expect(site.requestsTo(FOLDER_ARCHIVE).length).toBeGreaterThan(0)
@@ -95,7 +92,6 @@ test.describe("folder page", () => {
     await popup.openDetailedSelection()
     await popup.selectResource("chapter-1.pdf")
 
-    await expect(popup.folderArchiveHint).toBeHidden()
     await popup.download()
     await extension.expectDownloads(["Marine Biology 101/Reading pack/chapter-1.pdf"])
     expect(site.requestsTo(FOLDER_ARCHIVE)).toEqual([])

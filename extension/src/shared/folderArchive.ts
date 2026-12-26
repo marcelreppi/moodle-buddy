@@ -44,21 +44,6 @@ function createFolderArchive(file: Resource, folderArchiveURL: string): FolderRe
   }
 }
 
-/** The selected files that are not saved one by one, because the ZIP file of their folder is. */
-export function getFilesSavedAsFolderArchive(
-  listedResources: Resource[],
-  selectedResources: Resource[]
-): Resource[] {
-  const savedFolderArchiveURLs = getFullySelectedFolderArchiveURLs(
-    listedResources,
-    selectedResources
-  )
-  return selectedResources.filter(
-    ({ folderArchiveURL }) =>
-      folderArchiveURL !== undefined && savedFolderArchiveURLs.has(folderArchiveURL)
-  )
-}
-
 /** What to download for a selection: a folder whose files are all selected becomes its ZIP file. */
 export function replaceFilesWithFolderArchives(
   listedResources: Resource[],

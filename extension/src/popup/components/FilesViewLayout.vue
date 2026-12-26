@@ -169,10 +169,6 @@
         </div>
       </div>
 
-      <div v-if="showFolderArchiveHint" class="mt-5 w-5/6 text-center text-sm text-gray-600">
-        {{ folderArchiveHint }}
-      </div>
-
       <slot v-if="downloadInProgress" name="download-hint"></slot>
 
       <div class="flex flex-col items-center w-5/6">
@@ -222,7 +218,7 @@ import { isFile, isFolder, isVideoServiceVideo } from "@shared/resourceHelpers"
 import { Activity, CourseCrawlMessage, DownloadProgressMessage, Message, Resource } from "@types"
 import { activeTab, options, onlyNewResources } from "../state"
 import { toMessagePayload } from "../messagePayload"
-import { getFilesSavedAsFolderArchive, replaceFilesWithFolderArchives } from "@shared/folderArchive"
+import { replaceFilesWithFolderArchives } from "@shared/folderArchive"
 import { COMMANDS } from "@shared/constants"
 
 type SupportedView = "course" | "videoservice"
@@ -261,16 +257,6 @@ const selectedResources = computed(() => resources.value.filter((r) => r.selecte
 const resourcesToDownload = computed(() =>
   replaceFilesWithFolderArchives(resources.value, selectedResources.value)
 )
-const nFilesSavedAsFolderArchive = computed(
-  () => getFilesSavedAsFolderArchive(resources.value, selectedResources.value).length
-)
-const showFolderArchiveHint = computed(() => nFilesSavedAsFolderArchive.value > 0)
-const folderArchiveHint = computed(() => {
-  if (nFilesSavedAsFolderArchive.value === 1) {
-    return "The file of this folder is saved as one ZIP file."
-  }
-  return `The ${nFilesSavedAsFolderArchive.value} files of this folder are saved as one ZIP file.`
-})
 
 const newResources = computed(() => resources.value.filter((r) => r.isNew))
 const nNewResources = computed(() => newResources.value.length)
