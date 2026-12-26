@@ -18,6 +18,7 @@ const { STEP_STATUS } = require("./verify/stepStatus")
 
 const ROOT = path.resolve(__dirname, "..")
 const DIST_DIR_NAME = "dist"
+const WEB_EXT_CLI = path.join("node_modules", "web-ext", "bin", "web-ext.js")
 const EXTENDED_SUITE_DIR = path.join(ROOT, "moodle-buddy-tests")
 const EXTENDED_SUITE_STEP = "Extended suite"
 
@@ -91,7 +92,11 @@ async function verify() {
   const firefoxDistDir = path.join(ROOT, DIST_DIR_NAME, FIREFOX_BUILD.target)
   runner.step(
     "web-ext lint (firefox)",
-    () => runInRoot(`npx --no-install web-ext lint --source-dir "${firefoxDistDir}"`),
+    () =>
+      runCommand(process.execPath, {
+        cwd: ROOT,
+        args: [WEB_EXT_CLI, "lint", "--source-dir", firefoxDistDir, "--verbose"],
+      }),
     [firefoxBuildResult]
   )
 
@@ -102,13 +107,13 @@ async function verify() {
     (result) => !STATUSES_THAT_FAIL_VERIFY.includes(result.status)
   )
 
-  report.printSummary(results, hasVerifyPassed)
+  report.printSummary(results, hasVerifyPassed, !IS_GITHUB_ACTIONS)
   const gitHubStepSummaryFile = process.env.GITHUB_STEP_SUMMARY
   if (gitHubStepSummaryFile) {
     report.writeGitHubStepSummary(results, gitHubStepSummaryFile)
   }
 
-  process.exit(hasVerifyPassed ? EXIT_CODE_PASSED : EXIT_CODE_FAILED)
+  process.exitCode = hasVerifyPassed ? EXIT_CODE_PASSED : EXIT_CODE_FAILED
 }
 
 verify()

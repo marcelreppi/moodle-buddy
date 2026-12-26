@@ -7,6 +7,7 @@ const TerserPlugin = require("terser-webpack-plugin")
 const Dotenv = require("dotenv-webpack")
 const CreateFileWebpack = require("create-file-webpack")
 
+const { renderUpdatePage, UPDATE_PAGE } = require("./scripts/release/update-page")
 const { IS_PROD } = require("./scripts/utils")
 const getManifest = require("./src/manifest")
 const path = require("path")
@@ -18,7 +19,8 @@ const IS_E2E = process.env.E2E === "true"
 
 function getEnvFile() {
   if (IS_E2E) return ".env.e2e"
-  return IS_PROD ? ".env" : ".env.dev"
+  if (!IS_PROD) return ".env.dev"
+  return process.env.RELEASE_ENV_FILE || ".env"
 }
 
 // Development builds get their own directory per browser. A production build (for example from
@@ -66,7 +68,6 @@ addExtensionEntry("pages/information/information.ts")
 addExtensionEntry("pages/install/install.ts")
 // addExtensionEntry("pages/legal/legal.ts")
 addExtensionEntry("pages/options/options.ts")
-addExtensionEntry("pages/update/update.ts")
 
 module.exports = {
   entry: entries,
@@ -123,7 +124,16 @@ module.exports = {
     new CopyPlugin({
       patterns: [
         { from: "./src/popup/index.html", to: "./popup/index.html" },
-        { from: "./src/pages", to: "./pages", globOptions: { ignore: ["**/*.ts"] } },
+        {
+          from: "./src/pages",
+          to: "./pages",
+          globOptions: { ignore: ["**/*.ts", "**/update/update.html"] },
+        },
+        {
+          from: `./src/${UPDATE_PAGE}`,
+          to: UPDATE_PAGE,
+          transform: (content) => renderUpdatePage(content.toString()),
+        },
         { from: "./src/icons", to: "./icons" },
         { from: "../screenshots", to: "./screenshots" },
       ],

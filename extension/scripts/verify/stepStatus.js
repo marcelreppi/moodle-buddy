@@ -8,6 +8,6 @@ const STEP_STATUS = /** @type {const} */ ({
 })
 
 /** @typedef {keyof typeof STEP_STATUS} StepStatus */
-/** @typedef {{ name: string, status: StepStatus, note: string }} StepResult */
+/** @typedef {{ name: string, status: StepStatus, note: string, failureOutput?: string }} StepResult */
 
 module.exports = { STEP_STATUS }

@@ -11,13 +11,14 @@
  * - release-notes.md, amo-metadata.json, SHA256SUMS.txt
  *
  * The source archive is the committed state of the repository (without the website and the
- * test tooling in SOURCE_EXCLUDES) plus the extension/.env file the build used, so a reviewer
+ * test tooling in SOURCE_EXCLUDES) plus the public extension settings the build used, so a reviewer
  * can reproduce the build exactly.
  * It is only correct if the builds come from a clean checkout, so the script refuses to run
  * with uncommitted changes unless --allow-dirty is passed.
  */
 const { execFileSync, execSync, spawnSync } = require("child_process")
 const crypto = require("crypto")
+const { extensionEnvironment } = require("./environment")
 const fs = require("fs")
 const path = require("path")
 
@@ -84,24 +85,18 @@ for (const target of ["chrome", "firefox"]) {
 
 // --- Source archive for the addons.mozilla.org review
 const sourceArchive = path.join(RELEASE_DIR, `moodle-buddy-source-${tag}.zip`)
-const envFile = path.join(ROOT, ".env")
-const includeEnvFile = fs.existsSync(envFile)
+const buildSettings = extensionEnvironment(ROOT, {}, process.env.RELEASE_ENV_FILE)
+
 git(
   "archive",
   "--format=zip",
   `--output=${sourceArchive}`,
-  // --add-file puts the file under the prefix that is active at that point
-  ...(includeEnvFile ? ["--prefix=extension/", `--add-file=${envFile}`, "--prefix="] : []),
+  `--add-virtual-file=extension/.env:${buildSettings.contents}`,
   "HEAD",
   "--",
   ...SOURCE_PATHS,
   ...SOURCE_EXCLUDES.map((excluded) => `:(exclude)${excluded}`)
 )
-if (!includeEnvFile) {
-  console.warn(
-    "⚠ extension/.env does not exist. The builds and the source archive are made without it."
-  )
-}
 
 // --- Release notes and addons.mozilla.org metadata
 fs.writeFileSync(path.join(RELEASE_DIR, "release-notes.md"), `${releaseNotes}\n`)

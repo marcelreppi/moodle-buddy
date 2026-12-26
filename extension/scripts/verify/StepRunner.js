@@ -70,7 +70,9 @@ class StepRunner {
     const seconds = ((Date.now() - startedAt) / MILLISECONDS_PER_SECOND).toFixed(1)
 
     this.#printStepOutput(name, passed, output)
-    return { name, status: passed ? STEP_STATUS.PASSED : STEP_STATUS.FAILED, note: `${seconds}s` }
+    const note = `${seconds}s`
+    if (passed) return { name, status: STEP_STATUS.PASSED, note }
+    return { name, status: STEP_STATUS.FAILED, note, failureOutput: output }
   }
 }
 

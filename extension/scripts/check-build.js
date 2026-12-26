@@ -10,6 +10,7 @@
 const fs = require("fs")
 const path = require("path")
 const pkg = require("../package.json")
+const { renderUpdatePage, UPDATE_PAGE } = require("./release/update-page")
 
 // Changing these has consequences for every existing user, so a change has to be made
 // here as well, on purpose.
@@ -60,6 +61,12 @@ function readManifest() {
 }
 
 const manifest = readManifest()
+const updateTemplate = fs.readFileSync(path.join(__dirname, "../src", UPDATE_PAGE), "utf8")
+check(
+  exists(UPDATE_PAGE) &&
+    fs.readFileSync(path.join(buildDir, UPDATE_PAGE), "utf8") === renderUpdatePage(updateTemplate),
+  `Update page does not match the release notes for v${pkg.version}`
+)
 
 // --- Manifest basics
 check(

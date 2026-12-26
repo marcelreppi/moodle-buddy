@@ -36,7 +36,8 @@
     "prettify": "prettier --check .",
     "prettify:fix": "prettier --write .",
     "verify": "node scripts/verify.js",
-    "release": "cd scripts && sh release.sh"
+    "release": "node scripts/release/run.js",
+    "release:prepare": "node scripts/release/prepare.js"
   },
   "repository": {
     "type": "git",
@@ -70,6 +71,7 @@
     "css-loader": "^7.1.5",
     "daisyui": "4.12.24",
     "dotenv-webpack": "^10.0.0",
+    "markdown-it": "15.2.1",
     "postcss": "^8.4.38",
     "postcss-loader": "^8.2.2",
     "prettier": "3.10.2",
@@ -83,6 +85,7 @@
     "vue-style-loader": "^4.1.3",
     "web-ext": "^10.10.0",
     "webpack": "^5.113.0",
-    "webpack-cli": "^7.3.3"
+    "webpack-cli": "^7.3.3",
+    "yaml": "2.9.1"
   }
 }
