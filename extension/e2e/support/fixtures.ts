@@ -69,7 +69,7 @@ export const test = base.extend<Fixtures>({
 
   hostRules: [[], { option: true }],
 
-  context: async ({ moodle, headless, hostRules }, use, testInfo) => {
+  context: async ({ moodle, headless, hostRules, deviceScaleFactor }, use, testInfo) => {
     const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "moodle-buddy-e2e-"))
     const downloadsDir = testInfo.outputPath("downloads")
     fs.mkdirSync(downloadsDir, { recursive: true })
@@ -87,6 +87,7 @@ export const test = base.extend<Fixtures>({
     const context = await chromium.launchPersistentContext(userDataDir, {
       // Extensions need the full browser: the headless shell cannot load them
       channel: "chromium",
+      deviceScaleFactor,
       headless,
       args: [
         `--disable-extensions-except=${EXTENSION_DIR}`,
