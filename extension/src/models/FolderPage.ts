@@ -4,21 +4,17 @@ import ActivityPage from "./ActivityPage"
 
 export default class FolderPage extends ActivityPage {
   override readonly pageType = "folder"
-  private isArchiveListed = false
+  private folderArchiveURL?: string
 
-  protected override isFileOfListedArchive(href: string): boolean {
-    return this.isArchiveListed && isFolderFileURL(href)
+  // The files of the description are not in the ZIP file
+  protected override getFolderArchiveURLOfFile(href: string): string | undefined {
+    return isFolderFileURL(href) ? this.folderArchiveURL : undefined
   }
 
   protected override async addItemsOfPage(mainHTML: HTMLElement): Promise<void> {
     const folderName = parseActivityNameFromPage(this.HTMLDocument)
-    const archiveURL = this.getFolderArchiveURL(mainHTML)
-    this.isArchiveListed = archiveURL !== undefined
-    if (archiveURL !== undefined) {
-      await this.addFolderResource(mainHTML, { href: archiveURL, name: folderName, isInline: true })
-    }
+    this.folderArchiveURL = this.getFolderArchiveURL(mainHTML)
 
-    // The files of the description are not in the ZIP file
     await this.addFolderFiles(mainHTML, folderName)
     await this.addFolderFiles(mainHTML, folderName, "media")
   }

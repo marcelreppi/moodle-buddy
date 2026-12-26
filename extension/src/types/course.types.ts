@@ -15,6 +15,8 @@ export interface Resource {
   partOfFolder?: string
   /** The folders inside partOfFolder that lead to the file, outermost first. */
   subfolders?: string[]
+  /** The ZIP file of its folder that contains the file, if the folder is to be saved that way. */
+  folderArchiveURL?: string
   selected?: boolean // Only used on the frontend
   resourceIndex: number
   sectionIndex: number

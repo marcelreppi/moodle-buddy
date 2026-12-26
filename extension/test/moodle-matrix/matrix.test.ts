@@ -15,6 +15,7 @@ import MoodlePage from "@/models/MoodlePage"
 import SectionPage from "@/models/SectionPage"
 import { createMemoryPageStorage } from "@/tracking/tests/memoryPageStorage"
 import defaultExtensionOptions from "@shared/defaultExtensionOptions"
+import { replaceFilesWithFolderArchives } from "@shared/folderArchive"
 import {
   getDownloadButton,
   getDownloadIdTag,
@@ -669,19 +670,21 @@ for (const version of capturedVersions()) {
                   { ...zipOptions }
                 )
 
+                const folderArchiveURL = `${SITE_ORIGIN}/mod/folder/download_folder.php?id=${seeded.cmid}`
+
+                expect(folder.resources.length).toBeGreaterThan(0)
+                expect(folder.resources.map((resource) => resource.folderArchiveURL)).toEqual(
+                  folder.resources.map(() => folderArchiveURL)
+                )
                 expect(
-                  folder.resources.map((resource) => ({
-                    name: resource.name,
-                    href: resource.href,
-                    type: resource.type,
-                  }))
-                ).toEqual([
-                  {
-                    name: def.name,
-                    href: `${SITE_ORIGIN}/mod/folder/download_folder.php?id=${seeded.cmid}`,
-                    type: "folder",
-                  },
-                ])
+                  replaceFilesWithFolderArchives(folder.resources, folder.resources).map(
+                    (resource) => ({
+                      name: resource.name,
+                      href: resource.href,
+                      type: resource.type,
+                    })
+                  )
+                ).toEqual([{ name: def.name, href: folderArchiveURL, type: "folder" }])
               })
             }
           })

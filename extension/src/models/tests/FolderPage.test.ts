@@ -99,46 +99,53 @@ describe("FolderPage", () => {
     expect(folder.resources.map((resource) => resource.href)).toEqual([LAB_SHEET])
   })
 
-  it("offers the folder as one ZIP file when the user wants that and Moodle offers it", async () => {
+  it("lists the files and names the ZIP file that contains them when the user wants that and Moodle offers it", async () => {
     const { folder } = await scanFolder(DOWNLOAD_BUTTON + fileTree([SOLUTION, LAB_SHEET]), AS_ZIP)
 
     expect(folder.resources).toEqual([
       expect.objectContaining({
-        href: FOLDER_ARCHIVE,
-        name: FOLDER_NAME,
-        type: "folder",
-        isInline: true,
-        resourceIndex: 1,
+        href: SOLUTION,
+        type: "pluginfile",
+        subfolders: ["Solutions", "Week 1"],
+        folderArchiveURL: FOLDER_ARCHIVE,
+      }),
+      expect.objectContaining({
+        href: LAB_SHEET,
+        type: "pluginfile",
+        folderArchiveURL: FOLDER_ARCHIVE,
       }),
     ])
   })
 
-  it("lists the files when the user does not want folders as ZIP files", async () => {
+  it("names no ZIP file when the user does not want folders as ZIP files", async () => {
     const { folder } = await scanFolder(DOWNLOAD_BUTTON + fileTree([LAB_SHEET]), FILE_BY_FILE)
 
     expect(folder.resources.map((resource) => resource.href)).toEqual([LAB_SHEET])
+    expect(folder.resources[0]).not.toHaveProperty("folderArchiveURL")
   })
 
-  it("lists the files when Moodle does not offer the folder as a ZIP file", async () => {
+  it("names no ZIP file when Moodle does not offer the folder as one", async () => {
     const { folder } = await scanFolder(fileTree([SOLUTION, LAB_SHEET]), AS_ZIP)
 
     expect(folder.resources.map((resource) => resource.href)).toEqual([SOLUTION, LAB_SHEET])
+    expect(folder.resources[0]).not.toHaveProperty("folderArchiveURL")
+    expect(folder.resources[1]).not.toHaveProperty("folderArchiveURL")
   })
 
-  it("lists the files of the description next to the ZIP file, which does not contain them", async () => {
+  it("names no ZIP file for the files of the description, which it does not contain", async () => {
     const description = `<div id="intro"><a href="${DESCRIPTION_FILE}">Safety rules</a></div>`
     const { folder } = await scanFolder(
       description + DOWNLOAD_BUTTON + fileTree([LAB_SHEET]),
       AS_ZIP
     )
 
-    expect(folder.resources.map((resource) => resource.href)).toEqual([
-      FOLDER_ARCHIVE,
-      DESCRIPTION_FILE,
+    expect(folder.resources.map((resource) => [resource.href, resource.folderArchiveURL])).toEqual([
+      [DESCRIPTION_FILE, undefined],
+      [LAB_SHEET, FOLDER_ARCHIVE],
     ])
   })
 
-  it("lists the files again after the user switches ZIP files off", async () => {
+  it("keeps the files seen when the user switches ZIP files off", async () => {
     const options = { ...defaultExtensionOptions }
     const storage = createMemoryPageStorage({ options })
     const folder = new FolderPage(
@@ -149,11 +156,15 @@ describe("FolderPage", () => {
 
     options.downloadFolderAsZip = true
     await folder.scan(storage)
-    expect(folder.resources.map((resource) => resource.href)).toEqual([FOLDER_ARCHIVE])
+    expect(folder.resources[0].folderArchiveURL).toBe(FOLDER_ARCHIVE)
 
     options.downloadFolderAsZip = false
     await folder.scan(storage)
-    expect(folder.resources.map((resource) => resource.href)).toEqual([LAB_SHEET])
+    expect(folder.resources.map((resource) => [resource.href, resource.isNew])).toEqual([
+      [LAB_SHEET, false],
+    ])
+    expect(folder.resources[0]).not.toHaveProperty("folderArchiveURL")
+    expect(folder.getNumberOfUpdates()).toBe(0)
   })
 
   it("lists a file only once when the page links it twice", async () => {

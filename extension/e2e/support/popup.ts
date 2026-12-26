@@ -43,6 +43,11 @@ export class PopupPage {
     return this.page.getByRole("button", { name: "Download", exact: true })
   }
 
+  /** Shown when the selected files of a folder are saved as the ZIP file Moodle offers */
+  get folderArchiveHint(): Locator {
+    return this.page.getByText(/saved as one ZIP file\.$/)
+  }
+
   get onlyNewCheckbox(): Locator {
     return this.page.getByLabel("Download only new or updated resources")
   }

@@ -1,6 +1,7 @@
 import MoodlePage from "@/models/MoodlePage"
 import { CourseCrawlMessage, DownloadMessage, Message, PageScanResultMessage } from "@/types"
 import { COMMANDS } from "@shared/constants"
+import { replaceFilesWithFolderArchives } from "@shared/folderArchive"
 import { getCourseDownloadId, sendLog, updateIconFromCourses } from "@shared/helpers"
 import { getMoodleDiagnostics } from "@shared/moodleDiagnostics"
 import logger from "@shared/logger"
@@ -72,7 +73,7 @@ function initMoodlePage(page: MoodlePage) {
         courseName: page.name,
         courseShortcut: page.shortcut,
         courseLink: page.link,
-        resources: selectedResources,
+        resources: replaceFilesWithFolderArchives(page.resources, selectedResources),
         options,
       } satisfies DownloadMessage)
 

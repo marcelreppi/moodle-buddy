@@ -152,9 +152,9 @@ abstract class MoodlePage {
     this.addResource(resource)
   }
 
-  /** Tells whether the file is in a folder ZIP file that is listed in its place. */
-  protected isFileOfListedArchive(href: string): boolean {
-    return false
+  /** The ZIP file of a folder that contains the file and is to be saved in its place. */
+  protected getFolderArchiveURLOfFile(href: string): string | undefined {
+    return undefined
   }
 
   protected async addFolderFiles(
@@ -170,7 +170,7 @@ abstract class MoodlePage {
 
   private async addPluginFile(node: HTMLElement, folderName?: string): Promise<void> {
     const href = parser.parseURLFromNode(node, "pluginfile", this.options)
-    if (!href || this.isFileOfListedArchive(href)) {
+    if (!href) {
       return
     }
 
@@ -180,6 +180,7 @@ abstract class MoodlePage {
     }
 
     const subfolders = folderName === undefined ? [] : parseSubfoldersFromFolderFileURL(href)
+    const folderArchiveURL = this.getFolderArchiveURLOfFile(href)
     const section = this.getSectionName(node)
     const sectionIndex = this.getSectionIndex(section, node, href)
     const name = parser.parseFileNameFromPluginFileURL(href)
@@ -191,6 +192,7 @@ abstract class MoodlePage {
       type: "pluginfile",
       partOfFolder: folderName ?? "",
       ...(subfolders.length > 0 && { subfolders }),
+      ...(folderArchiveURL !== undefined && { folderArchiveURL }),
       isNew: false,
       isUpdated: false,
       resourceIndex: this.resources.length + 1,

@@ -99,7 +99,7 @@ test("saves a folder page as one ZIP file into its section", async ({
   await extension.setOptions({ folderStructure: SECTION_FOLDERS, downloadFolderAsZip: true })
   const page = await student.open(`/mod/folder/view.php?id=${folder.module.cmid}`)
   const popup = await extension.openPopup(page)
-  expect(await popup.waitForScan()).toBe(1)
+  expect(await popup.waitForScan()).toBe(filesInArchive.length)
   await popup.download()
 
   await expectSaved(extension, {

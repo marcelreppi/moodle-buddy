@@ -54,7 +54,7 @@ test.describe("folder page", () => {
     expect(site.requestsTo(FOLDER_ARCHIVE)).toEqual([])
   })
 
-  test("saves the folder as one ZIP file into its section when Moodle offers that", async ({
+  test("lists the files and saves all of them as the one ZIP file Moodle offers", async ({
     extension,
     moodle: site,
   }) => {
@@ -66,17 +66,54 @@ test.describe("folder page", () => {
     const page = await extension.openMoodlePage(FOLDER)
     const popup = await extension.openPopup(page)
 
-    expect(await popup.waitForScan()).toBe(1)
+    expect(await popup.waitForScan()).toBe(2)
     await popup.openDetailedSelection()
-    expect(await popup.listedFiles()).toEqual([])
-    expect(await popup.listedFolders()).toEqual([
-      { name: "Reading pack", href: moodle(`${FOLDER_ARCHIVE}?id=1005`) },
+    expect((await popup.listedFiles()).map((file) => file.name)).toEqual([
+      "chapter-1.pdf",
+      "Tidal zones overview.docx",
     ])
+    expect(await popup.listedFolders()).toEqual([])
 
     await popup.page.getByText("Simple", { exact: true }).click()
+    await expect(popup.folderArchiveHint).toHaveText(
+      "The 2 files of this folder are saved as one ZIP file."
+    )
     await popup.download()
     await extension.expectDownloads(["Marine Biology 101/02_Week 1 Plankton/Reading pack.zip"])
     expect(site.requestsTo(FOLDER_ARCHIVE).length).toBeGreaterThan(0)
+  })
+
+  test("saves a single selected file on its own although Moodle offers a ZIP file", async ({
+    extension,
+    moodle: site,
+  }) => {
+    await extension.setOptions({ downloadFolderAsZip: true })
+    const page = await extension.openMoodlePage(FOLDER)
+    const popup = await extension.openPopup(page)
+
+    await popup.waitForScan()
+    await popup.openDetailedSelection()
+    await popup.selectResource("chapter-1.pdf")
+
+    await expect(popup.folderArchiveHint).toBeHidden()
+    await popup.download()
+    await extension.expectDownloads(["Marine Biology 101/Reading pack/chapter-1.pdf"])
+    expect(site.requestsTo(FOLDER_ARCHIVE)).toEqual([])
+  })
+
+  test("does not announce the files as new after ZIP files are switched off", async ({
+    extension,
+  }) => {
+    await extension.setOptions({ downloadFolderAsZip: true })
+    const page = await extension.openMoodlePage(FOLDER)
+    await (await extension.openPopup(page)).waitForScan()
+
+    await extension.setOptions({ downloadFolderAsZip: false })
+    await page.reload()
+    const popup = await extension.openPopup(page)
+
+    expect(await popup.waitForScan()).toBe(2)
+    await expect(popup.onlyNewCheckbox).toBeHidden()
   })
 
   test("lists the files when Moodle does not offer the folder as a ZIP file", async ({
