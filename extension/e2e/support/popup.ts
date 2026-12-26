@@ -9,6 +9,9 @@ export interface ListedResource {
 }
 
 /** The popup, driven through the texts and controls a user sees. */
+const MOUSE_STEPS_OF_A_DRAG = 10
+const MOUSE_SLIP_IN_PIXELS = 2
+
 export class PopupPage {
   constructor(
     readonly page: Page,
@@ -101,12 +104,49 @@ export class PopupPage {
     return this.listResources("Folders")
   }
 
+  private listedResource(name: string): Locator {
+    return this.page.locator("label.resource", { has: this.page.getByText(name, { exact: true }) })
+  }
+
   /** Ticks one resource on the "Detailed" tab. */
   async selectResource(name: string): Promise<void> {
-    await this.page
-      .locator("label.resource", { has: this.page.getByText(name, { exact: true }) })
-      .locator("input[type=checkbox]")
-      .check()
+    await this.listedResource(name).locator("input[type=checkbox]").check()
+  }
+
+  async isResourceSelected(name: string): Promise<boolean> {
+    return this.listedResource(name).locator("input[type=checkbox]").isChecked()
+  }
+
+  async selectAllListedResources(): Promise<void> {
+    await this.page.getByRole("checkbox", { name: "All", exact: true }).check()
+  }
+
+  private async nameOfListedResource(name: string): Promise<{ x: number; y: number }> {
+    const box = await this.listedResource(name).locator("span.resource").boundingBox()
+    if (box === null) {
+      throw new Error(`The resource ${name} is not listed`)
+    }
+
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  }
+
+  /** Presses the mouse on one resource, moves it to another one and releases it there. */
+  async dragOverResources(from: string, to: string): Promise<void> {
+    const start = await this.nameOfListedResource(from)
+    const end = await this.nameOfListedResource(to)
+    await this.page.mouse.move(start.x, start.y)
+    await this.page.mouse.down()
+    await this.page.mouse.move(end.x, end.y, { steps: MOUSE_STEPS_OF_A_DRAG })
+    await this.page.mouse.up()
+  }
+
+  /** Clicks a resource the way a hand does: the mouse moves a little while it is pressed. */
+  async clickResourceWithUnsteadyHand(name: string): Promise<void> {
+    const { x, y } = await this.nameOfListedResource(name)
+    await this.page.mouse.move(x, y)
+    await this.page.mouse.down()
+    await this.page.mouse.move(x + MOUSE_SLIP_IN_PIXELS, y)
+    await this.page.mouse.up()
   }
 
   /**
