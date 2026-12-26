@@ -1,4 +1,5 @@
 import sanitize from "sanitize-filename"
+import { LOGIN_REQUIRED_BADGE_TEXT } from "@shared/badge"
 import logger from "@shared/logger"
 import { FOLDER_SEPARATOR_PLACEHOLDER, getUTF8Length } from "./fileNames"
 
@@ -22,10 +23,14 @@ export async function setIcon(tabId?: number): Promise<void> {
   }
 }
 
-// Set default badge
-chrome.action.setBadgeBackgroundColor({ color: "#555555" })
+const DEFAULT_BADGE_COLOR = "#555555"
+const WARNING_BADGE_COLOR = "#fde68a"
 
 export async function setBadgeText(text: string, tabId?: number): Promise<void> {
+  const isWarning = text === LOGIN_REQUIRED_BADGE_TEXT
+  const color = isWarning ? WARNING_BADGE_COLOR : DEFAULT_BADGE_COLOR
+  await chrome.action.setBadgeBackgroundColor({ color, tabId })
+
   if (tabId) {
     logger.debug(`Setting local badge to: ${text}`)
     // If tabId is given reset global and only set the local one

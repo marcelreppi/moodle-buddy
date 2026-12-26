@@ -23,6 +23,7 @@ export interface ExtensionOptions {
    */
   backgroundScanInterval: number
   enableBackgroundScanning: boolean
+  warnAboutMissingLogin: boolean
   downloadFolderAsZip: boolean
   saveToMoodleFolder: boolean
   folderStructure: FolderStructure
@@ -57,6 +58,8 @@ export interface ExtensionStorage {
    * Timestamp of last background scan in milliseconds
    */
   lastBackgroundScanMillis: number
+  // Missing until the first background scan of a version that knows the login warning
+  backgroundScanNeedsLogin?: boolean
 }
 
 export type SupportedPage = "course" | "activity" | "dashboard" | "videoservice"

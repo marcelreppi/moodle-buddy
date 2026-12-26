@@ -105,6 +105,7 @@ The command builds the extension, opens the browser with the extension installed
 ## Debugging
 
 - When using Firefox the _Browser Console_ opens together with the browser. Click the Cog Icon and enable _Show Content Messages_. This makes the log statements from the code show up in the console.
+- The popup of a development build shows _Dev Tools_: the state of the background scan, buttons to trigger things by hand and a log of what the extension did, including every step of a background scan.
 - When using Chrome open `chrome://extensions` and click _service worker_ on the Moodle Buddy card to see the logs of the background script. The logs of the popup are in its own DevTools: right-click the popup and choose _Inspect_.
 - `npm run debug:ff` is `npm run dev:ff` with `NODE_ENV=debug`.
 

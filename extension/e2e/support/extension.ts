@@ -4,6 +4,7 @@ import path from "node:path"
 import { expect, type BrowserContext, type Page } from "@playwright/test"
 
 import type { ExtensionOptions, ExtensionStorage, Message } from "../../src/types"
+import { COMMANDS } from "../../src/shared/constants"
 import { PopupPage } from "./popup"
 import { MOODLE_ORIGIN } from "./site"
 
@@ -66,6 +67,13 @@ export class Extension {
     return command ? messages.filter((m) => m.command === command) : messages
   }
 
+  /** Starts a background scan like the "BG Scan" button of the dev tools. */
+  async triggerBackgroundScan(): Promise<void> {
+    await this.controlPage.evaluate((message) => chrome.runtime.sendMessage(message), {
+      command: COMMANDS.BACKGROUND_SCAN,
+    } satisfies Message)
+  }
+
   // --- Tabs
 
   /** Opens a page of the fake Moodle, e.g. `/course/view.php?id=101`. */
@@ -118,6 +126,11 @@ export class Extension {
   async badgeText(page?: Page): Promise<string> {
     const tabId = page ? await this.getTabId(page) : undefined
     return this.controlPage.evaluate((id) => chrome.action.getBadgeText({ tabId: id }), tabId)
+  }
+
+  /** The background colour of the text on the extension icon as red, green, blue and alpha. */
+  async badgeColor(): Promise<number[]> {
+    return this.controlPage.evaluate(() => chrome.action.getBadgeBackgroundColor({}))
   }
 
   /**

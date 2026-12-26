@@ -11,6 +11,7 @@ import {
   PageDataMessage,
   SetBadgeMessage,
 } from "types"
+import { removeLoginWarning, stopBackgroundScanning } from "./backgroundScanner"
 import { clearCourseContexts } from "../tracking/pageStorage"
 import defaultExtensionOptions from "@shared/defaultExtensionOptions"
 import { isDev } from "@shared/helpers"
@@ -21,6 +22,7 @@ import {
 } from "@shared/sectionNumbering"
 import { uuidv4, setIcon, setBadgeText } from "./helpers"
 import { sendEvent, sendPageData, sendFeedback, sendLog } from "./tracker"
+import { addDevLogEntry } from "@shared/devLog"
 import logger from "@shared/logger"
 import { COMMANDS } from "@shared/constants"
 
@@ -41,6 +43,7 @@ const initialStorage: ExtensionStorage = {
   courseData: {},
   sectionNumbering: SECTION_NUMBERING.MOODLE,
   lastBackgroundScanMillis: Date.now(),
+  backgroundScanNeedsLogin: false,
 }
 
 function getWebsiteInstallUrl(): string {
@@ -164,9 +167,17 @@ async function updateSectionNumbering(changedOptions: ExtensionOptions) {
 
 chrome.storage.onChanged.addListener(async (changes, areaName) => {
   const haveOptionsChanged = areaName === LOCAL_STORAGE_AREA && changes.options !== undefined
-  if (haveOptionsChanged) {
-    await updateSectionNumbering(changes.options.newValue as ExtensionOptions)
+  if (!haveOptionsChanged) return
+
+  const options = changes.options.newValue as ExtensionOptions | undefined
+  if (!options) return
+  if (!options.enableBackgroundScanning) {
+    stopBackgroundScanning()
   }
+  if (!options.enableBackgroundScanning || !options.warnAboutMissingLogin) {
+    await removeLoginWarning()
+  }
+  await updateSectionNumbering(options)
 })
 
 chrome.runtime.onMessage.addListener(
@@ -204,12 +215,15 @@ chrome.runtime.onMessage.addListener(
         await chrome.storage.local.set({
           courseData: {},
         } satisfies Partial<ExtensionStorage>)
+        void addDevLogEntry("Cleared the stored data of all courses")
         break
       case COMMANDS.RESET_STORAGE:
         await clearCourseContexts()
         await chrome.storage.local.set({
           ...initialStorage,
         } satisfies Partial<ExtensionStorage>)
+        await setBadgeText("")
+        void addDevLogEntry("Reset the storage. Open your Moodle dashboard to find courses again")
         break
       case COMMANDS.DEV_CLEAR_SEEN_RESOURCES:
         const { courseData } = (await chrome.storage.local.get("courseData")) as ExtensionStorage
@@ -227,6 +241,9 @@ chrome.runtime.onMessage.addListener(
         await chrome.storage.local.set({
           courseData,
         } satisfies Partial<ExtensionStorage>)
+        void addDevLogEntry(
+          `Forgot the seen resources of all known courses (${Object.keys(courseData).length}). Reload the page or scan to see them as new`
+        )
         break
       case COMMANDS.EXECUTE_SCRIPT:
         if (!sender.tab?.id) {

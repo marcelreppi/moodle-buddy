@@ -38,6 +38,7 @@ import {
   activeTab,
   options,
   nUpdates,
+  backgroundScanNeedsLogin,
   userHasRated,
   totalDownloadedFiles,
   rateHintLevel,
@@ -78,6 +79,7 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
     page.value = state.page
     options.value = state.options
     nUpdates.value = state.nUpdates
+    backgroundScanNeedsLogin.value = Boolean(state.backgroundScanNeedsLogin)
     userHasRated.value = state.userHasRated
     totalDownloadedFiles.value = state.totalDownloadedFiles
     rateHintLevel.value = state.rateHintLevel
@@ -90,6 +92,16 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
   showLoading.value = false
 })
 
+chrome.storage.local.onChanged.addListener((changes) => {
+  if (changes.nUpdates) {
+    const updatedCount = changes.nUpdates.newValue as ExtensionStorage["nUpdates"] | undefined
+    nUpdates.value = updatedCount ?? 0
+  }
+  if (changes.backgroundScanNeedsLogin) {
+    backgroundScanNeedsLogin.value = Boolean(changes.backgroundScanNeedsLogin.newValue)
+  }
+})
+
 // A tab without a content script cannot report its state. It is shown like any other page
 // that is not a Moodle page, with what the popup can read from the storage itself.
 async function showUnsupportedPage() {
@@ -97,6 +109,7 @@ async function showUnsupportedPage() {
   page.value = undefined
   options.value = storage.options
   nUpdates.value = storage.nUpdates ?? 0
+  backgroundScanNeedsLogin.value = Boolean(storage.backgroundScanNeedsLogin)
   showLoading.value = false
 }
 

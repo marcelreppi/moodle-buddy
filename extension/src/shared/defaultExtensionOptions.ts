@@ -17,6 +17,7 @@ const defaultExtensionOptions: ExtensionOptions = {
   autoSetMoodleURL: true,
   backgroundScanInterval: 30,
   enableBackgroundScanning: true,
+  warnAboutMissingLogin: true,
   downloadFolderAsZip: true,
   saveToMoodleFolder: false,
   folderStructure: "CourseFile",
