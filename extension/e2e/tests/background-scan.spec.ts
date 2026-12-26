@@ -64,6 +64,30 @@ test("scans on request while a browser page without content scripts is active", 
   expect((await extension.storage()).nUpdates).toBe(1)
 })
 
+test("shows the result of a background scan in a popup that is already open", async ({
+  extension,
+  moodle,
+}) => {
+  await watchDashboardCourses(extension)
+  const website = await extension.context.newPage()
+  await website.goto(EXTERNAL_ORIGIN)
+  await extension.waitForContentScript(website)
+  const popup = await extension.openPopup(website)
+  await expect(popup.unsupportedView).toBeVisible()
+  const updateCount = popup.page.getByText(/There is\s+1\s+update\s+to your courses/)
+  await expect(updateCount).toBeHidden()
+
+  moodle.override(`${COURSE_PATH}?id=102`, { file: "course-102.update.html" })
+  await extension.triggerBackgroundScan()
+  await expect(updateCount).toBeVisible({ timeout: SCAN_TIMEOUT_MS })
+
+  moodle.loggedOut = true
+  moodle.override(`${COURSE_PATH}?id=102`, { redirect: `${MOODLE_ORIGIN}/login/index.php` })
+  await extension.triggerBackgroundScan()
+  await expect(popup.backgroundScanLoginHint).toBeVisible({ timeout: SCAN_TIMEOUT_MS })
+  await expect(updateCount).toBeVisible()
+})
+
 test("stops requesting courses when scanning is disabled mid-scan", async ({
   extension,
   moodle,
