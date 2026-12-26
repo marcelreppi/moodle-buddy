@@ -7,7 +7,7 @@
     >
       <p class="font-semibold text-amber-700">Log in to Moodle</p>
       <p class="mt-1">
-        Moodle Buddy could not check your courses for updates because Moodle asked for a login.
+        Moodle Buddy could not check your courses for updates because you are not logged in.
       </p>
     </div>
     <div v-if="nUpdates > 0" class="mb-3">
