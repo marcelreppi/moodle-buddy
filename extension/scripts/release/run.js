@@ -13,7 +13,12 @@ const CHROME_ID = "nomahjpllnbcpbggnpiehiecfbjmcaeo"
 const { openReleasePR, checkPublication, REPOSITORY } = require("./pull-request")
 
 function run(command, args, env = {}, cwd = process.cwd()) {
-  execFileSync(command, args, { cwd, env: { ...process.env, ...env }, stdio: "inherit" })
+  const childEnv = { ...process.env, ...env }
+  // An outer npm exec --package makes nested npx treat web-ext@VERSION as a literal executable.
+  for (const key of Object.keys(childEnv)) {
+    if (key.toLowerCase() === "npm_config_package") delete childEnv[key]
+  }
+  execFileSync(command, args, { cwd, env: childEnv, stdio: "inherit" })
 }
 
 function git(...args) {
