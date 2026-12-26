@@ -327,7 +327,8 @@ export function expectedContent(
         break
       case "folder":
         if (def.display === "inline") {
-          // An inline folder has no page of its own; it is fetched as one archive.
+          // An inline folder has no page of its own; its files are listed on the course page.
+          addTextFiles(def.files, sectionKey)
           expected.folders.push({
             ...item,
             href: `${SITE_ORIGIN}/mod/folder/download_folder.php?id=${module.cmid}`,

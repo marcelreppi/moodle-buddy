@@ -25,17 +25,14 @@ test("lists what Moodle shows the student on the course page", async ({
     sorted(items.map((item) => `${item.name} -> ${item.href}`))
 
   expect(found("file")).toEqual(seededAs(seeded.files))
-  expect(found("folder")).toEqual(seededAs(seeded.folders))
+  // A folder that is shown on the course page is not listed itself, its files are
+  expect(found("folder")).toEqual(seededAs(seeded.folders.filter((folder) => !folder.isInline)))
   expect(found("url")).toEqual(seededAs(seeded.urls))
 
-  // Files linked from texts. Known issue "inline-folder-files-twice": the files of a folder
-  // that is shown on the course page are listed a second time, next to its archive.
-  const inlineFolderFiles = seeded.folders
-    .filter((folder) => folder.isInline)
-    .flatMap((folder) => seeded.filesOf(folder.key).map((file) => file.name))
+  // Files linked from texts and the files of a folder that is shown on the course page
   const linkedFiles = scan.resources.filter((r) => r.type === "pluginfile")
   expect(sorted(linkedFiles.map((r) => r.name))).toEqual(
-    sorted([...seeded.embedded.map((file) => file.name), ...inlineFolderFiles])
+    sorted(seeded.embedded.map((file) => file.name))
   )
   for (const file of seeded.embedded) {
     expect(linkedFiles.map((r) => withoutQuery(r.href))).toContain(file.href)
@@ -69,17 +66,21 @@ test("saves every file under the name of its activity, with the bytes that were 
     const upload = seeded.uploadOf(file.key)
     expected[`${folder}/${onDisk(file.name)}${path.extname(upload)}`] = seededBytes(upload)
   }
+  // All files of a folder that is shown on the course page are saved as its ZIP file
+  const namesOfInlineFolderFiles = new Set(
+    seeded.folders
+      .filter((seededFolder) => seededFolder.isInline)
+      .flatMap((seededFolder) => seeded.filesOf(seededFolder.key).map((file) => file.name))
+  )
   for (const file of seeded.embedded) {
-    expected[`${folder}/${file.name}`] = seededBytes(file.name)
+    if (!namesOfInlineFolderFiles.has(file.name)) {
+      expected[`${folder}/${file.name}`] = seededBytes(file.name)
+    }
   }
   for (const seededFolder of seeded.folders) {
     const files = seeded.filesOf(seededFolder.key)
     expected[`${folder}/${seededFolder.name}.zip`] = {
       archiveOf: files.map((file) => `${file.path}${file.name}`.replace(/^\//, "")),
-    }
-    // Known issue "inline-folder-files-twice", see the test above
-    if (seededFolder.isInline) {
-      for (const file of files) expected[`${folder}/${file.name}`] = seededBytes(file.name)
     }
   }
 
@@ -155,8 +156,16 @@ test("offers and saves only the files of one section on a section page", async (
     const upload = seeded.uploadOf(file.key)
     expected[`${folder}/${onDisk(file.name)}${path.extname(upload)}`] = seededBytes(upload)
   }
+  // All files of a folder that is shown on the course page are saved as its ZIP file
+  const namesOfInlineFolderFiles = new Set(
+    seeded.folders
+      .filter((seededFolder) => seededFolder.isInline)
+      .flatMap((seededFolder) => seeded.filesOf(seededFolder.key).map((file) => file.name))
+  )
   for (const file of seeded.embedded) {
-    expected[`${folder}/${file.name}`] = seededBytes(file.name)
+    if (!namesOfInlineFolderFiles.has(file.name)) {
+      expected[`${folder}/${file.name}`] = seededBytes(file.name)
+    }
   }
 
   const popup = await extension.openPopup(page)

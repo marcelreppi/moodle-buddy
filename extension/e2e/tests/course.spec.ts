@@ -423,21 +423,40 @@ test.describe("activity page", () => {
 
 test.describe("folder shown inline on the course page", () => {
   const COURSE = "/course/view.php?id=104"
+  const FOLDER_ARCHIVE = "/mod/folder/download_folder.php"
 
-  test("is downloaded as one ZIP file", async ({ extension }) => {
+  test("is downloaded as one ZIP file when all its files are selected", async ({
+    extension,
+    moodle: site,
+  }) => {
     const page = await extension.openMoodlePage(COURSE)
     const popup = await extension.openPopup(page)
     await popup.waitForScan()
 
     await popup.openDetailedSelection()
-    expect(await popup.listedFolders()).toEqual([
-      { name: "Lab data", href: moodle("/mod/folder/download_folder.php?id=1042") },
-    ])
+    expect(await popup.listedFolders()).toEqual([])
 
-    await popup.selectResource("Lab data")
+    await popup.selectResource("transect-a.csv")
+    await popup.selectResource("transect-b.csv")
     await popup.download()
     await extension.expectDownloads(["Oceanography Lab/Lab data.zip"])
     expect(extension.readDownload("Oceanography Lab/Lab data.zip").startsWith("PK")).toBe(true)
+    expect(site.requestsTo(FOLDER_ARCHIVE).length).toBeGreaterThan(0)
+  })
+
+  test("saves a single selected file of the folder on its own", async ({
+    extension,
+    moodle: site,
+  }) => {
+    const page = await extension.openMoodlePage(COURSE)
+    const popup = await extension.openPopup(page)
+    await popup.waitForScan()
+
+    await popup.openDetailedSelection()
+    await popup.selectResource("transect-a.csv")
+    await popup.download()
+    await extension.expectDownloads(["Oceanography Lab/Lab data/transect-a.csv"])
+    expect(site.requestsTo(FOLDER_ARCHIVE)).toEqual([])
   })
 
   test("is downloaded file by file when ZIP downloads are switched off", async ({ extension }) => {
@@ -463,20 +482,27 @@ test.describe("folder shown inline on the course page", () => {
     ])
   })
 
-  test("does not list the files of the folder a second time", async ({ extension }) => {
-    // BUG: with ZIP downloads enabled (the default) the folder is offered as "Lab data.zip", and
-    // the scan for loose pluginfile.php links then picks up the two files inside the folder
-    // again. The popup counts 4 resources instead of 2 and "Download" saves the two CSV files
-    // next to the ZIP that already contains them.
-    test.fail()
-
+  test("lists the files of the folder once and saves all of them as its ZIP file", async ({
+    extension,
+  }) => {
     const page = await extension.openMoodlePage(COURSE)
     const popup = await extension.openPopup(page)
-    await popup.waitForScan()
+    expect(await popup.waitForScan()).toBe(3)
     await popup.openDetailedSelection()
 
-    expect((await popup.listedFolders()).map((f) => f.name)).toEqual(["Lab data"])
-    expect((await popup.listedFiles()).map((f) => f.name)).toEqual(["Lab safety rules"])
+    expect(await popup.listedFolders()).toEqual([])
+    expect((await popup.listedFiles()).map((f) => f.name)).toEqual([
+      "Lab safety rules",
+      "transect-a.csv",
+      "transect-b.csv",
+    ])
+
+    await popup.page.getByText("Simple", { exact: true }).click()
+    await popup.download()
+    await extension.expectDownloads([
+      "Oceanography Lab/Lab data.zip",
+      "Oceanography Lab/Lab safety rules.pdf",
+    ])
   })
 })
 

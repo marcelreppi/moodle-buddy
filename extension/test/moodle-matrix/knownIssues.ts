@@ -24,6 +24,7 @@ export type Check =
   | "folder download"
   | "folder contents"
   | "folder as ZIP file"
+  | "inline folders as ZIP files"
 
 export interface PageContext {
   /** Version id from versions.json, e.g. "4.5" or "main". */
@@ -51,25 +52,7 @@ export function versionNumber(version: string): number {
   return match ? Number(match[1]) * 100 + Number(match[2]) : Infinity
 }
 
-const isCoursePage = (page: string) => /^course-(topics|weeks)$/.test(page)
-
 export const knownIssues: KnownIssue[] = [
-  {
-    id: "inline-folder-files-twice",
-    summary: "Files of a folder shown inline on the course page are listed twice",
-    // Every version, both themes.
-    applies: ({ page }) => isCoursePage(page) || page === "section-paged-folders",
-    checks: ["embedded files"],
-    markup:
-      "An inline folder is added as one folder resource that downloads as an archive " +
-      "(download_folder.php). Its file tree is still part of the course page, so the sweep for " +
-      "pluginfile.php links at the end of MoodlePage.detectResourcesAndActivities adds every " +
-      'file again ("/pluginfile.php/<ctx>/mod_folder/content/<rev>/...?forcedownload=1"), ' +
-      "without partOfFolder.",
-    fix:
-      "Skip pluginfile links inside a folder module (li.modtype_folder) in the final sweep " +
-      "when that folder was already added as an archive.",
-  },
   {
     id: "file-type-generic-icon",
     summary:
