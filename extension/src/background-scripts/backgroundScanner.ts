@@ -6,7 +6,7 @@ import type {
   Message,
 } from "types"
 import logger from "@shared/logger"
-import { isLoginPage } from "@shared/loginPage"
+import { isLoggedOutPage, isLoginPage } from "@shared/loginPage"
 import { COMMANDS } from "@shared/constants"
 import { LOGIN_REQUIRED_BADGE_TEXT, getUpdatesBadgeText } from "@shared/badge"
 import { setBadgeText } from "./helpers"
@@ -98,16 +98,17 @@ async function getUpdateCount(signal: AbortSignal): Promise<number | undefined> 
 async function scanOverviewCourses(links: string[], signal: AbortSignal): Promise<void> {
   for (const link of links) {
     const response = await fetch(link, { signal })
+    const html = await response.text()
     if (signal.aborted) return
 
-    if (isLoginPage(response.url, link)) {
+    if (isLoginPage(response.url, link) || isLoggedOutPage(html)) {
       await warnAboutRequiredLogin(signal)
       return
     }
 
     const isCoursePage = response.ok && response.url === link
     if (isCoursePage) {
-      await requestCourseScan(link, await response.text(), signal)
+      await requestCourseScan(link, html, signal)
     }
   }
 
@@ -130,7 +131,7 @@ function shouldStartScan(trigger: ScanTrigger, settings: ScanSettings): boolean 
 
   const intervalMillis = MILLISECONDS_PER_MINUTE * options.backgroundScanInterval
   const isScanDue = Date.now() - lastBackgroundScanMillis > intervalMillis
-  const canRecheckLogin = Boolean(backgroundScanNeedsLogin) && trigger.isSupportedMoodlePage
+  const canRecheckLogin = Boolean(backgroundScanNeedsLogin) && trigger.isLoggedInToMoodle
   return isScanDue || canRecheckLogin
 }
 

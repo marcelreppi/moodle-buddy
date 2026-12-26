@@ -220,6 +220,42 @@ test.describe("expired Moodle session", () => {
   })
 })
 
+test("warns when Moodle shows the courses to a guest after the session expired", async ({
+  extension,
+  moodle,
+}) => {
+  await watchDashboardCourses(extension)
+  await extension.setStorage({ nUpdates: 2 })
+  const courseRequests = moodle.requestsTo(COURSE_PATH).length
+  moodle.showsPagesToGuest = true
+
+  const website = await extension.context.newPage()
+  await website.goto(EXTERNAL_ORIGIN)
+  await extension.waitForContentScript(website)
+  await extension.triggerBackgroundScan()
+
+  await expect.poll(() => extension.badgeText()).toBe(LOGIN_REQUIRED_BADGE)
+  expect((await extension.storage()).nUpdates).toBe(2)
+  expect(moodle.requestsTo(COURSE_PATH)).toHaveLength(courseRequests + 1)
+  const popup = await extension.openPopup(website)
+  await expect(popup.backgroundScanLoginHint).toBeVisible()
+  await popup.page.close()
+
+  // A guest opening a course is not a reason to scan again, a student who logged in is
+  await extension.openMoodlePage(`${COURSE_PATH}?id=101`)
+  await website.waitForTimeout(1500)
+  expect(moodle.requestsTo(COURSE_PATH)).toHaveLength(courseRequests + 2)
+  expect((await extension.storage()).backgroundScanNeedsLogin).toBe(true)
+
+  moodle.showsPagesToGuest = false
+  await extension.openMoodlePage(`${COURSE_PATH}?id=101`)
+  await expect
+    .poll(async () => (await extension.storage()).backgroundScanNeedsLogin, {
+      timeout: SCAN_TIMEOUT_MS,
+    })
+    .toBe(false)
+})
+
 test("skips enrolment redirects with a login URL in the query string", async ({
   extension,
   moodle,

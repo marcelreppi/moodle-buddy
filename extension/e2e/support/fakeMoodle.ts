@@ -105,6 +105,10 @@ export function createZip(fileName: string, content: string): Buffer {
   return Buffer.concat([local, name, data, central, name, end])
 }
 
+function toGuestPage(html: string): string {
+  return html.replaceAll(/\/login\/logout\.php[^"]*/g, "/login/index.php")
+}
+
 function matchesPath(entryPath: string, url: URL): boolean {
   const entry = new URL(entryPath, MOODLE_ORIGIN)
   const normalize = (pathname: string) => pathname.replace(/\/(index\.php)?$/, "")
@@ -130,6 +134,8 @@ export class FakeMoodle {
   readonly unexpectedRequests: RecordedRequest[] = []
   /** While true every Moodle page redirects to the login page, like an expired session */
   loggedOut = false
+  /** While true Moodle shows its pages to a guest, like an expired session with guest auto-login */
+  showsPagesToGuest = false
 
   private overrides = new Map<string, Override>()
   private lastModified = new Map<string, string>()
@@ -339,7 +345,8 @@ export class FakeMoodle {
 
   private sendPage(res: http.ServerResponse, file: string, status = 200): void {
     const html = fs.readFileSync(path.join(this.site.dir, file), "utf8")
-    this.sendHtml(res, status, rewriteOrigin(html, this.site.origin))
+    const page = rewriteOrigin(html, this.site.origin)
+    this.sendHtml(res, status, this.showsPagesToGuest ? toGuestPage(page) : page)
   }
 
   private sendHtml(res: http.ServerResponse, status: number, html: string): void {

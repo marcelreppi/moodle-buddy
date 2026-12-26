@@ -166,7 +166,7 @@ export interface VideoDownloadProgressMessage extends Message {
 
 export interface CheckBackgroundScanMessage extends Message {
   command: typeof COMMANDS.CHECK_BACKGROUND_SCAN
-  isSupportedMoodlePage: boolean
+  isLoggedInToMoodle: boolean
 }
 
 export interface BackgroundCourseScanMessage extends Message {
