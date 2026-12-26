@@ -1,0 +1,33 @@
+h1.title {
+  font-weight: inherit;
+}
+
+code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background-color: #f3f4f6;
+  font-size: 14px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+th,
+td {
+  padding: 6px 10px;
+  border-bottom: 1px solid #e5e7eb;
+  text-align: left;
+  vertical-align: top;
+}
+
+.search-examples td:first-child,
+.file-types td:nth-child(2) {
+  white-space: nowrap;
+}
+
+.file-types td:nth-child(2) {
+  font-family: monospace;
+}

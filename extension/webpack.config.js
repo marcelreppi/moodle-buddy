@@ -62,6 +62,7 @@ addExtensionEntry("content-scripts/videoservicePage.ts")
 addExtensionEntry("background-scripts/index.ts", "background")
 
 addExtensionEntry("pages/contact/contact.ts")
+addExtensionEntry("pages/guide/guide.ts")
 addExtensionEntry("pages/information/information.ts")
 addExtensionEntry("pages/install/install.ts")
 // addExtensionEntry("pages/legal/legal.ts")

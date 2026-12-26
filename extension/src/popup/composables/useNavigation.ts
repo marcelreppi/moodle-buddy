@@ -12,7 +12,7 @@ export default function useNavigation() {
     sendEvent("info-click", false)
   }
   const openSearchHelpPage = () => {
-    openURL("/pages/information/information.html#search")
+    openURL("/pages/guide/guide.html#search")
     sendEvent("search-help-click", false)
   }
   const openDonatePage = () => {

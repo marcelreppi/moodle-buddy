@@ -176,24 +176,22 @@ test.describe("course page", () => {
     await expect.poll(namesOfListedFiles).toEqual([])
   })
 
-  test("explains the search by type on the information page", async ({ extension }) => {
+  test("explains the search by type on the guide page", async ({ extension }) => {
     const page = await extension.openMoodlePage(COURSE)
     const popup = await extension.openPopup(page)
     await popup.waitForScan()
     await popup.openDetailedSelection()
 
-    const [informationPage] = await Promise.all([
+    const [guidePage] = await Promise.all([
       extension.context.waitForEvent("page"),
       popup.page.getByRole("button", { name: "How to search by file type" }).click(),
     ])
 
-    await expect(informationPage).toHaveURL(
-      extension.url("pages/information/information.html#search")
-    )
+    await expect(guidePage).toHaveURL(extension.url("pages/guide/guide.html#search"))
     await expect(
-      informationPage.getByRole("heading", { name: "Search by name or file type" })
+      guidePage.getByRole("heading", { name: "Search by name or file type" })
     ).toBeInViewport()
-    const spreadsheetRow = informationPage.getByRole("row", { name: "Spreadsheet" })
+    const spreadsheetRow = guidePage.getByRole("row", { name: "Spreadsheet" })
     await expect(spreadsheetRow).toContainText("type:spreadsheet")
     await expect(spreadsheetRow).toContainText("excel, xls, xlsx")
   })
