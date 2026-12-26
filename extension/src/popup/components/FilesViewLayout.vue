@@ -217,6 +217,7 @@ import { sendEvent } from "@shared/helpers"
 import { isFile, isFolder, isVideoServiceVideo } from "@shared/resourceHelpers"
 import { Activity, CourseCrawlMessage, DownloadProgressMessage, Message, Resource } from "@types"
 import { activeTab, options, onlyNewResources } from "../state"
+import { toMessagePayload } from "../messagePayload"
 import { COMMANDS } from "@shared/constants"
 
 type SupportedView = "course" | "videoservice"
@@ -368,7 +369,7 @@ const onDownload = () => {
   if (activeTab.value?.id) {
     chrome.tabs.sendMessage(activeTab.value.id, {
       command: COMMANDS.COURSE_CRAWL,
-      selectedResources: selectedResources.value.map((r) => ({ ...r })), // Resolve proxy
+      selectedResources: toMessagePayload(selectedResources.value),
       options: {
         useMoodleFileName: useMoodleFileName ?? defaultExtensionOptions.useMoodleFileName,
         prependCourseNameToFileName:
