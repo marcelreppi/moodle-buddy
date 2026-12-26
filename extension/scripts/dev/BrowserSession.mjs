@@ -23,6 +23,7 @@ export class BrowserSession {
 
   runUntilBrowserCloses() {
     mkdirSync(this.#profileDirectory, { recursive: true })
+    this.#devBrowser.prepareProfile(this.#profileDirectory)
 
     const webExtProcess = spawn(
       process.execPath,
