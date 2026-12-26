@@ -4,6 +4,7 @@ import path from "node:path"
 import { expect, type BrowserContext, type Page } from "@playwright/test"
 
 import type { ExtensionOptions, ExtensionStorage, Message } from "../../src/types"
+import { COMMANDS } from "../../src/shared/constants"
 import { PopupPage } from "./popup"
 import { MOODLE_ORIGIN } from "./site"
 
@@ -64,6 +65,13 @@ export class Extension {
   async messages(command?: Message["command"]): Promise<any[]> {
     const messages = await this.controlPage.evaluate(() => (window as any).__mbMessages as any[])
     return command ? messages.filter((m) => m.command === command) : messages
+  }
+
+  /** Starts a background scan like the "BG Scan" button of the dev tools. */
+  async triggerBackgroundScan(): Promise<void> {
+    await this.controlPage.evaluate((message) => chrome.runtime.sendMessage(message), {
+      command: COMMANDS.BACKGROUND_SCAN,
+    } satisfies Message)
   }
 
   // --- Tabs
