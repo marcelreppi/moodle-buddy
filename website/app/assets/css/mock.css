@@ -284,6 +284,22 @@
   padding: 0;
 }
 
+.mb-row[data-file] {
+  grid-template-columns: auto minmax(0, 1fr) 1.6em 1.3em;
+}
+
+.mb-row[data-file] > .mb-type-icon {
+  justify-self: start;
+  margin-left: 0.71em;
+  color: #dc2626;
+}
+
+.mb-row[data-file] > .mb-name {
+  justify-self: stretch;
+  margin-top: 0;
+  padding: 0 0.36em 0 0.43em;
+}
+
 .mb-row[data-hover] {
   background: #dcdcdc53;
 }

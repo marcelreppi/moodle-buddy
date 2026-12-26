@@ -53,13 +53,12 @@
         <FeatureCard
           class="md:col-span-3 lg:col-span-2"
           icon="filter"
-          title="Only the PDFs, or any other file type"
+          title="Take only what you need"
         >
           <template #text>
-            Search for
+            Files, folders, single items, only what is new, or one file type: search for
             <code class="search-example">type:pdf</code>
-            to get every PDF of a course, even when the file names have no extension. Or pick single
-            files and folders.
+            to get every PDF of a course.
           </template>
           <MockPopupCourse view="detailed" excerpt />
         </FeatureCard>

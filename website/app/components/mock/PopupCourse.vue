@@ -47,9 +47,11 @@
             v-for="file in PDF_FILES"
             :key="file.name"
             class="mb-row"
+            data-file
             :data-hover="file.hover ? '' : undefined"
           >
-            <span>{{ file.name }}</span>
+            <MockPopupIcon name="pdf" class="mb-type-icon" />
+            <span class="mb-name">{{ file.name }}</span>
             <MockPopupIcon name="open" />
             <span class="mb-box" data-checked />
           </div>
@@ -97,7 +99,7 @@ const LABELS: Record<View, string> = {
   simple:
     "Moodle Buddy popup on a course page: 7 resources are available for download, 1 new resource was added since the last visit, with a Download button.",
   detailed:
-    "Moodle Buddy popup in the detailed view: the search for type:pdf lists only the PDF files of the course, and all of them are ticked.",
+    "Moodle Buddy popup in the detailed view: the search for type:pdf lists only the PDF files of the course, each with a PDF icon, and all of them are ticked.",
   downloading:
     "Moodle Buddy popup while downloading: a progress bar shows that 4 of 7 resources are done.",
 }
