@@ -8,7 +8,7 @@ const COURSE_PATH = "/course/view.php"
 const UNSUPPORTED_MOODLE_PAGE = "/user/profile.php?id=7"
 const BROWSER_PAGE = "chrome://version"
 const LOGIN_REQUIRED_BADGE = "!"
-const WARNING_BADGE_COLOR = [217, 119, 6, 255]
+const WARNING_BADGE_COLOR = [253, 230, 138, 255]
 const DEFAULT_BADGE_COLOR = [85, 85, 85, 255]
 
 async function watchDashboardCourses(extension: Extension): Promise<void> {
@@ -200,6 +200,32 @@ test.describe("expired Moodle session", () => {
     const popup = await extension.openPopup(otherWebsite)
     await expect(popup.unsupportedView).toBeVisible()
     await expect(popup.backgroundScanLoginHint).toBeHidden()
+  })
+
+  test("hides the warning once it is switched off in the options", async ({
+    extension,
+    moodle,
+  }) => {
+    const loginPage = await extension.openMoodlePage(UNSUPPORTED_MOODLE_PAGE)
+    await loginPage.bringToFront()
+    await expect.poll(() => extension.badgeText()).toBe(LOGIN_REQUIRED_BADGE)
+
+    const popup = await extension.openPopup(loginPage)
+    const optionsPagePromise = extension.context.waitForEvent("page")
+    await popup.backgroundScanLoginHint.getByText("options").click()
+    const optionsPage = await optionsPagePromise
+    await optionsPage.locator("#warnAboutMissingLogin").uncheck()
+
+    await expect.poll(() => extension.badgeText()).toBe(UPDATES_BEFORE_LOGOUT.toString())
+    await expect(popup.backgroundScanLoginHint).toBeHidden()
+
+    // The next scan still runs but does not warn again
+    const courseRequests = moodle.requestsTo(COURSE_PATH).length
+    await extension.triggerBackgroundScan()
+    await expect.poll(() => moodle.requestsTo(COURSE_PATH).length).toBe(courseRequests + 1)
+    await loginPage.waitForTimeout(1500)
+    expect(await extension.badgeText()).toBe(UPDATES_BEFORE_LOGOUT.toString())
+    expect((await extension.storage()).backgroundScanNeedsLogin).toBe(false)
   })
 
   test("does not warn when background scanning is switched off", async ({ extension, moodle }) => {

@@ -23,6 +23,7 @@ export interface ExtensionOptions {
    */
   backgroundScanInterval: number
   enableBackgroundScanning: boolean
+  warnAboutMissingLogin: boolean
   downloadFolderAsZip: boolean
   saveToMoodleFolder: boolean
   folderStructure: FolderStructure

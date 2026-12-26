@@ -7,7 +7,12 @@
     >
       <p class="font-semibold text-amber-700">Log in to Moodle</p>
       <p class="mt-1">
-        Moodle Buddy could not check your courses for updates because you are not logged in.
+        The background scan could not check your courses for updates because you are not logged in.
+      </p>
+      <p class="mt-1 text-xs text-gray-600">
+        Open the
+        <span class="link link-info" @click="openOptionsPage">options</span>
+        to turn off this hint or background scanning.
       </p>
     </div>
     <div v-if="nUpdates > 0" class="mb-3">
@@ -42,7 +47,7 @@ import { computed, ref } from "vue"
 import { options, nUpdates, backgroundScanNeedsLogin, updateState } from "../state"
 import useNavigation from "../composables/useNavigation"
 
-const { openMoodlePage, openInfoPage } = useNavigation()
+const { openMoodlePage, openInfoPage, openOptionsPage } = useNavigation()
 
 const showDefaultURLInput = computed(
   () => options.value === undefined || options.value.defaultMoodleURL === ""

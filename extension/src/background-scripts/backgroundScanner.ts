@@ -8,6 +8,7 @@ import type {
 import { addDevLogEntry } from "@shared/devLog"
 import { isLoggedOutPage, isLoginPage } from "@shared/loginPage"
 import { COMMANDS } from "@shared/constants"
+import { loadOptions } from "@shared/options"
 import { parseURL } from "@shared/url"
 import { LOGIN_REQUIRED_BADGE_TEXT, getUpdatesBadgeText } from "@shared/badge"
 import { setBadgeText } from "./helpers"
@@ -25,11 +26,14 @@ function getShortLink(link: string): string {
   return url ? `${url.pathname}${url.search}` : link
 }
 
-export async function stopBackgroundScanning(): Promise<void> {
+export function stopBackgroundScanning(): void {
   if (activeScan) {
     activeScan.abort()
     void addDevLogEntry("Stopped the scan because background scanning was switched off")
   }
+}
+
+export async function removeLoginWarning(): Promise<void> {
   const { nUpdates, backgroundScanNeedsLogin } = (await chrome.storage.local.get([
     "nUpdates",
     "backgroundScanNeedsLogin",
@@ -48,6 +52,12 @@ async function showUpdateCount(nUpdates: number): Promise<void> {
 }
 
 async function warnAboutRequiredLogin(signal: AbortSignal): Promise<void> {
+  const { warnAboutMissingLogin } = await loadOptions()
+  if (!warnAboutMissingLogin) {
+    void addDevLogEntry("Not showing the login warning because it is switched off")
+    return
+  }
+
   await chrome.storage.local.set({
     backgroundScanNeedsLogin: true,
   } satisfies Partial<ExtensionStorage>)
@@ -125,7 +135,7 @@ async function scanOverviewCourses(links: string[], signal: AbortSignal): Promis
 
     const missingLoginReason = getMissingLoginReason(link, response.url, html)
     if (missingLoginReason) {
-      void addDevLogEntry(`${getShortLink(link)}: ${missingLoginReason}. Showing the login warning`)
+      void addDevLogEntry(`${getShortLink(link)}: ${missingLoginReason}`)
       await warnAboutRequiredLogin(signal)
       return
     }
