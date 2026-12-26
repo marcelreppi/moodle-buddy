@@ -168,6 +168,24 @@ test.describe("course page", () => {
     ])
   })
 
+  test("shows the type of every listed file and folder as an icon", async ({ extension }) => {
+    const page = await extension.openMoodlePage(COURSE)
+    const popup = await extension.openPopup(page)
+    await popup.waitForScan()
+    await popup.openDetailedSelection()
+
+    expect(await popup.listedResourceTypes()).toEqual([
+      ["Course syllabus", "PDF - search with type:pdf"],
+      ["Lecture 1 slides", "PDF - search with type:pdf"],
+      ["Plankton diagram", "Image - search with type:image"],
+      ["Tide table", "PDF - search with type:pdf"],
+      ["Lecture 2 slides", "PDF - search with type:pdf"],
+      ["field-guide.pdf", "PDF - search with type:pdf"],
+      ["reef-dive.mp4", "Video - search with type:video"],
+      ["Reading pack", "Folder"],
+    ])
+  })
+
   test("finds files by their type although their names have no extension", async ({
     extension,
   }) => {
