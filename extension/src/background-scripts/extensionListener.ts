@@ -11,7 +11,7 @@ import {
   PageDataMessage,
   SetBadgeMessage,
 } from "types"
-import { stopBackgroundScanning } from "./backgroundScanner"
+import { removeLoginWarning, stopBackgroundScanning } from "./backgroundScanner"
 import { clearCourseContexts } from "../tracking/pageStorage"
 import defaultExtensionOptions from "@shared/defaultExtensionOptions"
 import { isDev } from "@shared/helpers"
@@ -172,7 +172,10 @@ chrome.storage.onChanged.addListener(async (changes, areaName) => {
   const options = changes.options.newValue as ExtensionOptions | undefined
   if (!options) return
   if (!options.enableBackgroundScanning) {
-    await stopBackgroundScanning()
+    stopBackgroundScanning()
+  }
+  if (!options.enableBackgroundScanning || !options.warnAboutMissingLogin) {
+    await removeLoginWarning()
   }
   await updateSectionNumbering(options)
 })

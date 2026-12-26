@@ -24,7 +24,7 @@ export async function setIcon(tabId?: number): Promise<void> {
 }
 
 const DEFAULT_BADGE_COLOR = "#555555"
-const WARNING_BADGE_COLOR = "#d97706"
+const WARNING_BADGE_COLOR = "#fde68a"
 
 export async function setBadgeText(text: string, tabId?: number): Promise<void> {
   const isWarning = text === LOGIN_REQUIRED_BADGE_TEXT
