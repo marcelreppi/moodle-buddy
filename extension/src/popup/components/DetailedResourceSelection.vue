@@ -49,6 +49,7 @@
           @mouseenter="selectWhileDragging($event, resource)"
           @mouseleave="selectWhileDragging($event, resource)"
         >
+          <ResourceTypeIcon class="type-icon" :resource="resource" />
           <span class="resource">{{ resource.name }}</span>
           <div>
             <ArrowTopRightOnSquareIcon
@@ -70,6 +71,7 @@ import { computed, ref } from "vue"
 import type { Resource } from "types"
 import { isFile, isFolder, isVideoServiceVideo } from "@shared/resourceHelpers"
 import { getResourceMatcher } from "@shared/resourceSearch"
+import ResourceTypeIcon from "./ResourceTypeIcon.vue"
 import useNavigation from "../composables/useNavigation"
 import { onlyNewResources } from "../state"
 import { ArrowTopRightOnSquareIcon, QuestionMarkCircleIcon } from "@heroicons/vue/24/outline"
@@ -127,7 +129,7 @@ function selectWhileDragging(event: MouseEvent, resource: Resource) {
 <style scoped>
 label.resource {
   display: grid;
-  grid-template-columns: minmax(0, 12fr) 1fr 1fr;
+  grid-template-columns: auto minmax(0, 12fr) 1fr 1fr;
 }
 
 label.category {
@@ -142,10 +144,14 @@ label:hover {
   background-color: #dcdcdc53;
 }
 
+label .type-icon {
+  padding-left: 10px;
+}
+
 label span.resource {
   text-align: left;
   word-wrap: break-word;
-  padding-left: 10px;
+  padding-left: 6px;
   padding-right: 5px;
 }
 

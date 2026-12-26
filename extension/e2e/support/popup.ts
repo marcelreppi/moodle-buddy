@@ -94,6 +94,18 @@ export class PopupPage {
     )
   }
 
+  /** The name and the description of the type icon of everything on the "Detailed" tab. */
+  async listedResourceTypes(): Promise<[name: string, type: string][]> {
+    return this.page
+      .locator("label.resource")
+      .evaluateAll((labels) =>
+        labels.map((label) => [
+          label.querySelector("span.resource")?.textContent?.trim() ?? "",
+          label.querySelector("[role=img]")?.getAttribute("aria-label") ?? "",
+        ])
+      )
+  }
+
   /** Files as listed on the "Detailed" tab. */
   async listedFiles(): Promise<ListedResource[]> {
     return this.listResources("Files")
