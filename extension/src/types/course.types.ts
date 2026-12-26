@@ -1,9 +1,12 @@
+import type { FileType } from "@shared/fileTypes"
+
 export type ResourceTypes = FileResourceTypes | "folder" | "activity"
 export type FileResourceTypes = "file" | "pluginfile" | "url" | "videoservice"
 
 export interface Resource {
   href: string
   name: string
+  fileType?: FileType
   section: string
   isNew: boolean
   isUpdated: boolean

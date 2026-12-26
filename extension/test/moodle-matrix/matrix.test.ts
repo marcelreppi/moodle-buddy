@@ -389,6 +389,21 @@ for (const version of capturedVersions()) {
             ).toEqual(expected.embedded.map((e) => ({ name: e.name, href: e.href })).sort(byName))
           })
 
+          async function checkFileTypes(typedFiles: ExpectedContent["files"]) {
+            const { resources } = await model()
+            const fileTypes = new Map(
+              resources.map((resource) => [withoutQuery(resource.href), resource.fileType])
+            )
+            expect(
+              typedFiles.map((e) => ({ name: e.name, fileType: fileTypes.get(e.href) }))
+            ).toEqual(typedFiles.map((e) => ({ name: e.name, fileType: e.fileType })))
+          }
+
+          check(page, "file types", () => checkFileTypes(expected.files))
+          check(page, "linked file types", () =>
+            checkFileTypes([...expected.urls, ...expected.embedded])
+          )
+
           check(page, "activities", async () => {
             const found = (await model()).activities
             expect(

@@ -79,6 +79,75 @@ describe("MoodlePage", () => {
       return page
     }
 
+    function fileModule(name: string, icon: string): string {
+      return `
+        <li id="module-1" class="activity resource">
+          <img class="activityicon" src="../theme/image.php/${icon}">
+          <a href="${origin}/mod/resource/view.php?id=1">
+            <span class="instancename">${name}</span>
+          </a>
+        </li>`
+    }
+
+    it.each([
+      ["boostcustom/core/1683807935/f/pdf-24", "PDF"],
+      ["boost/core/1/f/pdf?filtericon=1", "PDF"],
+      ["boostcustom/core/1683807935/f/jpeg-24", "IMAGE"],
+      ["_s/classic/core/1/f/spreadsheet-24?filtericon=1", "SPREADSHEET"],
+      ["boost/core/1/f/calc", "SPREADSHEET"],
+      ["boost/core/1/f/document-monologo", "DOCUMENT"],
+      ["boost/core/1/f/base-24", "DATABASE"],
+      ["boost/core/1/f/writer", "DOCUMENT"],
+      ["boost/core/1/f/mpeg-monologo", "VIDEO"],
+      ["boost/core/1/f/impress-24", "PRESENTATION"],
+      ["?component=core&image=f%2Fpowerpoint-24&rev=1", "PRESENTATION"],
+      ["?image=f/video", "VIDEO"],
+      ["boost/core/1/f/archive", "ARCHIVE"],
+      ["boost_union_ohm/resource/1/monologo?filtericon=1", undefined],
+      ["boost/core/1/f/unknown", undefined],
+      ["boost/core/1/f/unknown-24", undefined],
+      ["boost/core/1/f/folder", undefined],
+      ["boost/core/1/f/custom", undefined],
+    ])("stores the file type of the icon %s without renaming the file", async (icon, fileType) => {
+      const page = await scan(fileModule("Lecture notes", icon))
+
+      expect(page.resources[0].name).toBe("Lecture notes")
+      expect(page.resources[0].fileType).toBe(fileType)
+    })
+
+    it("reads the file type from the name when the icon is the same for every file", async () => {
+      const genericIcon = "boost_union_ohm/resource/1/monologo?filtericon=1"
+
+      const withExtension = await scan(fileModule("Grades.xlsx", genericIcon))
+      const withoutExtension = await scan(fileModule("Exercise 1.2", genericIcon))
+
+      expect(withExtension.resources[0].fileType).toBe("SPREADSHEET")
+      expect(withoutExtension.resources[0].fileType).toBeUndefined()
+    })
+
+    it("trusts the icon over an extension in the name", async () => {
+      const page = await scan(fileModule("Export as slides.pdf", "boost/core/1/f/powerpoint"))
+
+      expect(page.resources[0].name).toBe("Export as slides.pdf")
+      expect(page.resources[0].fileType).toBe("PRESENTATION")
+    })
+
+    it("stores the file type of files that are linked in a text", async () => {
+      const page = await scan(`
+        <section id="section-1" aria-label="Week 1">
+          <a href="${origin}/pluginfile.php/11/mod_label/intro/reading-list.docx">Reading</a>
+          <a href="${origin}/pluginfile.php/11/mod_label/intro/recording.MP4">Recording</a>
+          <a href="${origin}/pluginfile.php/11/mod_label/intro/README">Readme</a>
+        </section>
+      `)
+
+      expect(page.resources.map((resource) => [resource.name, resource.fileType])).toEqual([
+        ["reading-list.docx", "DOCUMENT"],
+        ["recording.MP4", "VIDEO"],
+        ["README", undefined],
+      ])
+    })
+
     it("lists links to websites as activities instead of files", async () => {
       const page = await scan(`
         <section id="section-1" aria-label="Week 1">
@@ -120,11 +189,22 @@ describe("MoodlePage", () => {
         {
           href: `${origin}/mod/url/view.php?id=1`,
           name: "Paper",
+          fileType: "PDF",
           section: "Week 1",
           type: "url",
         },
-        { href: `${origin}/mod/url/view.php?id=2`, name: "Old style paper", type: "url" },
-        { href: `${origin}/mod/url/view.php?id=3`, name: "Recording", type: "url" },
+        {
+          href: `${origin}/mod/url/view.php?id=2`,
+          name: "Old style paper",
+          fileType: "PDF",
+          type: "url",
+        },
+        {
+          href: `${origin}/mod/url/view.php?id=3`,
+          name: "Recording",
+          fileType: "VIDEO",
+          type: "url",
+        },
       ])
     })
 

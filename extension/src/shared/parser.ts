@@ -455,18 +455,24 @@ export function parseURLFromNode(
   return ""
 }
 
+const ACTIVITY_ICON = "img.activityicon"
+const FILE_ICON_PATH = /\/f\/([^/]+)$/
+const FILE_ICON_PARAMETER = /(?:^|&)image=f(?:\/|%2F)([^&]+)/i
+
 /**
- * Moodle shows a file type icon (f/pdf, f/video, ...) for a link that points to a file and the
- * icon of the link activity for everything else. The icon name is either the end of the image
- * path or, on sites without slash arguments, the image parameter.
+ * Moodle shows a file type icon (f/pdf, f/video, ...) for a file and for a link that points to a
+ * file, and the icon of the activity for everything else. The icon name is either the end of the
+ * image path or, on sites without slash arguments, the image parameter.
  */
-export function isFileTypeIcon(iconURL: string | null | undefined): boolean {
-  if (!iconURL) return false
+export function parseFileIconNameFromNode(node: HTMLElement): string | undefined {
+  return getFileIconName(node.querySelector(ACTIVITY_ICON)?.getAttribute("src"))
+}
+
+export function getFileIconName(iconURL: string | null | undefined): string | undefined {
+  if (!iconURL) return undefined
 
   const [path, query = ""] = iconURL.split("#")[0].split("?")
-  if (/\/f\/[^/]+$/.test(path)) return true
-
-  return /(^|&)image=f(\/|%2F)[^&]+/i.test(query)
+  return path.match(FILE_ICON_PATH)?.[1] ?? query.match(FILE_ICON_PARAMETER)?.[1]
 }
 
 export function parseFileNameFromNode(node: HTMLElement): string {

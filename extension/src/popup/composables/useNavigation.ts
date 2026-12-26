@@ -11,6 +11,10 @@ export default function useNavigation() {
     openURL("/pages/information/information.html")
     sendEvent("info-click", false)
   }
+  const openSearchHelpPage = () => {
+    openURL("/pages/guide/guide.html#search")
+    sendEvent("search-help-click", false)
+  }
   const openDonatePage = () => {
     openURL("https://paypal.me/marcelreppi")
     sendEvent("donate-click", false)
@@ -42,6 +46,7 @@ export default function useNavigation() {
     openURL,
     openContactPage,
     openInfoPage,
+    openSearchHelpPage,
     openDonatePage,
     openOptionsPage,
     openRatingPage,

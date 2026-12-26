@@ -14,6 +14,8 @@ export type Check =
   | "folders"
   | "url resources"
   | "embedded files"
+  | "file types"
+  | "linked file types"
   | "images"
   | "activities"
   | "hidden content"
@@ -65,6 +67,23 @@ export const knownIssues: KnownIssue[] = [
     fix:
       "Skip pluginfile links inside a folder module (li.modtype_folder) in the final sweep " +
       "when that folder was already added as an archive.",
+  },
+  {
+    id: "file-type-generic-icon",
+    summary:
+      "Moodle 4.0 uses a generic file activity icon, leaving titles without extensions untyped",
+    // Moodle 4.0 only, both themes. 3.x and 4.1 and later show an icon per file type.
+    applies: ({ version, page }) =>
+      version === "4.0" && (page.startsWith("course-") || page.startsWith("section-paged-")),
+    checks: ["file types"],
+    markup:
+      "A file activity has the icon of the activity (theme/image.php/boost/resource/<rev>/" +
+      "monologo) instead of an icon of the file (core/<rev>/f/pdf). The name is the title the " +
+      "teacher typed, without an extension, and nothing else in the module names the format. " +
+      "Files that are linked in a text keep their type, because their name has an extension.",
+    fix:
+      "None from the course page. The type is only known after asking Moodle for the file, " +
+      "which costs a request per file. A title with an extension is already used.",
   },
 ]
 

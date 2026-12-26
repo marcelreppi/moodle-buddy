@@ -1,11 +1,22 @@
 <template>
   <div class="flex flex-col items-center pt-1">
-    <input
-      v-model="searchInput"
-      class="w-full px-2 pb-1.5 text-sm border-b border-gray-300"
-      type="text"
-      placeholder="Search..."
-    />
+    <div class="flex items-start w-full border-b border-gray-300">
+      <input
+        v-model="searchInput"
+        class="flex-1 min-w-0 px-2 pb-1.5 text-sm"
+        type="text"
+        placeholder="Search by name, or type:pdf"
+      />
+      <button
+        class="text-gray-400 hover:text-gray-600 hover:cursor-pointer"
+        type="button"
+        title="How to search by file type"
+        aria-label="How to search by file type"
+        @click="openSearchHelpPage"
+      >
+        <QuestionMarkCircleIcon class="size-4 mt-0.5" />
+      </button>
+    </div>
     <div
       ref="selectionContainer"
       class="flex flex-col w-full pr-3.5 mt-1 text-sm max-h-56 overflow-y-scroll scrollbar"
@@ -97,16 +108,11 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from "vue"
 import { Resource } from "types"
-import {
-  isFile,
-  isFolder,
-  isVideoServiceVideo,
-  matchesSearch,
-  setResourceSelected,
-} from "@shared/resourceHelpers"
+import { isFile, isFolder, isVideoServiceVideo, setResourceSelected } from "@shared/resourceHelpers"
+import { getResourceMatcher } from "@shared/resourceSearch"
 import useNavigation from "../composables/useNavigation"
 import { onlyNewResources } from "../state"
-import { ArrowTopRightOnSquareIcon } from "@heroicons/vue/24/outline"
+import { ArrowTopRightOnSquareIcon, QuestionMarkCircleIcon } from "@heroicons/vue/24/outline"
 
 type CbCategory = "all" | "file" | "folder"
 
@@ -121,25 +127,14 @@ const allCb = ref<HTMLInputElement>()
 const cbRefs = reactive<Record<string, any>>({})
 const setCbRef = (key: string) => (el: any) => (el ? (cbRefs[key] = el) : null)
 
-const filteredResources = computed(() => {
-  if (searchInput.value === "") {
-    if (onlyNewResources.value) {
-      return props.resources.filter((r) => r.isNew)
-    }
+const matchesSearch = computed(() => getResourceMatcher(searchInput.value))
 
-    return props.resources
-  }
-
-  return props.resources.filter((r) => {
-    const isMatch = matchesSearch(r.name, searchInput.value)
-
-    if (onlyNewResources.value) {
-      return r.isNew && isMatch
-    }
-
-    return isMatch
+const filteredResources = computed(() =>
+  props.resources.filter((resource) => {
+    const isHiddenByNewFilter = onlyNewResources.value && !resource.isNew
+    return !isHiddenByNewFilter && matchesSearch.value(resource)
   })
-})
+)
 const fileResources = computed(() =>
   filteredResources.value.filter((r) => isFile(r) || isVideoServiceVideo(r))
 )
@@ -170,7 +165,7 @@ const onCheck = (e: Event) => {
   }
 }
 
-const { openURL } = useNavigation()
+const { openURL, openSearchHelpPage } = useNavigation()
 
 const onCategoryClick = (e: Event, category: CbCategory) => {
   const target = e.target as HTMLInputElement
