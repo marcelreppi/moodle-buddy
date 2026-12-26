@@ -139,27 +139,63 @@ test.describe("course page", () => {
       "field-guide.pdf",
     ]
 
-    await popup.searchField.fill("pdf")
+    await popup.searchField.fill("type:pdf")
     await expect.poll(namesOfListedFiles).toEqual(pdfFiles)
     expect(await popup.listedFolders()).toEqual([])
 
-    await popup.searchField.fill(".PDF")
+    await popup.searchField.fill("TYPE:.PDF")
     await expect.poll(namesOfListedFiles).toEqual(pdfFiles)
 
-    await popup.searchField.fill("image")
+    await popup.searchField.fill("type:image")
     await expect.poll(namesOfListedFiles).toEqual(["Plankton diagram"])
 
-    await popup.searchField.fill("png")
+    await popup.searchField.fill("type:png")
     await expect.poll(namesOfListedFiles).toEqual(["Plankton diagram"])
 
-    await popup.searchField.fill("video")
-    await expect.poll(namesOfListedFiles).toEqual(["reef-dive.mp4"])
-
-    await popup.searchField.fill("image|video")
+    await popup.searchField.fill("type:image,video")
     await expect.poll(namesOfListedFiles).toEqual(["Plankton diagram", "reef-dive.mp4"])
 
-    await popup.searchField.fill("xlsx")
+    await popup.searchField.fill("type:pdf lecture")
+    await expect.poll(namesOfListedFiles).toEqual(["Lecture 1 slides", "Lecture 2 slides"])
+
+    await popup.searchField.fill("type:xlsx")
     await expect.poll(namesOfListedFiles).toEqual([])
+  })
+
+  test("searches only the names without the prefix type:", async ({ extension }) => {
+    const page = await extension.openMoodlePage(COURSE)
+    const popup = await extension.openPopup(page)
+    await popup.waitForScan()
+    await popup.openDetailedSelection()
+    const namesOfListedFiles = async () => (await popup.listedFiles()).map((f) => f.name)
+
+    await popup.searchField.fill("pdf")
+    await expect.poll(namesOfListedFiles).toEqual(["field-guide.pdf"])
+
+    await popup.searchField.fill("image")
+    await expect.poll(namesOfListedFiles).toEqual([])
+  })
+
+  test("explains the search by type on the information page", async ({ extension }) => {
+    const page = await extension.openMoodlePage(COURSE)
+    const popup = await extension.openPopup(page)
+    await popup.waitForScan()
+    await popup.openDetailedSelection()
+
+    const [informationPage] = await Promise.all([
+      extension.context.waitForEvent("page"),
+      popup.page.getByRole("button", { name: "How to search by file type" }).click(),
+    ])
+
+    await expect(informationPage).toHaveURL(
+      extension.url("pages/information/information.html#search")
+    )
+    await expect(
+      informationPage.getByRole("heading", { name: "Search by name or file type" })
+    ).toBeInViewport()
+    const spreadsheetRow = informationPage.getByRole("row", { name: "Spreadsheet" })
+    await expect(spreadsheetRow).toContainText("type:spreadsheet")
+    await expect(spreadsheetRow).toContainText("excel, xls, xlsx")
   })
 
   test("downloads the files found by type under their own names", async ({ extension }) => {
@@ -168,7 +204,7 @@ test.describe("course page", () => {
     await popup.waitForScan()
     await popup.openDetailedSelection()
 
-    await popup.searchField.fill("image")
+    await popup.searchField.fill("type:image")
     await popup.selectResource("Plankton diagram")
     await popup.download()
 

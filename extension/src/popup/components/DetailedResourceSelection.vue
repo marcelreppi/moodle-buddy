@@ -1,11 +1,22 @@
 <template>
   <div class="flex flex-col items-center pt-1">
-    <input
-      v-model="searchInput"
-      class="w-full px-2 pb-1.5 text-sm border-b border-gray-300"
-      type="text"
-      placeholder="Search by name or type, e.g. PDF"
-    />
+    <div class="flex items-start w-full border-b border-gray-300">
+      <input
+        v-model="searchInput"
+        class="flex-1 min-w-0 px-2 pb-1.5 text-sm"
+        type="text"
+        placeholder="Search by name, or type:pdf"
+      />
+      <button
+        class="text-gray-400 hover:text-gray-600 hover:cursor-pointer"
+        type="button"
+        title="How to search by file type"
+        aria-label="How to search by file type"
+        @click="openSearchHelpPage"
+      >
+        <QuestionMarkCircleIcon class="size-4 mt-0.5" />
+      </button>
+    </div>
     <div
       ref="selectionContainer"
       class="flex flex-col w-full pr-3.5 mt-1 text-sm max-h-56 overflow-y-scroll scrollbar"
@@ -101,7 +112,7 @@ import { isFile, isFolder, isVideoServiceVideo, setResourceSelected } from "@sha
 import { getResourceMatcher } from "@shared/resourceSearch"
 import useNavigation from "../composables/useNavigation"
 import { onlyNewResources } from "../state"
-import { ArrowTopRightOnSquareIcon } from "@heroicons/vue/24/outline"
+import { ArrowTopRightOnSquareIcon, QuestionMarkCircleIcon } from "@heroicons/vue/24/outline"
 
 type CbCategory = "all" | "file" | "folder"
 
@@ -154,7 +165,7 @@ const onCheck = (e: Event) => {
   }
 }
 
-const { openURL } = useNavigation()
+const { openURL, openSearchHelpPage } = useNavigation()
 
 const onCategoryClick = (e: Event, category: CbCategory) => {
   const target = e.target as HTMLInputElement

@@ -15,60 +15,73 @@ describe("matchesSearch", () => {
 
   describe("file type", () => {
     it("finds a file without an extension by the name of its type", () => {
-      expect(matchesSearch("Notes", "pdf", "PDF")).toBe(true)
-      expect(matchesSearch("Notes", "PDF", "PDF")).toBe(true)
-      expect(matchesSearch("Notes", " pdf ", "PDF")).toBe(true)
-      expect(matchesSearch("Grades", "spreadsheet", "SPREADSHEET")).toBe(true)
-      expect(matchesSearch("Listing", "source code", "SOURCE_CODE")).toBe(true)
+      expect(matchesSearch("Notes", "type:pdf", "PDF")).toBe(true)
+      expect(matchesSearch("Notes", "TYPE:PDF", "PDF")).toBe(true)
+      expect(matchesSearch("Notes", " type:pdf ", "PDF")).toBe(true)
+      expect(matchesSearch("Grades", "type:spreadsheet", "SPREADSHEET")).toBe(true)
+      expect(matchesSearch("Listing", "type:sourcecode", "SOURCE_CODE")).toBe(true)
     })
 
     it("finds a file by the extensions and programs of its type", () => {
-      expect(matchesSearch("Grades", "xlsx", "SPREADSHEET")).toBe(true)
-      expect(matchesSearch("Grades", "excel", "SPREADSHEET")).toBe(true)
-      expect(matchesSearch("Slides", "ppt", "PRESENTATION")).toBe(true)
-      expect(matchesSearch("Slides", "powerpoint", "PRESENTATION")).toBe(true)
-      expect(matchesSearch("Essay", "word", "DOCUMENT")).toBe(true)
-      expect(matchesSearch("Essay", "docx", "DOCUMENT")).toBe(true)
-      expect(matchesSearch("Recording", "mp4", "VIDEO")).toBe(true)
-      expect(matchesSearch("Sources", "zip", "ARCHIVE")).toBe(true)
+      expect(matchesSearch("Grades", "type:xlsx", "SPREADSHEET")).toBe(true)
+      expect(matchesSearch("Grades", "type:excel", "SPREADSHEET")).toBe(true)
+      expect(matchesSearch("Slides", "type:ppt", "PRESENTATION")).toBe(true)
+      expect(matchesSearch("Slides", "type:powerpoint", "PRESENTATION")).toBe(true)
+      expect(matchesSearch("Essay", "type:word", "DOCUMENT")).toBe(true)
+      expect(matchesSearch("Essay", "type:docx", "DOCUMENT")).toBe(true)
+      expect(matchesSearch("Recording", "type:mp4", "VIDEO")).toBe(true)
+      expect(matchesSearch("Sources", "type:zip", "ARCHIVE")).toBe(true)
     })
 
     it("accepts the ways to write an extension", () => {
-      expect(matchesSearch("Notes", ".pdf", "PDF")).toBe(true)
-      expect(matchesSearch("Notes", "*.pdf", "PDF")).toBe(true)
+      expect(matchesSearch("Notes", "type:.pdf", "PDF")).toBe(true)
+      expect(matchesSearch("Notes", "type:*.pdf", "PDF")).toBe(true)
     })
 
-    it("supports regular expressions for types", () => {
-      expect(matchesSearch("Notes", "pdf|pptx", "PDF")).toBe(true)
-      expect(matchesSearch("Slides", "pdf|pptx", "PRESENTATION")).toBe(true)
-      expect(matchesSearch("Grades", "pdf|pptx", "SPREADSHEET")).toBe(false)
-      expect(matchesSearch("Slides", "pptx?", "PRESENTATION")).toBe(true)
+    it("finds several types that are separated by a comma or typed one after the other", () => {
+      expect(matchesSearch("Notes", "type:pdf,pptx", "PDF")).toBe(true)
+      expect(matchesSearch("Slides", "type:pdf,pptx", "PRESENTATION")).toBe(true)
+      expect(matchesSearch("Grades", "type:pdf,pptx", "SPREADSHEET")).toBe(false)
+      expect(matchesSearch("Slides", "type:pdf type:pptx", "PRESENTATION")).toBe(true)
+      expect(matchesSearch("Notes", "type:pdf,", "PDF")).toBe(true)
     })
 
-    it("only matches a type as a whole word", () => {
-      expect(matchesSearch("Notes", "p", "PDF")).toBe(false)
-      expect(matchesSearch("Notes", "pd", "PDF")).toBe(false)
-      expect(matchesSearch("Notes", "^p", "PDF")).toBe(false)
-      expect(matchesSearch("Notes", "pdfs", "PDF")).toBe(false)
+    it("only matches a whole type", () => {
+      expect(matchesSearch("Notes", "type:p", "PDF")).toBe(false)
+      expect(matchesSearch("Notes", "type:pd", "PDF")).toBe(false)
+      expect(matchesSearch("Notes", "type:pdfs", "PDF")).toBe(false)
+      expect(matchesSearch("Notes", "type:.*", "PDF")).toBe(false)
     })
 
     it("does not match another type or a resource without a type", () => {
-      expect(matchesSearch("Notes", "pdf")).toBe(false)
-      expect(matchesSearch("Notes", "pdf", "DOCUMENT")).toBe(false)
-      expect(matchesSearch("Notes", "xlsx", "PDF")).toBe(false)
+      expect(matchesSearch("Notes", "type:pdf")).toBe(false)
+      expect(matchesSearch("Notes", "type:pdf", "DOCUMENT")).toBe(false)
+      expect(matchesSearch("Notes", "type:xlsx", "PDF")).toBe(false)
+      expect(matchesSearch("Notes", "type:unknown", "PDF")).toBe(false)
     })
 
-    it("still finds a file by its name", () => {
-      expect(matchesSearch("Notes", "^Notes$", "PDF")).toBe(true)
+    it("needs the prefix, so that a search for a name finds the same files as before", () => {
+      expect(matchesSearch("Notes", "pdf", "PDF")).toBe(false)
+      expect(matchesSearch("Essay", "word", "DOCUMENT")).toBe(false)
+      expect(matchesSearch("Word problems", "word", "PDF")).toBe(true)
       expect(matchesSearch("Export as slides.pdf", "pdf", "PRESENTATION")).toBe(true)
-      expect(matchesSearch("Export as slides.pdf", "pptx", "PRESENTATION")).toBe(true)
+      expect(matchesSearch("Prototype: draft", "prototype:", "PDF")).toBe(true)
     })
 
-    it("compares the plain text when it is not a valid regular expression", () => {
-      expect(matchesSearch("Notes", "(pdf", "PDF")).toBe(false)
-      expect(matchesSearch("Notes", "(", "PDF")).toBe(false)
-      expect(matchesSearch("Notes", ".", "PDF")).toBe(true)
-      expect(matchesSearch("Notes", "*.", "PDF")).toBe(false)
+    it("combines a type with a search for the name", () => {
+      expect(matchesSearch("Lecture 1", "type:pdf lecture", "PDF")).toBe(true)
+      expect(matchesSearch("Lecture 1", "lecture type:pdf", "PDF")).toBe(true)
+      expect(matchesSearch("Lecture 1", "lecture type:pdf \\d", "PDF")).toBe(true)
+      expect(matchesSearch("Exercise 1", "type:pdf lecture", "PDF")).toBe(false)
+      expect(matchesSearch("Lecture 1", "type:pdf lecture", "VIDEO")).toBe(false)
+      expect(matchesSearch("Slides (part 1)", "type:pdf (part", "PDF")).toBe(true)
+    })
+
+    it("lists everything while the type is still being typed", () => {
+      expect(matchesSearch("Notes", "type:", "PDF")).toBe(true)
+      expect(matchesSearch("Past exams", "type:")).toBe(true)
+      expect(matchesSearch("Lecture 1", "lecture type:", "PDF")).toBe(true)
+      expect(matchesSearch("Exercise 1", "lecture type:", "PDF")).toBe(false)
     })
   })
 

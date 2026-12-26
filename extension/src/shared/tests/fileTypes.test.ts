@@ -5,6 +5,7 @@ import {
   type FileType,
   getFileTypeOfFileName,
   getFileTypeOfMoodleIcon,
+  getLabelOfFileType,
   getSearchTermsOfFileType,
 } from "@shared/fileTypes"
 
@@ -101,14 +102,22 @@ describe("getFileTypeOfFileName", () => {
 })
 
 describe("getSearchTermsOfFileType", () => {
-  it("offers the type, its icons, its extensions and its other names", () => {
+  it("offers the name of the type, its other names and its extensions", () => {
     expect(getSearchTermsOfFileType("SPREADSHEET")).toEqual(
-      expect.arrayContaining(["spreadsheet", "calc", "xlsx", "ods", "csv", "excel"])
+      expect.arrayContaining(["spreadsheet", "excel", "xlsx", "ods", "csv"])
     )
-    expect(getSearchTermsOfFileType("SOURCE_CODE")).toContain("source code")
+    expect(getSearchTermsOfFileType("SOURCE_CODE")).toContain("sourcecode")
   })
 
-  it("has lower case terms only, because the search compares them without case", () => {
+  it("has no term with a space or a comma, because they separate the parts of a search", () => {
+    for (const fileType of ALL_FILE_TYPES) {
+      for (const searchTerm of getSearchTermsOfFileType(fileType)) {
+        expect(searchTerm).toMatch(/^[a-z0-9]+$/)
+      }
+    }
+  })
+
+  it("has lower case terms only, because the search compares them in lower case", () => {
     for (const fileType of ALL_FILE_TYPES) {
       for (const searchTerm of getSearchTermsOfFileType(fileType)) {
         expect(searchTerm).toBe(searchTerm.toLowerCase())
@@ -116,7 +125,7 @@ describe("getSearchTermsOfFileType", () => {
     }
   })
 
-  it("does not offer one extension or icon for two types", () => {
+  it("does not offer one term for two types", () => {
     const fileTypesByTerm = new Map<string, FileType[]>()
     for (const fileType of ALL_FILE_TYPES) {
       for (const searchTerm of getSearchTermsOfFileType(fileType)) {
@@ -126,5 +135,23 @@ describe("getSearchTermsOfFileType", () => {
 
     const ambiguousTerms = [...fileTypesByTerm].filter(([, fileTypes]) => fileTypes.length > 1)
     expect(ambiguousTerms).toEqual([])
+  })
+
+  it("has a label for every type", () => {
+    expect(ALL_FILE_TYPES.map(getLabelOfFileType)).toEqual([
+      "PDF",
+      "Document",
+      "Presentation",
+      "Spreadsheet",
+      "Archive",
+      "Video",
+      "Audio",
+      "Image",
+      "Text",
+      "Markup",
+      "Source code",
+      "Database",
+      "E-book",
+    ])
   })
 })

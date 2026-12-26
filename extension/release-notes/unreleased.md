@@ -2,7 +2,7 @@
 
 ## Added
 
-- Search by name or file type in Detailed selection. Try `pdf`, `powerpoint`, `xlsx` or `video`. Moodle Buddy uses the Moodle icon to identify the file family. When the icon is generic, as on Moodle 4.0, it uses the filename extension if available. ([#63](https://github.com/marcelreppi/moodle-buddy/issues/63))
+- **Search for files by type.** Type `type:pdf` into the search of the Detailed selection to list all PDF files of a course, even when their names have no extension. Moodle Buddy reads the type from the icon that Moodle shows next to each file. Combine it with a name (`type:pdf lecture`) or list several types (`type:pdf,pptx`), then tick "All" to download exactly those files. It knows PDFs, documents, presentations, spreadsheets, archives, videos, audio, images and more. The question mark next to the search field opens the full list. A search without `type:` works as before. On Moodle 4.0, where every file has the same icon, only files with an extension in their name are found by type. ([#63](https://github.com/marcelreppi/moodle-buddy/issues/63))
 
 ## Fixed
 

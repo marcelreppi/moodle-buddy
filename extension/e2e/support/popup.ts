@@ -73,7 +73,7 @@ export class PopupPage {
   }
 
   get searchField(): Locator {
-    return this.page.getByPlaceholder("Search by name or type, e.g. PDF")
+    return this.page.getByPlaceholder("Search by name, or type:pdf")
   }
 
   async openDetailedSelection(): Promise<void> {
