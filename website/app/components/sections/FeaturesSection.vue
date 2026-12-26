@@ -55,7 +55,11 @@
           icon="filter"
           title="Take only what you need"
         >
-          <template #text>Files, folders, single items, or only what is new.</template>
+          <template #text>
+            Files, folders, single items, only what is new, or one file type: search for
+            <code class="search-example">type:pdf</code>
+            to get every PDF of a course.
+          </template>
           <MockPopupCourse view="detailed" excerpt />
         </FeatureCard>
 
@@ -74,3 +78,12 @@
     </div>
   </section>
 </template>
+
+<style scoped>
+.search-example {
+  padding: 0.1em 0.35em;
+  border-radius: 0.3em;
+  background: var(--sunken);
+  font-size: 0.9em;
+}
+</style>
