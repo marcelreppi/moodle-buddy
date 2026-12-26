@@ -7,6 +7,7 @@ test("shows the default settings after installation", async ({ extension }) => {
 
   await expect(options.locator("#autoSetMoodleURL")).toBeChecked()
   await expect(options.locator("#enableBackgroundScanning")).toBeChecked()
+  await expect(options.locator("#warnAboutMissingLogin")).toBeChecked()
   await expect(options.locator("#backgroundScanInterval")).toHaveValue("30")
   await expect(options.locator("#downloadFolderAsZip")).toBeChecked()
   await expect(options.locator("#useMoodleFileName")).toBeChecked()

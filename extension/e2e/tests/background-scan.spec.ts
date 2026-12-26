@@ -1,15 +1,29 @@
+import type { Extension } from "../support/extension"
+import { EXTERNAL_ORIGIN } from "../support/fakeMoodle"
 import { expect, test } from "../support/fixtures"
+import { MOODLE_ORIGIN } from "../support/site"
 
-test("announces updates found by the background scan on any page", async ({
-  extension,
-  moodle,
-}) => {
-  // The dashboard tells the extension which courses to watch
+const SCAN_TIMEOUT_MS = 20_000
+const COURSE_PATH = "/course/view.php"
+const UNSUPPORTED_MOODLE_PAGE = "/user/profile.php?id=7"
+const BROWSER_PAGE = "chrome://version"
+const LOGIN_REQUIRED_BADGE = "!"
+const WARNING_BADGE_COLOR = [253, 230, 138, 255]
+const DEFAULT_BADGE_COLOR = [85, 85, 85, 255]
+
+async function watchDashboardCourses(extension: Extension): Promise<void> {
   const dashboard = await extension.openMoodlePage("/my/")
   const dashboardPopup = await extension.openPopup(dashboard)
   await dashboardPopup.waitForCourses()
   await dashboardPopup.page.close()
   await dashboard.close()
+}
+
+test("announces updates found by the background scan on any page", async ({
+  extension,
+  moodle,
+}) => {
+  await watchDashboardCourses(extension)
 
   // A file is added to one course and the next background scan is due
   moodle.override("/course/view.php?id=102", { file: "course-102.update.html" })
@@ -17,10 +31,12 @@ test("announces updates found by the background scan on any page", async ({
 
   // Loading any page triggers the scan: the service worker fetches the courses and has them
   // parsed by the content script of the active tab
-  const page = await extension.openMoodlePage("/user/profile.php?id=7")
+  const page = await extension.openMoodlePage(UNSUPPORTED_MOODLE_PAGE)
   await page.bringToFront()
 
-  await expect.poll(async () => (await extension.storage()).nUpdates, { timeout: 20_000 }).toBe(1)
+  await expect
+    .poll(async () => (await extension.storage()).nUpdates, { timeout: SCAN_TIMEOUT_MS })
+    .toBe(1)
   await expect.poll(() => extension.badgeText()).toBe("1")
   expect((await extension.storage()).lastBackgroundScanMillis).toBeGreaterThan(0)
 
@@ -29,23 +45,279 @@ test("announces updates found by the background scan on any page", async ({
   await expect(popup.page.getByText(/There is\s+1\s+update\s+to your courses/)).toBeVisible()
 })
 
-test("does not scan in the background when the option is switched off", async ({
+test("scans on request while a browser page without content scripts is active", async ({
   extension,
   moodle,
 }) => {
-  const dashboard = await extension.openMoodlePage("/my/")
-  const dashboardPopup = await extension.openPopup(dashboard)
-  await dashboardPopup.waitForCourses()
-  await dashboardPopup.page.close()
-  await dashboard.close()
-  const courseRequests = moodle.requestsTo("/course/view.php").length
+  await watchDashboardCourses(extension)
+  const website = await extension.context.newPage()
+  await website.goto(EXTERNAL_ORIGIN)
+  await extension.waitForContentScript(website)
+  moodle.override(`${COURSE_PATH}?id=102`, { file: "course-102.update.html" })
 
-  await extension.setOptions({ enableBackgroundScanning: false })
+  const browserPage = await extension.context.newPage()
+  await browserPage.goto(BROWSER_PAGE)
+  await browserPage.bringToFront()
+  await extension.triggerBackgroundScan()
+
+  await expect.poll(() => extension.badgeText(), { timeout: SCAN_TIMEOUT_MS }).toBe("1")
+  expect((await extension.storage()).nUpdates).toBe(1)
+})
+
+test("shows the result of a background scan in a popup that is already open", async ({
+  extension,
+  moodle,
+}) => {
+  await watchDashboardCourses(extension)
+  const website = await extension.context.newPage()
+  await website.goto(EXTERNAL_ORIGIN)
+  await extension.waitForContentScript(website)
+  const popup = await extension.openPopup(website)
+  await expect(popup.unsupportedView).toBeVisible()
+  const updateCount = popup.page.getByText(/There is\s+1\s+update\s+to your courses/)
+  await expect(updateCount).toBeHidden()
+
+  moodle.override(`${COURSE_PATH}?id=102`, { file: "course-102.update.html" })
+  await extension.triggerBackgroundScan()
+  await expect(updateCount).toBeVisible({ timeout: SCAN_TIMEOUT_MS })
+
+  moodle.loggedOut = true
+  moodle.override(`${COURSE_PATH}?id=102`, { redirect: `${MOODLE_ORIGIN}/login/index.php` })
+  await extension.triggerBackgroundScan()
+  await expect(popup.backgroundScanLoginHint).toBeVisible({ timeout: SCAN_TIMEOUT_MS })
+  await expect(updateCount).toBeVisible()
+})
+
+test("stops requesting courses when scanning is disabled mid-scan", async ({
+  extension,
+  moodle,
+}) => {
+  await watchDashboardCourses(extension)
+  const courseRequests = moodle.requestsTo(COURSE_PATH).length
+  let releaseCourse!: () => void
+  const waitFor = new Promise<void>((resolve) => {
+    releaseCourse = resolve
+  })
+  moodle.override(COURSE_PATH, { waitFor, status: 403 })
   await extension.setStorage({ lastBackgroundScanMillis: 0 })
-  const page = await extension.openMoodlePage("/user/profile.php?id=7")
-  await page.bringToFront()
-  await page.waitForTimeout(1500)
+  await extension.openMoodlePage(UNSUPPORTED_MOODLE_PAGE)
+  await expect.poll(() => moodle.requestsTo(COURSE_PATH).length).toBeGreaterThan(courseRequests)
+  await extension.setOptions({ enableBackgroundScanning: false })
+  releaseCourse()
+  await expect
+    .poll(async () => (await extension.storage()).lastBackgroundScanMillis)
+    .toBeGreaterThan(0)
+  expect(moodle.requestsTo(COURSE_PATH)).toHaveLength(courseRequests + 1)
+  expect(await extension.badgeText()).toBe("")
+})
 
-  expect(moodle.requestsTo("/course/view.php")).toHaveLength(courseRequests)
-  expect((await extension.storage()).lastBackgroundScanMillis).toBe(0)
+test.describe("expired Moodle session", () => {
+  const UPDATES_BEFORE_LOGOUT = 2
+
+  test.beforeEach(async ({ extension, moodle }) => {
+    await watchDashboardCourses(extension)
+    await extension.setStorage({ nUpdates: UPDATES_BEFORE_LOGOUT, lastBackgroundScanMillis: 0 })
+    moodle.loggedOut = true
+  })
+
+  test("warns on the icon and in the popup and keeps the known updates", async ({
+    extension,
+    moodle,
+  }) => {
+    const courseRequests = moodle.requestsTo(COURSE_PATH).length
+
+    const page = await extension.openMoodlePage(UNSUPPORTED_MOODLE_PAGE)
+    expect(page.url()).toBe(`${MOODLE_ORIGIN}/login/index.php`)
+    await page.bringToFront()
+
+    await expect.poll(() => extension.badgeText()).toBe(LOGIN_REQUIRED_BADGE)
+    expect(await extension.badgeColor()).toEqual(WARNING_BADGE_COLOR)
+    const storage = await extension.storage()
+    expect(storage.backgroundScanNeedsLogin).toBe(true)
+    expect(storage.nUpdates).toBe(UPDATES_BEFORE_LOGOUT)
+    expect(moodle.requestsTo(COURSE_PATH)).toHaveLength(courseRequests + 1)
+
+    const popup = await extension.openPopup(page)
+    await expect(popup.unsupportedView).toBeVisible()
+    await expect(popup.backgroundScanLoginHint).toBeVisible()
+    await expect(popup.page.getByText(/There are\s+2\s+updates\s+to your courses/)).toBeVisible()
+    await popup.page.close()
+
+    const otherWebsite = await extension.context.newPage()
+    await otherWebsite.goto(EXTERNAL_ORIGIN)
+    await extension.waitForContentScript(otherWebsite)
+    await expect.poll(() => extension.badgeText()).toBe(LOGIN_REQUIRED_BADGE)
+    expect(moodle.requestsTo(COURSE_PATH)).toHaveLength(courseRequests + 1)
+  })
+
+  test("removes the warning once the courses can be scanned again", async ({
+    extension,
+    moodle,
+  }) => {
+    const loginPage = await extension.openMoodlePage(UNSUPPORTED_MOODLE_PAGE)
+    await loginPage.bringToFront()
+    await expect.poll(() => extension.badgeText()).toBe(LOGIN_REQUIRED_BADGE)
+    await loginPage.close()
+
+    // The student logs in and opens a course. Meanwhile a file was added to another course.
+    moodle.loggedOut = false
+    moodle.override(`${COURSE_PATH}?id=102`, { file: "course-102.update.html" })
+    const course = await extension.openMoodlePage(`${COURSE_PATH}?id=101`)
+    await course.bringToFront()
+
+    await expect
+      .poll(async () => (await extension.storage()).backgroundScanNeedsLogin, {
+        timeout: SCAN_TIMEOUT_MS,
+      })
+      .toBe(false)
+    expect((await extension.storage()).nUpdates).toBe(1)
+
+    const page = await extension.openMoodlePage(UNSUPPORTED_MOODLE_PAGE)
+    await page.bringToFront()
+    await expect.poll(() => extension.badgeText()).toBe("1")
+    expect(await extension.badgeColor()).toEqual(DEFAULT_BADGE_COLOR)
+    const popup = await extension.openPopup(page)
+    await expect(popup.unsupportedView).toBeVisible()
+    await expect(popup.backgroundScanLoginHint).toBeHidden()
+  })
+
+  test("removes the warning when background scanning is switched off", async ({ extension }) => {
+    const loginPage = await extension.openMoodlePage(UNSUPPORTED_MOODLE_PAGE)
+    await loginPage.bringToFront()
+    await expect.poll(() => extension.badgeText()).toBe(LOGIN_REQUIRED_BADGE)
+
+    await extension.setOptions({ enableBackgroundScanning: false })
+
+    await expect.poll(() => extension.badgeText()).toBe(UPDATES_BEFORE_LOGOUT.toString())
+    expect(await extension.badgeColor()).toEqual(DEFAULT_BADGE_COLOR)
+    expect((await extension.storage()).backgroundScanNeedsLogin).toBe(false)
+
+    const otherWebsite = await extension.context.newPage()
+    await otherWebsite.goto(EXTERNAL_ORIGIN)
+    await extension.waitForContentScript(otherWebsite)
+    await otherWebsite.bringToFront()
+    await expect.poll(() => extension.badgeText()).toBe(UPDATES_BEFORE_LOGOUT.toString())
+    const popup = await extension.openPopup(otherWebsite)
+    await expect(popup.unsupportedView).toBeVisible()
+    await expect(popup.backgroundScanLoginHint).toBeHidden()
+  })
+
+  test("hides the warning once it is switched off in the options", async ({
+    extension,
+    moodle,
+  }) => {
+    const loginPage = await extension.openMoodlePage(UNSUPPORTED_MOODLE_PAGE)
+    await loginPage.bringToFront()
+    await expect.poll(() => extension.badgeText()).toBe(LOGIN_REQUIRED_BADGE)
+
+    const popup = await extension.openPopup(loginPage)
+    const optionsPagePromise = extension.context.waitForEvent("page")
+    await popup.backgroundScanLoginHint.getByText("options").click()
+    const optionsPage = await optionsPagePromise
+    await optionsPage.locator("#warnAboutMissingLogin").uncheck()
+
+    await expect.poll(() => extension.badgeText()).toBe(UPDATES_BEFORE_LOGOUT.toString())
+    await expect(popup.backgroundScanLoginHint).toBeHidden()
+
+    // The next scan still runs but does not warn again
+    const courseRequests = moodle.requestsTo(COURSE_PATH).length
+    await extension.triggerBackgroundScan()
+    await expect.poll(() => moodle.requestsTo(COURSE_PATH).length).toBe(courseRequests + 1)
+    await loginPage.waitForTimeout(1500)
+    expect(await extension.badgeText()).toBe(UPDATES_BEFORE_LOGOUT.toString())
+    expect((await extension.storage()).backgroundScanNeedsLogin).toBe(false)
+  })
+
+  test("does not warn when background scanning is switched off", async ({ extension, moodle }) => {
+    const courseRequests = moodle.requestsTo(COURSE_PATH).length
+    await extension.setOptions({ enableBackgroundScanning: false })
+
+    const loginPage = await extension.openMoodlePage(UNSUPPORTED_MOODLE_PAGE)
+    await loginPage.bringToFront()
+    await expect.poll(() => extension.badgeText()).toBe(UPDATES_BEFORE_LOGOUT.toString())
+
+    expect(moodle.requestsTo(COURSE_PATH)).toHaveLength(courseRequests)
+    expect((await extension.storage()).lastBackgroundScanMillis).toBe(0)
+    expect(await extension.badgeColor()).toEqual(DEFAULT_BADGE_COLOR)
+    expect((await extension.storage()).backgroundScanNeedsLogin).toBeFalsy()
+    const popup = await extension.openPopup(loginPage)
+    await expect(popup.unsupportedView).toBeVisible()
+    await expect(popup.backgroundScanLoginHint).toBeHidden()
+  })
+})
+
+test("warns when Moodle shows the courses to a guest after the session expired", async ({
+  extension,
+  moodle,
+}) => {
+  await watchDashboardCourses(extension)
+  await extension.setStorage({ nUpdates: 2 })
+  const courseRequests = moodle.requestsTo(COURSE_PATH).length
+  moodle.showsPagesToGuest = true
+
+  const website = await extension.context.newPage()
+  await website.goto(EXTERNAL_ORIGIN)
+  await extension.waitForContentScript(website)
+  await extension.triggerBackgroundScan()
+
+  await expect.poll(() => extension.badgeText()).toBe(LOGIN_REQUIRED_BADGE)
+  expect((await extension.storage()).nUpdates).toBe(2)
+  expect(moodle.requestsTo(COURSE_PATH)).toHaveLength(courseRequests + 1)
+  const popup = await extension.openPopup(website)
+  await expect(popup.backgroundScanLoginHint).toBeVisible()
+  await popup.page.close()
+
+  // A guest opening a course is not a reason to scan again, a student who logged in is
+  await extension.openMoodlePage(`${COURSE_PATH}?id=101`)
+  await website.waitForTimeout(1500)
+  expect(moodle.requestsTo(COURSE_PATH)).toHaveLength(courseRequests + 2)
+  expect((await extension.storage()).backgroundScanNeedsLogin).toBe(true)
+
+  moodle.showsPagesToGuest = false
+  await extension.openMoodlePage(`${COURSE_PATH}?id=101`)
+  await expect
+    .poll(async () => (await extension.storage()).backgroundScanNeedsLogin, {
+      timeout: SCAN_TIMEOUT_MS,
+    })
+    .toBe(false)
+})
+
+test("skips enrolment redirects with a login URL in the query string", async ({
+  extension,
+  moodle,
+}) => {
+  await watchDashboardCourses(extension)
+  // One course asks to enrol again and names the login page only as a parameter
+  moodle.override(`${COURSE_PATH}?id=101`, {
+    redirect: `${MOODLE_ORIGIN}/enrol/index.php?id=101&next=/login/index.php`,
+  })
+  moodle.override(`${COURSE_PATH}?id=102`, { file: "course-102.update.html" })
+  await extension.setStorage({ lastBackgroundScanMillis: 0 })
+
+  const page = await extension.openMoodlePage(UNSUPPORTED_MOODLE_PAGE)
+  await page.bringToFront()
+
+  await expect.poll(() => extension.badgeText(), { timeout: SCAN_TIMEOUT_MS }).toBe("1")
+  expect(await extension.badgeColor()).toEqual(DEFAULT_BADGE_COLOR)
+  expect((await extension.storage()).backgroundScanNeedsLogin).toBe(false)
+})
+
+test("does not ask for a login when Moodle cannot be reached", async ({ extension, moodle }) => {
+  await watchDashboardCourses(extension)
+  const courseRequests = moodle.requestsTo(COURSE_PATH).length
+  moodle.override(COURSE_PATH, { networkError: true })
+  await extension.setStorage({ lastBackgroundScanMillis: 0 })
+
+  const page = await extension.openMoodlePage(UNSUPPORTED_MOODLE_PAGE)
+  await page.bringToFront()
+  await expect.poll(() => moodle.requestsTo(COURSE_PATH).length).toBeGreaterThan(courseRequests)
+  await expect
+    .poll(async () => (await extension.storage()).lastBackgroundScanMillis)
+    .toBeGreaterThan(0)
+
+  expect((await extension.storage()).backgroundScanNeedsLogin).toBeFalsy()
+  expect(await extension.badgeText()).toBe("")
+  const popup = await extension.openPopup(page)
+  await expect(popup.unsupportedView).toBeVisible()
+  await expect(popup.backgroundScanLoginHint).toBeHidden()
 })
