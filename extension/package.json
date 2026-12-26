@@ -25,6 +25,7 @@
     "publish:ff": "cd scripts && TARGET=firefox sh build.sh",
     "publish:chrome": "cd scripts && TARGET=chrome sh build.sh",
     "test": "vitest run",
+    "store:screenshots": "npm run build:test && playwright test --config e2e/store/playwright.config.ts",
     "test:e2e": "npm run build:test && npm run test:e2e:run --",
     "test:e2e:run": "playwright test --config e2e/playwright.config.ts",
     "test:e2e:moodle": "npm run build:test && node scripts/moodle-matrix/matrix.mjs e2e",

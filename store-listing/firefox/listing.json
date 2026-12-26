@@ -1,0 +1,52 @@
+{
+  "name": "Moodle Buddy",
+  "publisher": "marcelreppi",
+  "slug": "moodle-buddy",
+  "guid": "{29d2b673-83e5-4aca-a0b8-f9130b9b9cb7}",
+  "url": "https://addons.mozilla.org/en-US/firefox/addon/moodle-buddy/",
+  "status": "Approved",
+  "listedVersion": "1.59.0",
+  "lastUpdated": "2026-08-19",
+  "defaultLocale": "en-US",
+  "summary": "Moodle Buddy offers mass file download and notification functionality to the moodle learning management platform. Students see updates to their courses immediately and can download all learning materials with just one click.",
+  "experimental": false,
+  "requiresPayment": false,
+  "categories": [
+    "Download Management",
+    "Alerts & Updates"
+  ],
+  "supportEmail": "hello@moodlebuddy.com",
+  "supportUrl": "https://moodlebuddy.com/",
+  "homepageUrl": "https://moodlebuddy.com/",
+  "tags": [
+    "download",
+    "search",
+    "video downloader"
+  ],
+  "contributionsUrl": "https://paypal.me/marcelreppi",
+  "developerComments": null,
+  "whiteboard": null,
+  "icon": "icon.png",
+  "screenshots": [
+    {
+      "file": "01-dashboard.png",
+      "caption": "UI when the plugin is opened on the Moodle dashboard",
+      "id": 304967
+    },
+    {
+      "file": "02-course.png",
+      "caption": "Simple UI when the plugin is opened on a single Moodle course",
+      "id": 304968
+    },
+    {
+      "file": "03-selection.png",
+      "caption": "Detailed UI when the plugin is opened on a single Moodle course",
+      "id": 304969
+    },
+    {
+      "file": "04-unsupported.png",
+      "caption": "UI on an unsupported webpage",
+      "id": 304970
+    }
+  ]
+}

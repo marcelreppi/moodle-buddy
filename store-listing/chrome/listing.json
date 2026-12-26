@@ -1,0 +1,25 @@
+{
+  "name": "Moodle Buddy",
+  "publisher": "marcelreppi",
+  "id": "nomahjpllnbcpbggnpiehiecfbjmcaeo",
+  "url": "https://chromewebstore.google.com/detail/moodle-buddy/nomahjpllnbcpbggnpiehiecfbjmcaeo?hl=en",
+  "status": "Published - public",
+  "summary": "Moodle Buddy offers mass file download and notification functionality for the moodle learning management platform.",
+  "category": "Workflow and planning",
+  "language": "English",
+  "icon": "icon.png",
+  "promoVideo": null,
+  "smallPromoTile": "promotional.png",
+  "marqueePromoTile": null,
+  "officialUrl": null,
+  "homepageUrl": "https://moodlebuddy.com/",
+  "supportUrl": "https://moodlebuddy.com/",
+  "matureContent": false,
+  "googleAnalytics": false,
+  "screenshots": [
+    "01-dashboard.png",
+    "02-course.png",
+    "03-selection.png",
+    "04-unsupported.png"
+  ]
+}
