@@ -33,34 +33,25 @@
       </div>
 
       <div v-if="view === 'detailed'" class="mb-detailed">
-        <div class="mb-search">Search...</div>
+        <div class="mb-search">{{ TYPE_SEARCH }}</div>
         <div class="mb-list">
           <div class="mb-row" data-category>
             <span>All</span>
-            <span class="mb-box" />
+            <span class="mb-box" data-checked />
           </div>
           <div class="mb-row" data-category>
             <span>Files</span>
-            <span class="mb-box" />
+            <span class="mb-box" data-checked />
           </div>
           <div
-            v-for="file in FILES"
+            v-for="file in PDF_FILES"
             :key="file.name"
             class="mb-row"
             :data-hover="file.hover ? '' : undefined"
           >
             <span>{{ file.name }}</span>
             <MockPopupIcon name="open" />
-            <span class="mb-box" :data-checked="file.checked ? '' : undefined" />
-          </div>
-          <div class="mb-row" data-category>
-            <span>Folders</span>
-            <span class="mb-box" />
-          </div>
-          <div class="mb-row">
-            <span>Past exams</span>
-            <MockPopupIcon name="open" />
-            <span class="mb-box" />
+            <span class="mb-box" data-checked />
           </div>
         </div>
       </div>
@@ -106,17 +97,19 @@ const LABELS: Record<View, string> = {
   simple:
     "Moodle Buddy popup on a course page: 7 resources are available for download, 1 new resource was added since the last visit, with a Download button.",
   detailed:
-    "Moodle Buddy popup in the detailed view: a searchable list of the course's files and folders with a checkbox for each one.",
+    "Moodle Buddy popup in the detailed view: the search for type:pdf lists only the PDF files of the course, and all of them are ticked.",
   downloading:
     "Moodle Buddy popup while downloading: a progress bar shows that 4 of 7 resources are done.",
 }
 
-const FILES = [
-  { name: "Lecture 01 Vectors", checked: true },
-  { name: "Exercise sheet 01", checked: false },
-  { name: "Lecture 02 Matrices", checked: true, hover: true },
-  { name: "Exercise sheet 02", checked: false },
-  { name: "Lecture 03 Determinants", checked: true },
-  { name: "Formula sheet", checked: false },
+const TYPE_SEARCH = "type:pdf"
+
+const PDF_FILES = [
+  { name: "Lecture 01 Vectors" },
+  { name: "Exercise sheet 01" },
+  { name: "Lecture 02 Matrices", hover: true },
+  { name: "Exercise sheet 02" },
+  { name: "Lecture 03 Determinants" },
+  { name: "Formula sheet" },
 ]
 </script>
