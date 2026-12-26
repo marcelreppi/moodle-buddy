@@ -23,6 +23,7 @@ test.describe("folder page", () => {
     extension,
     moodle: site,
   }) => {
+    await extension.setOptions({ downloadFolderAsZip: false })
     const page = await extension.openMoodlePage(FOLDER)
     const popup = await extension.openPopup(page)
 
@@ -50,8 +51,44 @@ test.describe("folder page", () => {
     expect(extension.readDownload("Marine Biology 101/Reading pack/chapter-1.pdf")).toContain(
       `${READING_PACK_FILES}/chapter-1.pdf`
     )
-    // The files are saved one by one, also when Moodle offers the folder as a ZIP file
     expect(site.requestsTo(FOLDER_ARCHIVE)).toEqual([])
+  })
+
+  test("saves the folder as one ZIP file into its section when Moodle offers that", async ({
+    extension,
+    moodle: site,
+  }) => {
+    await extension.setOptions({
+      downloadFolderAsZip: true,
+      folderStructure: "CourseSectionFile",
+      prependSectionIndexToFolderName: true,
+    })
+    const page = await extension.openMoodlePage(FOLDER)
+    const popup = await extension.openPopup(page)
+
+    expect(await popup.waitForScan()).toBe(1)
+    await popup.openDetailedSelection()
+    expect(await popup.listedFiles()).toEqual([])
+    expect(await popup.listedFolders()).toEqual([
+      { name: "Reading pack", href: moodle(`${FOLDER_ARCHIVE}?id=1005`) },
+    ])
+
+    await popup.page.getByText("Simple", { exact: true }).click()
+    await popup.download()
+    await extension.expectDownloads(["Marine Biology 101/02_Week 1 Plankton/Reading pack.zip"])
+    expect(site.requestsTo(FOLDER_ARCHIVE).length).toBeGreaterThan(0)
+  })
+
+  test("lists the files when Moodle does not offer the folder as a ZIP file", async ({
+    extension,
+  }) => {
+    await extension.setOptions({ downloadFolderAsZip: true })
+    const page = await extension.openMoodlePage(FOLDER_WITH_SUBFOLDERS)
+    const popup = await extension.openPopup(page)
+
+    expect(await popup.waitForScan()).toBeGreaterThan(1)
+    await popup.openDetailedSelection()
+    expect(await popup.listedFolders()).toEqual([])
   })
 
   test("saves the files into the section the course page lists the folder in", async ({
@@ -59,6 +96,7 @@ test.describe("folder page", () => {
     moodle: site,
   }) => {
     await extension.setOptions({
+      downloadFolderAsZip: false,
       folderStructure: "CourseSectionFile",
       prependSectionIndexToFolderName: true,
     })
@@ -171,6 +209,7 @@ test.describe("folder page", () => {
     extension,
     moodle: site,
   }) => {
+    await extension.setOptions({ downloadFolderAsZip: false })
     const page = await extension.openMoodlePage(FOLDER)
     await expect.poll(() => extension.messages("SCAN_RESULT")).toHaveLength(1)
     expect(await extension.badgeText(page)).toBe("")

@@ -16,6 +16,10 @@ const SOLUTION = `${FOLDER_FILES}/Solutions/Week%201/solution-1.pdf?forcedownloa
 const DESCRIPTION_FILE = `${SITE}/pluginfile.php/26/mod_folder/intro/safety-rules.pdf`
 const DESCRIPTION_IMAGE = `${SITE}/pluginfile.php/26/mod_folder/intro/lab.png`
 
+const FOLDER_ARCHIVE = `${SITE}/mod/folder/download_folder.php?id=42`
+const FILE_BY_FILE = { downloadFolderAsZip: false }
+const AS_ZIP = { downloadFolderAsZip: true }
+
 const DOWNLOAD_BUTTON = `
   <form method="get" action="${SITE}/mod/folder/download_folder.php">
     <input type="hidden" name="id" value="42" />
@@ -63,7 +67,10 @@ async function scanFolder(mainRegion: string, options: Partial<ExtensionOptions>
 
 describe("FolderPage", () => {
   it("lists the files of the folder with the subfolders they are in", async () => {
-    const { folder } = await scanFolder(DOWNLOAD_BUTTON + fileTree([SOLUTION, LAB_SHEET]))
+    const { folder } = await scanFolder(
+      DOWNLOAD_BUTTON + fileTree([SOLUTION, LAB_SHEET]),
+      FILE_BY_FILE
+    )
 
     expect(folder.resources).toEqual([
       expect.objectContaining({
@@ -92,19 +99,61 @@ describe("FolderPage", () => {
     expect(folder.resources.map((resource) => resource.href)).toEqual([LAB_SHEET])
   })
 
-  it("does not offer the archive next to the files it contains", async () => {
-    const { folder } = await scanFolder(DOWNLOAD_BUTTON + fileTree([LAB_SHEET]), {
-      downloadFolderAsZip: true,
-    })
+  it("offers the folder as one ZIP file when the user wants that and Moodle offers it", async () => {
+    const { folder } = await scanFolder(DOWNLOAD_BUTTON + fileTree([SOLUTION, LAB_SHEET]), AS_ZIP)
 
-    expect(folder.resources.map((resource) => resource.type)).toEqual(["pluginfile"])
+    expect(folder.resources).toEqual([
+      expect.objectContaining({
+        href: FOLDER_ARCHIVE,
+        name: FOLDER_NAME,
+        type: "folder",
+        isInline: true,
+        resourceIndex: 1,
+      }),
+    ])
   })
 
-  it("lists the same files when Moodle does not offer the folder as an archive", async () => {
-    const withButton = await scanFolder(DOWNLOAD_BUTTON + fileTree([SOLUTION, LAB_SHEET]))
-    const withoutButton = await scanFolder(fileTree([SOLUTION, LAB_SHEET]))
+  it("lists the files when the user does not want folders as ZIP files", async () => {
+    const { folder } = await scanFolder(DOWNLOAD_BUTTON + fileTree([LAB_SHEET]), FILE_BY_FILE)
 
-    expect(withoutButton.folder.resources).toEqual(withButton.folder.resources)
+    expect(folder.resources.map((resource) => resource.href)).toEqual([LAB_SHEET])
+  })
+
+  it("lists the files when Moodle does not offer the folder as a ZIP file", async () => {
+    const { folder } = await scanFolder(fileTree([SOLUTION, LAB_SHEET]), AS_ZIP)
+
+    expect(folder.resources.map((resource) => resource.href)).toEqual([SOLUTION, LAB_SHEET])
+  })
+
+  it("lists the files of the description next to the ZIP file, which does not contain them", async () => {
+    const description = `<div id="intro"><a href="${DESCRIPTION_FILE}">Safety rules</a></div>`
+    const { folder } = await scanFolder(
+      description + DOWNLOAD_BUTTON + fileTree([LAB_SHEET]),
+      AS_ZIP
+    )
+
+    expect(folder.resources.map((resource) => resource.href)).toEqual([
+      FOLDER_ARCHIVE,
+      DESCRIPTION_FILE,
+    ])
+  })
+
+  it("lists the files again after the user switches ZIP files off", async () => {
+    const options = { ...defaultExtensionOptions }
+    const storage = createMemoryPageStorage({ options })
+    const folder = new FolderPage(
+      FOLDER_LINK,
+      folderDocument(DOWNLOAD_BUTTON + fileTree([LAB_SHEET])),
+      options
+    )
+
+    options.downloadFolderAsZip = true
+    await folder.scan(storage)
+    expect(folder.resources.map((resource) => resource.href)).toEqual([FOLDER_ARCHIVE])
+
+    options.downloadFolderAsZip = false
+    await folder.scan(storage)
+    expect(folder.resources.map((resource) => resource.href)).toEqual([LAB_SHEET])
   })
 
   it("lists a file only once when the page links it twice", async () => {
@@ -114,7 +163,7 @@ describe("FolderPage", () => {
   })
 
   it("finds nothing in an empty folder", async () => {
-    const { folder, storage } = await scanFolder(DOWNLOAD_BUTTON + fileTree([]))
+    const { folder, storage } = await scanFolder(DOWNLOAD_BUTTON + fileTree([]), FILE_BY_FILE)
 
     expect(folder.resources).toEqual([])
     expect(folder.getNumberOfUpdates()).toBe(0)

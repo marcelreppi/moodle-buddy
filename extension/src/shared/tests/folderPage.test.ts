@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { parseSubfoldersFromFolderFileURL } from "@shared/folderPage"
+import { isFolderFileURL, parseSubfoldersFromFolderFileURL } from "@shared/folderPage"
 
 const SITE = "https://moodle.example.edu/mymoodle"
 const FOLDER_FILES = `${SITE}/pluginfile.php/31/mod_folder/content/4`
@@ -38,5 +38,17 @@ describe("parseSubfoldersFromFolderFileURL", () => {
       parseSubfoldersFromFolderFileURL(`${SITE}/pluginfile.php/9/mod_assign/intro/a/brief.pdf`)
     ).toEqual([])
     expect(parseSubfoldersFromFolderFileURL("")).toEqual([])
+  })
+})
+
+describe("isFolderFileURL", () => {
+  it("recognises a file of the folder, also in a subfolder and with a query", () => {
+    expect(isFolderFileURL(`${FOLDER_FILES}/lab-1.pdf`)).toBe(true)
+    expect(isFolderFileURL(`${FOLDER_FILES}/Week%201/solution-1.pdf?forcedownload=1`)).toBe(true)
+  })
+
+  it("does not take a file of the folder description or of another activity for one", () => {
+    expect(isFolderFileURL(`${SITE}/pluginfile.php/31/mod_folder/intro/rules.pdf`)).toBe(false)
+    expect(isFolderFileURL(`${SITE}/pluginfile.php/31/mod_resource/content/4/a.pdf`)).toBe(false)
   })
 })

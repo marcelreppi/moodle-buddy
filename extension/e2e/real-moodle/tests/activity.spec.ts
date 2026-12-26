@@ -1,6 +1,6 @@
 import { expectedModuleFiles, seededModule } from "../../../test/moodle-matrix/seed"
 import { expectSaved, type ExpectedDownloads } from "../support/downloads"
-import { expect, test } from "../support/realMoodle"
+import { expect, test, type RealMoodle } from "../support/realMoodle"
 import { courseFolder, seededBytes } from "../support/seeded"
 
 test("saves the attachments and the own submission of an assignment", async ({
@@ -53,12 +53,7 @@ test("saves the files that are linked in the text of a page activity", async ({
 const SECTION_FOLDERS = "CourseSectionFile"
 const FOLDER_WITH_OWN_PAGE = "folder-page"
 
-test("saves the files of a folder page into the section, the folder and the subfolders they are in", async ({
-  student,
-  extension,
-  realMoodle,
-}) => {
-  const { manifest } = realMoodle
+function folderOnDisk(manifest: RealMoodle["manifest"]): string {
   const folder = seededModule(manifest, "topics", FOLDER_WITH_OWN_PAGE)
   const section = manifest.courses.topics.sections.find(
     (candidate) => candidate.key === folder.module.sectionKey
@@ -66,18 +61,48 @@ test("saves the files of a folder page into the section, the folder and the subf
   if (!section) {
     throw new Error("The seeded folder has no section")
   }
+  return [courseFolder("topics"), section.name, folder.def.name].join("/")
+}
 
-  const folderOnDisk = [courseFolder("topics"), section.name, folder.def.name].join("/")
+test("saves the files of a folder page into the section, the folder and the subfolders they are in", async ({
+  student,
+  extension,
+  realMoodle,
+}) => {
+  const { manifest } = realMoodle
+  const folder = seededModule(manifest, "topics", FOLDER_WITH_OWN_PAGE)
   const expected: ExpectedDownloads = {}
   for (const file of folder.def.files ?? []) {
-    expected[`${folderOnDisk}${file.path ?? "/"}${file.name}`] = seededBytes(file.name)
+    expected[`${folderOnDisk(manifest)}${file.path ?? "/"}${file.name}`] = seededBytes(file.name)
   }
 
-  await extension.setOptions({ folderStructure: SECTION_FOLDERS })
+  await extension.setOptions({ folderStructure: SECTION_FOLDERS, downloadFolderAsZip: false })
   const page = await student.open(`/mod/folder/view.php?id=${folder.module.cmid}`)
   const popup = await extension.openPopup(page)
   expect(await popup.waitForScan()).toBe(Object.keys(expected).length)
   await popup.download()
 
   await expectSaved(extension, expected)
+})
+
+test("saves a folder page as one ZIP file into its section", async ({
+  student,
+  extension,
+  realMoodle,
+}) => {
+  const { manifest } = realMoodle
+  const folder = seededModule(manifest, "topics", FOLDER_WITH_OWN_PAGE)
+  const filesInArchive = (folder.def.files ?? []).map((file) =>
+    `${file.path ?? "/"}${file.name}`.replace(/^\//, "")
+  )
+
+  await extension.setOptions({ folderStructure: SECTION_FOLDERS, downloadFolderAsZip: true })
+  const page = await student.open(`/mod/folder/view.php?id=${folder.module.cmid}`)
+  const popup = await extension.openPopup(page)
+  expect(await popup.waitForScan()).toBe(1)
+  await popup.download()
+
+  await expectSaved(extension, {
+    [`${folderOnDisk(manifest)}.zip`]: { archiveOf: filesInArchive },
+  })
 })

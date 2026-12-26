@@ -554,13 +554,12 @@ for (const version of capturedVersions()) {
           describe(page, () => {
             const html = loadPage(version.id, theme, page)
             const expectedFiles = expectedModuleFiles(manifest, "topics", module, [...files])
+            // A folder page lists its files only when the folder is not downloaded as a ZIP file
+            const fileByFileOptions = { ...defaultExtensionOptions, downloadFolderAsZip: false }
             const model = memoize(() =>
-              scan(
-                new Model(parsePageLink(urlOf(page)), parse(html), {
-                  ...defaultExtensionOptions,
-                }),
-                { ...defaultExtensionOptions }
-              )
+              scan(new Model(parsePageLink(urlOf(page)), parse(html), { ...fileByFileOptions }), {
+                ...fileByFileOptions,
+              })
             )
 
             check(page, "page type", async () => {
@@ -660,6 +659,29 @@ for (const version of capturedVersions()) {
                 }))
 
                 expect(found.sort(compareByName)).toEqual(seededFiles.sort(compareByName))
+              })
+
+              check(page, "folder as ZIP file", async () => {
+                const { def, module: seeded } = seededModule(manifest, "topics", module)
+                const zipOptions = { ...defaultExtensionOptions, downloadFolderAsZip: true }
+                const folder = await scan(
+                  new Model(parsePageLink(urlOf(page)), parse(html), { ...zipOptions }),
+                  { ...zipOptions }
+                )
+
+                expect(
+                  folder.resources.map((resource) => ({
+                    name: resource.name,
+                    href: resource.href,
+                    type: resource.type,
+                  }))
+                ).toEqual([
+                  {
+                    name: def.name,
+                    href: `${SITE_ORIGIN}/mod/folder/download_folder.php?id=${seeded.cmid}`,
+                    type: "folder",
+                  },
+                ])
               })
             }
           })

@@ -152,6 +152,11 @@ abstract class MoodlePage {
     this.addResource(resource)
   }
 
+  /** Tells whether the file is in a folder ZIP file that is listed in its place. */
+  protected isFileOfListedArchive(href: string): boolean {
+    return false
+  }
+
   protected async addFolderFiles(
     container: HTMLElement,
     folderName: string,
@@ -165,7 +170,12 @@ abstract class MoodlePage {
 
   private async addPluginFile(node: HTMLElement, folderName?: string): Promise<void> {
     const href = parser.parseURLFromNode(node, "pluginfile", this.options)
-    if (!href || this.resources.some((resource) => resource.href === href)) {
+    if (!href || this.isFileOfListedArchive(href)) {
+      return
+    }
+
+    const isAlreadyListed = this.resources.some((resource) => resource.href === href)
+    if (isAlreadyListed) {
       return
     }
 
@@ -199,49 +209,62 @@ abstract class MoodlePage {
     return parser.parseFileIconNameFromNode(node) !== undefined
   }
 
-  private async addFolder(node: HTMLElement) {
-    const href = parser.parseURLFromNode(node, "folder", this.options)
+  /** The address of the ZIP file of a folder, if the user wants it and Moodle offers it. */
+  protected getFolderArchiveURL(node: HTMLElement): string | undefined {
+    if (!this.options.downloadFolderAsZip) {
+      return undefined
+    }
 
+    const downloadForm = parser.getDownloadButton(node)
+    if (downloadForm === null) {
+      return undefined
+    }
+
+    const downloadId = parser.getDownloadIdTag(downloadForm)?.getAttribute("value")
+    if (!downloadId) {
+      return undefined
+    }
+
+    const baseURL = getMoodleBaseURL(this.link)
+    return `${baseURL}/mod/folder/download_folder.php?id=${downloadId}`
+  }
+
+  protected async addFolderResource(
+    node: HTMLElement,
+    folder: Pick<FolderResource, "href" | "name" | "isInline">
+  ): Promise<void> {
     const section = this.getSectionName(node)
-    const sectionIndex = this.getSectionIndex(section, node, href)
+    const sectionIndex = this.getSectionIndex(section, node, folder.href)
     const resource: FolderResource = {
-      href,
-      name: parser.parseFileNameFromNode(node),
+      ...folder,
       section,
       type: "folder",
-      isInline: false,
       isNew: false,
       isUpdated: false,
       resourceIndex: this.resources.length + 1,
       sectionIndex,
-    }
-
-    if (resource.href === "") {
-      // Folder could be displayed inline
-      const downloadButtonVisible = parser.getDownloadButton(node) !== null
-      const { downloadFolderAsZip } = this.options
-
-      if (downloadFolderAsZip && downloadButtonVisible) {
-        const downloadIdTag = parser.getDownloadIdTag(node)
-        if (downloadIdTag === null) return
-
-        const baseURL = getMoodleBaseURL(this.link)
-        const downloadId = downloadIdTag.getAttribute("value")
-        const downloadURL = `${baseURL}/mod/folder/download_folder.php?id=${downloadId}`
-
-        resource.href = downloadURL
-        resource.isInline = true
-      } else {
-        await this.addFolderFiles(node, resource.name)
-        return
-      }
-    }
-
-    if (resource.href !== "") {
-      resource.lastModified = await this.getLastModifiedHeader(resource.href)
+      lastModified: await this.getLastModifiedHeader(folder.href),
     }
 
     this.addResource(resource)
+  }
+
+  private async addFolder(node: HTMLElement) {
+    const name = parser.parseFileNameFromNode(node)
+    const href = parser.parseURLFromNode(node, "folder", this.options)
+    if (href !== "") {
+      await this.addFolderResource(node, { href, name, isInline: false })
+      return
+    }
+
+    // The folder is shown inline on the course page
+    const archiveURL = this.getFolderArchiveURL(node)
+    if (archiveURL === undefined) {
+      await this.addFolderFiles(node, name)
+      return
+    }
+
+    await this.addFolderResource(node, { href: archiveURL, name, isInline: true })
   }
 
   private async addActivityNode(node: HTMLElement) {

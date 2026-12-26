@@ -15,6 +15,10 @@ function decodePathSegment(segment: string): string {
   }
 }
 
+export function isFolderFileURL(href: string): boolean {
+  return FOLDER_FILE_PATH_REGEX.test(getAddressWithoutQuery(href))
+}
+
 export function parseSubfoldersFromFolderFileURL(href: string): string[] {
   const pathInsideFolder = getAddressWithoutQuery(href).match(FOLDER_FILE_PATH_REGEX)?.[1]
   if (pathInsideFolder === undefined) {
