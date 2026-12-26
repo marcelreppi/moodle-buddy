@@ -7,3 +7,14 @@ export function isLoginPage(url: string, moodleURL: string): boolean {
   if (!response) return false
   return response.origin === getOrigin(moodleURL) && loginPathRegex.test(response.pathname)
 }
+
+const LOGIN_PATH = "/login/index.php"
+const LOGOUT_PATH = "/login/logout.php"
+
+/**
+ * Moodle can sign visitors in as a guest instead of asking for a login. Every page then links to
+ * the login, while the pages of a logged in student always link to the logout.
+ */
+export function isLoggedOutPage(html: string): boolean {
+  return html.includes(LOGIN_PATH) && !html.includes(LOGOUT_PATH)
+}

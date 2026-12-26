@@ -1,6 +1,7 @@
 import { COMMANDS } from "@shared/constants"
 import { isDev, sendEvent, sendPageData } from "@shared/helpers"
 import logger from "@shared/logger"
+import { isLoggedOutPage } from "@shared/loginPage"
 import { CheckBackgroundScanMessage, ExtensionStorage, Message, StateMessage } from "@types"
 import "./backgroundScanner"
 import { detectPage } from "./detector"
@@ -11,7 +12,7 @@ const page = detectPage()
 
 chrome.runtime.sendMessage({
   command: COMMANDS.CHECK_BACKGROUND_SCAN,
-  isSupportedMoodlePage: page !== undefined,
+  isLoggedInToMoodle: page !== undefined && !isLoggedOutPage(document.body.innerHTML),
 } satisfies CheckBackgroundScanMessage)
 
 async function updateVueState() {
