@@ -74,6 +74,11 @@ function getSeededSubfolders(path = "/"): string[] {
 }
 
 /** Moodle links some files with a download flag; the file is the same with and without it. */
+/** Tells whether the course page links the folder instead of showing its files. */
+function isLinkedFolder(folder: { isInline: boolean }): boolean {
+  return !folder.isInline
+}
+
 function withoutQuery(href: string): string {
   return href.replace(/\?forcedownload=1$/, "")
 }
@@ -311,7 +316,7 @@ for (const version of capturedVersions()) {
               const all = [...scanned.resources, ...scanned.activities]
               const seeded = [
                 ...expected.files,
-                ...expected.folders,
+                ...expected.folders.filter(isLinkedFolder),
                 ...expected.urls,
                 ...expected.embedded,
                 ...expected.activities,
@@ -383,8 +388,25 @@ for (const version of capturedVersions()) {
                 isInline: (r as FolderResource).isInline,
               }))
             ).toEqual(
-              expected.folders.map((e) => ({ name: e.name, href: e.href, isInline: e.isInline }))
+              expected.folders
+                .filter(isLinkedFolder)
+                .map((e) => ({ name: e.name, href: e.href, isInline: e.isInline }))
             )
+          })
+
+          check(page, "inline folders as ZIP files", async () => {
+            const { resources } = await model()
+            const inlineFolders = expected.folders.filter((folder) => !isLinkedFolder(folder))
+
+            // The files of a folder that is shown on the course page are listed one by one
+            expect(
+              resources.filter((r) => r.type === "folder" && (r as FolderResource).isInline)
+            ).toEqual([])
+            expect(
+              replaceFilesWithFolderArchives(resources, resources)
+                .filter((r) => r.type === "folder" && (r as FolderResource).isInline)
+                .map((r) => ({ name: r.name, href: r.href }))
+            ).toEqual(inlineFolders.map((e) => ({ name: e.name, href: e.href })))
           })
 
           check(page, "url resources", async () => {

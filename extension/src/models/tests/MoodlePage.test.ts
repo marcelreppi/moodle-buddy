@@ -62,6 +62,85 @@ describe("MoodlePage", () => {
     const origin = "https://moodle.example.edu"
     const folderFiles = `${origin}/pluginfile.php/27/mod_folder/content/0`
 
+    it("lists its files once and names the ZIP file that contains them", async () => {
+      const { document } = parseHTML(`
+        <html><body><main id="region-main">
+          <li id="module-13" class="activity folder modtype_folder">
+            <div class="no-overflow">
+              <a href="${origin}/pluginfile.php/27/mod_folder/intro/reading-order.pdf">Reading order</a>
+            </div>
+            <div class="foldertree">
+              <span class="fp-filename">Inline handouts</span>
+              <a href="${folderFiles}/Extra/handout-b.pdf?forcedownload=1">handout-b.pdf</a>
+              <a href="${folderFiles}/handout-a.pdf?forcedownload=1">handout-a.pdf</a>
+            </div>
+            <form method="post" action="${origin}/mod/folder/download_folder.php">
+              <input type="hidden" name="id" value="13" />
+              <button type="submit">Download folder</button>
+            </form>
+          </li>
+          <li id="module-14" class="activity modtype_label">
+            <a href="${origin}/pluginfile.php/28/mod_label/intro/label-handout.pdf">Handout</a>
+          </li>
+        </main></body></html>
+      `)
+      const options = { ...defaultExtensionOptions, downloadFolderAsZip: true }
+      const page = new TestPage(
+        `${origin}/course/view.php?id=42`,
+        document as unknown as Document,
+        options
+      )
+
+      await page.scan(createMemoryPageStorage({ options }))
+
+      const folderArchiveURL = `${origin}/mod/folder/download_folder.php?id=13`
+      expect(
+        page.resources.map((resource) => [
+          resource.name,
+          resource.type,
+          resource.partOfFolder,
+          resource.folderArchiveURL,
+        ])
+      ).toEqual([
+        ["reading-order.pdf", "pluginfile", "Inline handouts", undefined],
+        ["handout-b.pdf", "pluginfile", "Inline handouts", folderArchiveURL],
+        ["handout-a.pdf", "pluginfile", "Inline handouts", folderArchiveURL],
+        ["label-handout.pdf", "pluginfile", "", undefined],
+      ])
+    })
+
+    it("names no ZIP file when an archive is no longer available", async () => {
+      const file = `${folderFiles}/handout.pdf`
+      const { document } = parseHTML(`
+        <html><body><main id="region-main">
+          <li id="module-13" class="activity folder modtype_folder">
+            <span class="fp-filename">Inline handouts</span>
+            <a href="${file}">handout.pdf</a>
+            <form action="${origin}/mod/folder/download_folder.php">
+              <input name="id" value="13" />
+            </form>
+          </li>
+        </main></body></html>
+      `)
+      const options = { ...defaultExtensionOptions, downloadFolderAsZip: true }
+      const page = new TestPage(
+        `${origin}/course/view.php?id=42`,
+        document as unknown as Document,
+        options
+      )
+      const storage = createMemoryPageStorage({ options })
+      await page.scan(storage)
+      expect(page.resources.map((resource) => resource.folderArchiveURL)).toEqual([
+        `${origin}/mod/folder/download_folder.php?id=13`,
+      ])
+
+      document.querySelector("form")?.remove()
+      await page.scan(storage)
+      expect(page.resources.map((resource) => resource.href)).toEqual([file])
+      expect(page.resources[0]).not.toHaveProperty("folderArchiveURL")
+      expect(page.getNumberOfUpdates()).toBe(0)
+    })
+
     it("keeps the subfolders of its files when it is not downloaded as a ZIP file", async () => {
       const { document } = parseHTML(`
         <html><body><main id="region-main">

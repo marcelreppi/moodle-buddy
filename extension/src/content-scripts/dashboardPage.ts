@@ -16,6 +16,7 @@ import { checkForMoodle, parseCourseLink } from "@shared/parser"
 import { updateIconFromCourses, sendLog, isDebug, getCourseDownloadId } from "@shared/helpers"
 import CoursePage from "../models/CoursePage"
 import { getURLRegex } from "@shared/regexHelpers"
+import { replaceFilesWithFolderArchives } from "@shared/folderArchive"
 import { getMoodleDiagnostics } from "@shared/moodleDiagnostics"
 import logger from "@shared/logger"
 import { COMMANDS } from "@shared/constants"
@@ -283,7 +284,7 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
       courseLink: course.link,
       courseName: course.name,
       courseShortcut: course.shortcut,
-      resources: downloadNodes,
+      resources: replaceFilesWithFolderArchives(course.resources, downloadNodes),
       options,
     } satisfies DownloadMessage)
 
@@ -314,7 +315,7 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
       courseLink: course.link,
       courseName: course.name,
       courseShortcut: course.shortcut,
-      resources: course.resources,
+      resources: replaceFilesWithFolderArchives(course.resources, course.resources),
       options,
     } satisfies DownloadMessage)
 

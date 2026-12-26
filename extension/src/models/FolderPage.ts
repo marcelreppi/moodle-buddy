@@ -7,7 +7,10 @@ export default class FolderPage extends ActivityPage {
   private folderArchiveURL?: string
 
   // The files of the description are not in the ZIP file
-  protected override getFolderArchiveURLOfFile(href: string): string | undefined {
+  protected override getFolderArchiveURLOfFile(
+    node: HTMLElement,
+    href: string
+  ): string | undefined {
     return isFolderFileURL(href) ? this.folderArchiveURL : undefined
   }
 

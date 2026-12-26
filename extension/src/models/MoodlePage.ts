@@ -11,7 +11,7 @@ import { type FileType, getFileTypeOfFileName, getFileTypeOfMoodleIcon } from "@
 import * as parser from "@shared/parser"
 import { getMoodleBaseURL, getURLRegex } from "@shared/regexHelpers"
 import logger from "@shared/logger"
-import { parseSubfoldersFromFolderFileURL } from "@shared/folderPage"
+import { isFolderFileURL, parseSubfoldersFromFolderFileURL } from "@shared/folderPage"
 import {
   SECTION_NUMBERING,
   SectionNumbering,
@@ -26,6 +26,7 @@ import {
   markResourcesAsSeen,
 } from "../tracking/tracking"
 
+const MODULE_SELECTOR = "li[id^='module-']"
 const courseURLRegex = getURLRegex("course")
 
 abstract class MoodlePage {
@@ -47,6 +48,9 @@ abstract class MoodlePage {
 
   /** Files whose date could not be looked up in this scan. */
   private unknownLastModified = new Set<string>()
+
+  /** The ZIP file of each folder that shows its files on the course page and offers one. */
+  private readonly folderArchiveURLByModule = new Map<HTMLElement, string>()
 
   constructor(link: string, HTMLDocument: Document, options: ExtensionOptions) {
     this.link = link
@@ -153,8 +157,13 @@ abstract class MoodlePage {
   }
 
   /** The ZIP file of a folder that contains the file and is to be saved in its place. */
-  protected getFolderArchiveURLOfFile(href: string): string | undefined {
-    return undefined
+  protected getFolderArchiveURLOfFile(node: HTMLElement, href: string): string | undefined {
+    if (this.folderArchiveURLByModule.size === 0 || !isFolderFileURL(href)) {
+      return undefined
+    }
+
+    const module = node.closest<HTMLElement>(MODULE_SELECTOR)
+    return module === null ? undefined : this.folderArchiveURLByModule.get(module)
   }
 
   protected async addFolderFiles(
@@ -180,7 +189,7 @@ abstract class MoodlePage {
     }
 
     const subfolders = folderName === undefined ? [] : parseSubfoldersFromFolderFileURL(href)
-    const folderArchiveURL = this.getFolderArchiveURLOfFile(href)
+    const folderArchiveURL = this.getFolderArchiveURLOfFile(node, href)
     const section = this.getSectionName(node)
     const sectionIndex = this.getSectionIndex(section, node, href)
     const name = parser.parseFileNameFromPluginFileURL(href)
@@ -231,21 +240,20 @@ abstract class MoodlePage {
     return `${baseURL}/mod/folder/download_folder.php?id=${downloadId}`
   }
 
-  protected async addFolderResource(
-    node: HTMLElement,
-    folder: Pick<FolderResource, "href" | "name" | "isInline">
-  ): Promise<void> {
+  private async addLinkedFolder(node: HTMLElement, href: string, name: string): Promise<void> {
     const section = this.getSectionName(node)
-    const sectionIndex = this.getSectionIndex(section, node, folder.href)
+    const sectionIndex = this.getSectionIndex(section, node, href)
     const resource: FolderResource = {
-      ...folder,
+      href,
+      name,
+      isInline: false,
       section,
       type: "folder",
       isNew: false,
       isUpdated: false,
       resourceIndex: this.resources.length + 1,
       sectionIndex,
-      lastModified: await this.getLastModifiedHeader(folder.href),
+      lastModified: await this.getLastModifiedHeader(href),
     }
 
     this.addResource(resource)
@@ -255,18 +263,16 @@ abstract class MoodlePage {
     const name = parser.parseFileNameFromNode(node)
     const href = parser.parseURLFromNode(node, "folder", this.options)
     if (href !== "") {
-      await this.addFolderResource(node, { href, name, isInline: false })
+      await this.addLinkedFolder(node, href, name)
       return
     }
 
-    // The folder is shown inline on the course page
-    const archiveURL = this.getFolderArchiveURL(node)
-    if (archiveURL === undefined) {
-      await this.addFolderFiles(node, name)
-      return
+    // The folder shows its files on the course page
+    const folderArchiveURL = this.getFolderArchiveURL(node)
+    if (folderArchiveURL !== undefined) {
+      this.folderArchiveURLByModule.set(node, folderArchiveURL)
     }
-
-    await this.addFolderResource(node, { href: archiveURL, name, isInline: true })
+    await this.addFolderFiles(node, name)
   }
 
   private async addActivityNode(node: HTMLElement) {
@@ -303,6 +309,7 @@ abstract class MoodlePage {
     this.activities = []
     this.sections = new CourseSections()
     this.unknownLastModified = new Set()
+    this.folderArchiveURLByModule.clear()
 
     this.options = options
 
@@ -319,8 +326,8 @@ abstract class MoodlePage {
   }
 
   protected async addItemsOfPage(mainHTML: HTMLElement): Promise<void> {
-    const modules = mainHTML.querySelectorAll<HTMLElement>("li[id^='module-']")
-    if (modules && modules.length !== 0) {
+    const modules = mainHTML.querySelectorAll<HTMLElement>(MODULE_SELECTOR)
+    if (modules.length > 0) {
       for (const node of Array.from(modules)) {
         const isFile = node.classList.contains("resource")
         const isFolder = node.classList.contains("folder")
