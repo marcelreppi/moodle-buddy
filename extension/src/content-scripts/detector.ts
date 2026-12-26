@@ -131,7 +131,7 @@ export function getSupportedPage(href = location.href, bodyId = ""): SupportedPa
   return undefined
 }
 
-async function initIconAndBadge(page: SupportedPage | undefined) {
+export async function initIconAndBadge(page: SupportedPage | undefined): Promise<void> {
   if (page === undefined) {
     const storage = (await chrome.storage.local.get([
       "nUpdates",
@@ -165,8 +165,6 @@ export function detectPage(): SupportedPage | undefined {
     page = getSupportedPage(location.href, document.body?.id ?? "")
     logger.debug({ supportedPage: page })
   }
-
-  initIconAndBadge(page)
 
   if (page !== undefined) {
     chrome.runtime.sendMessage({

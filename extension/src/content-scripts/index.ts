@@ -4,16 +4,22 @@ import logger from "@shared/logger"
 import { isLoggedOutPage } from "@shared/loginPage"
 import { CheckBackgroundScanMessage, ExtensionStorage, Message, StateMessage } from "@types"
 import "./backgroundScanner"
-import { detectPage } from "./detector"
+import { detectPage, initIconAndBadge } from "./detector"
 
 logger.debug({ env: process.env.NODE_ENV, isDev: isDev })
 
 const page = detectPage()
 
-chrome.runtime.sendMessage({
-  command: COMMANDS.CHECK_BACKGROUND_SCAN,
-  isLoggedInToMoodle: page !== undefined && !isLoggedOutPage(document.body.innerHTML),
-} satisfies CheckBackgroundScanMessage)
+async function initIconBeforeBackgroundScan() {
+  // The badge of a scan that finishes quickly must not be replaced with the stored one
+  await initIconAndBadge(page)
+  chrome.runtime.sendMessage({
+    command: COMMANDS.CHECK_BACKGROUND_SCAN,
+    isLoggedInToMoodle: page !== undefined && !isLoggedOutPage(document.body.innerHTML),
+  } satisfies CheckBackgroundScanMessage)
+}
+
+initIconBeforeBackgroundScan()
 
 async function updateVueState() {
   const localStorage = (await chrome.storage.local.get()) as ExtensionStorage
