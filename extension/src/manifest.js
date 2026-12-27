@@ -2,7 +2,14 @@ const pkg = require("../package.json")
 
 const BACKGROUND_SCRIPT = "background.js"
 
+// Firefox adds upgrade-insecure-requests to the policy unless the manifest has one. Requests of the
+// background script to a Moodle without HTTPS would then go to https:// and fail.
+const FIREFOX_CONTENT_SECURITY_POLICY = "script-src 'self'"
+
 const firefoxProperties = {
+  content_security_policy: {
+    extension_pages: FIREFOX_CONTENT_SECURITY_POLICY,
+  },
   browser_specific_settings: {
     gecko: {
       id: "{29d2b673-83e5-4aca-a0b8-f9130b9b9cb7}",

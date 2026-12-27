@@ -18,10 +18,13 @@ const { renderUpdatePage, UPDATE_PAGE } = require("./release/update-page")
 //
 // - Permissions: new permissions trigger a store review, and Chrome disables the extension
 //   for existing users until they accept the new permissions.
+// - Firefox content security policy: without one Firefox sends the requests of the background
+//   script to https://, which breaks downloads from a Moodle without HTTPS.
 // - Firefox add-on ID: a different ID is a different add-on. Updates would no longer reach
 //   existing users.
 const EXPECTED_PERMISSIONS = ["activeTab", "downloads", "scripting", "storage"]
 const EXPECTED_HOST_PERMISSIONS = ["<all_urls>"]
+const EXPECTED_FIREFOX_CONTENT_SECURITY_POLICY = "script-src 'self'"
 const EXPECTED_FIREFOX_ID = "{29d2b673-83e5-4aca-a0b8-f9130b9b9cb7}"
 
 const args = process.argv.slice(2)
@@ -110,6 +113,11 @@ if (target === "chrome") {
   check(
     background.service_worker === undefined,
     "background.service_worker must not be set in the Firefox build"
+  )
+  const contentSecurityPolicy = manifest.content_security_policy?.extension_pages
+  check(
+    contentSecurityPolicy === EXPECTED_FIREFOX_CONTENT_SECURITY_POLICY,
+    `Firefox content security policy is ${contentSecurityPolicy}, expected ${EXPECTED_FIREFOX_CONTENT_SECURITY_POLICY}`
   )
   const firefoxId = manifest.browser_specific_settings?.gecko?.id
   check(
