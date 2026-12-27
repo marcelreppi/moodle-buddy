@@ -77,6 +77,21 @@ export function getPageFromBodyId(bodyId: string): SupportedPage | undefined {
   return undefined
 }
 
+// Moodle also gives the type of a course to its list of participants, the profile of a participant
+// and the report, backup, import and export menus (user/index.php, user/view.php, report/view.php,
+// ...), and the type of an activity to the form that edits it (course/modedit.php).
+const SCRIPT_PATH_REGEX = /\.php$/i
+const COURSE_SCRIPT_PATH_REGEX = /\/course\/(view|section|resources)\.php$/i
+const ACTIVITY_SCRIPT_PATH_REGEX = /\/mod\/.+\.php$/i
+
+function isScriptOfOtherPage(declaredPage: SupportedPage, addressWithoutQuery: string): boolean {
+  if (!SCRIPT_PATH_REGEX.test(addressWithoutQuery)) return false
+
+  if (declaredPage === "course") return !COURSE_SCRIPT_PATH_REGEX.test(addressWithoutQuery)
+  if (declaredPage === "activity") return !ACTIVITY_SCRIPT_PATH_REGEX.test(addressWithoutQuery)
+  return false
+}
+
 // The addresses under which Moodle serves the dashboard: /my/ runs my/index.php in every
 // version, my/courses.php exists since Moodle 4.0
 const dashboardPathRegex = /\/my(\/|\/index\.php|\/courses\.php)?$/i
@@ -87,14 +102,16 @@ const dashboardPathRegex = /\/my(\/|\/index\.php|\/courses\.php)?$/i
  * of Moodle itself, such as the course overview of a plugin under /local/mycourses.
  */
 export function getSupportedPage(href = location.href, bodyId = ""): SupportedPage | undefined {
+  const addressWithoutQuery = href.split(/[?#]/)[0]
   const declaredPage = getPageFromBodyId(bodyId)
-  if (declaredPage !== undefined) return declaredPage
+  if (declaredPage !== undefined && !isScriptOfOtherPage(declaredPage, addressWithoutQuery)) {
+    return declaredPage
+  }
 
   // The dashboard pattern matches "/my" anywhere in the address
   const matchesDashboardPattern = Boolean(href.match(getURLRegex("dashboard")))
 
   // An address of the dashboard itself is the dashboard, whatever else it contains
-  const addressWithoutQuery = href.split(/[?#]/)[0]
   if (matchesDashboardPattern && dashboardPathRegex.test(addressWithoutQuery)) return "dashboard"
 
   if (FOLDER_PAGE_PATH.test(addressWithoutQuery)) {

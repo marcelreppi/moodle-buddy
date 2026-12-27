@@ -62,6 +62,25 @@ describe("getSupportedPage", () => {
     )
   })
 
+  it("does not take other pages of a course for the course they share the type with", () => {
+    const site = "https://moodle.example.edu/moodle"
+    const courseType = "page-course-view-topics"
+    expect(getSupportedPage(`${site}/user/index.php?id=7`, "page-course-view-participants")).toBe(
+      undefined
+    )
+    expect(getSupportedPage(`${site}/user/view.php?id=3&course=7`, courseType)).toBeUndefined()
+    expect(getSupportedPage(`${site}/report/view.php?courseid=7`, courseType)).toBeUndefined()
+    expect(getSupportedPage(`${site}/course/modedit.php?update=9`, "page-mod-quiz-mod")).toBe(
+      undefined
+    )
+  })
+
+  it("trusts the declared type at an address that names no script", () => {
+    const site = "https://moodle.example.edu"
+    expect(getSupportedPage(`${site}/course/algebra`, "page-course-view-topics")).toBe("course")
+    expect(getSupportedPage(`${site}/algebra/quiz-1`, "page-mod-quiz-view")).toBe("activity")
+  })
+
   it("detects the pages of the video service and not an activity", () => {
     const service = "https://moodle.example.edu/mod/videoservice/view.php/cm/7"
     expect(getSupportedPage(`${service}/browse`)).toBe("videoservice")
