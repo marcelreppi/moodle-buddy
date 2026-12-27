@@ -14,6 +14,7 @@ import { sendLog } from "@shared/helpers"
 import { getMoodleDiagnostics } from "@shared/moodleDiagnostics"
 import logger from "@shared/logger"
 import { COMMANDS } from "@shared/constants"
+import { FILE_TYPES } from "@shared/fileTypes"
 import { loadOptions } from "@shared/options"
 
 const PAGE_TYPE = "videoservice" satisfies SupportedPage
@@ -55,6 +56,7 @@ async function scanForVideos(options: ExtensionOptions) {
           isNew: false,
           isUpdated: false,
           type: "videoservice",
+          fileType: FILE_TYPES.VIDEO,
           resourceIndex: 1,
           sectionIndex: 1,
         }
@@ -89,6 +91,7 @@ async function scanForVideos(options: ExtensionOptions) {
           isNew: false,
           isUpdated: false,
           type: "videoservice",
+          fileType: FILE_TYPES.VIDEO,
           resourceIndex: i + 1,
           sectionIndex: 1,
         }
