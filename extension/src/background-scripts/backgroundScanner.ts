@@ -209,6 +209,11 @@ async function startBackgroundScan(trigger: ScanTrigger): Promise<void> {
     void addDevLogEntry("No courses known yet. Open your Moodle dashboard to find them")
   }
   try {
+    // Stored before the scan: the browser may end the service worker while Moodle is slow, and
+    // the next page must not start all over again
+    await chrome.storage.local.set({
+      lastBackgroundScanMillis: startedAt,
+    } satisfies Partial<ExtensionStorage>)
     await scanOverviewCourses(overviewCourseLinks, activeScan.signal)
   } catch (error) {
     if (!activeScan.signal.aborted) {
@@ -217,9 +222,6 @@ async function startBackgroundScan(trigger: ScanTrigger): Promise<void> {
   } finally {
     courseUpdates.clear()
     activeScan = undefined
-    await chrome.storage.local.set({
-      lastBackgroundScanMillis: startedAt,
-    } satisfies Partial<ExtensionStorage>)
   }
 }
 

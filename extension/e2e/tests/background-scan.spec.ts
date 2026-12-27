@@ -6,6 +6,7 @@ import { expect, test } from "../support/fixtures"
 import { MOODLE_ORIGIN } from "../support/site"
 
 const SCAN_TIMEOUT_MS = 20_000
+const TIME_FOR_A_REQUEST_MS = 1500
 const COURSE_PATH = "/course/view.php"
 const UNSUPPORTED_MOODLE_PAGE = "/user/profile.php?id=7"
 const BROWSER_PAGE = "chrome://version"
@@ -102,15 +103,32 @@ test("stops requesting courses when scanning is disabled mid-scan", async ({
   })
   moodle.override(COURSE_PATH, { waitFor, status: 403 })
   await extension.setStorage({ lastBackgroundScanMillis: 0 })
-  await extension.openMoodlePage(UNSUPPORTED_MOODLE_PAGE)
+  const page = await extension.openMoodlePage(UNSUPPORTED_MOODLE_PAGE)
   await expect.poll(() => moodle.requestsTo(COURSE_PATH).length).toBeGreaterThan(courseRequests)
   await extension.setOptions({ enableBackgroundScanning: false })
   releaseCourse()
-  await expect
-    .poll(async () => (await extension.storage()).lastBackgroundScanMillis)
-    .toBeGreaterThan(0)
+  await page.waitForTimeout(TIME_FOR_A_REQUEST_MS)
   expect(moodle.requestsTo(COURSE_PATH)).toHaveLength(courseRequests + 1)
   expect(await extension.badgeText()).toBe("")
+})
+
+test("does not start over on the next page when the browser ends a scan", async ({
+  extension,
+  moodle,
+}) => {
+  await watchDashboardCourses(extension)
+  const courseRequests = moodle.requestsTo(COURSE_PATH).length
+  const neverAnswers = new Promise<void>(() => {})
+  moodle.override(COURSE_PATH, { waitFor: neverAnswers })
+  await extension.setStorage({ lastBackgroundScanMillis: 0 })
+  await extension.openMoodlePage(UNSUPPORTED_MOODLE_PAGE)
+  await expect.poll(() => moodle.requestsTo(COURSE_PATH).length).toBe(courseRequests + 1)
+
+  await extension.stopServiceWorker()
+  const nextPage = await extension.openMoodlePage(UNSUPPORTED_MOODLE_PAGE)
+  await nextPage.waitForTimeout(TIME_FOR_A_REQUEST_MS)
+
+  expect(moodle.requestsTo(COURSE_PATH)).toHaveLength(courseRequests + 1)
 })
 
 test.describe("expired Moodle session", () => {
@@ -313,10 +331,9 @@ test("does not ask for a login when Moodle cannot be reached", async ({ extensio
   const page = await extension.openMoodlePage(UNSUPPORTED_MOODLE_PAGE)
   await page.bringToFront()
   await expect.poll(() => moodle.requestsTo(COURSE_PATH).length).toBeGreaterThan(courseRequests)
-  await expect
-    .poll(async () => (await extension.storage()).lastBackgroundScanMillis)
-    .toBeGreaterThan(0)
+  await page.waitForTimeout(TIME_FOR_A_REQUEST_MS)
 
+  expect((await extension.storage()).lastBackgroundScanMillis).toBeGreaterThan(0)
   expect((await extension.storage()).backgroundScanNeedsLogin).toBeFalsy()
   expect(await extension.badgeText()).toBe("")
   const popup = await extension.openPopup(page)
