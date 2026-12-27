@@ -171,6 +171,35 @@ describe("CoursePage", () => {
       ])
     })
 
+    it("count a section that has only subsections in the numbering of the course page", async () => {
+      const subsections = `
+        <div id="region-main"><ul class="topics">
+          <li id="section-1" class="section main" aria-label="Week 1">
+            <ul>
+              <li id="module-5" class="activity subsection modtype_subsection">
+                <ul>
+                  <li id="section-3" class="section" aria-label="Exercises">
+                    <ul>${file(1, "Sheet")}</ul>
+                  </li>
+                </ul>
+              </li>
+            </ul>
+          </li>
+          <li id="section-2" class="section main" aria-label="Week 2">
+            <ul>${file(2, "Slides")}</ul>
+          </li>
+        </ul></div>`
+
+      expect(await scanSections(subsections, SECTION_NUMBERING.COURSE)).toEqual([
+        ["Sheet", "Exercises", 2],
+        ["Slides", "Week 2", 3],
+      ])
+      expect(await scanSections(subsections, SECTION_NUMBERING.MOODLE)).toEqual([
+        ["Sheet", "Exercises", 4],
+        ["Slides", "Week 2", 3],
+      ])
+    })
+
     it("follow the options when no numbering is stored", async () => {
       const scanWith = async (prependSectionIndexToFolderName: boolean) => {
         const options = { ...defaultExtensionOptions, prependSectionIndexToFolderName }

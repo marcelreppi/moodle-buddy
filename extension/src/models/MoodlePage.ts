@@ -95,6 +95,12 @@ abstract class MoodlePage {
     return getSectionIndexOfMoodleNumber(moodleNumber)
   }
 
+  // The numbering of version 1.59 counts a section with nothing but subsections in it as well
+  private countSectionOfSubsection(node: HTMLElement): void {
+    const itemHref = ""
+    this.getSectionIndex(this.getSectionName(node), node, itemHref)
+  }
+
   protected async beforeDetection(storage: PageStorage): Promise<void> {}
 
   protected async afterDetection(storage: PageStorage): Promise<void> {}
@@ -336,6 +342,7 @@ abstract class MoodlePage {
 
         if (isSubsection) {
           // A subsection (Moodle 4.5) only groups other modules, which are in this list too
+          this.countSectionOfSubsection(node)
           continue
         }
 
