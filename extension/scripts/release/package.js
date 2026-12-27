@@ -18,6 +18,7 @@
  */
 const { execFileSync, execSync, spawnSync } = require("child_process")
 const crypto = require("crypto")
+const { amoReleaseNotes } = require("./amo-metadata")
 const { extensionEnvironment } = require("./environment")
 const fs = require("fs")
 const path = require("path")
@@ -104,7 +105,7 @@ fs.writeFileSync(path.join(RELEASE_DIR, "release-notes.md"), `${releaseNotes}\n`
 const npmVersion = execSync("npm --version", { encoding: "utf8" }).trim()
 const amoMetadata = {
   version: {
-    release_notes: { "en-US": releaseNotes },
+    release_notes: { "en-US": amoReleaseNotes(releaseNotes, tag) },
     approval_notes: [
       "The extension is bundled with webpack. The source code archive is attached to this version.",
       `This version was built on ${process.platform} with Node.js ${process.version} and npm ${npmVersion}.`,
