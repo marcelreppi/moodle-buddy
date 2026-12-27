@@ -4,6 +4,7 @@ import { NO_FILE_REASON, getWrongContentReason } from "../src/background-scripts
 import { sendDownloadData, sendLog } from "../src/background-scripts/tracker"
 import { COMMANDS } from "../src/shared/constants"
 import defaultExtensionOptions from "../src/shared/defaultExtensionOptions"
+import { DOWNLOAD_FAILURE } from "../src/shared/downloadFailure"
 import type { DownloadMessage, Resource } from "../src/types"
 import {
   COURSE_LINK,
@@ -14,6 +15,7 @@ import {
   lastProgress,
   mockFetch,
   pluginFile,
+  startDownload,
   waitForDownloads,
 } from "./support"
 
@@ -185,6 +187,44 @@ describe("A download that turns out to be a web page", () => {
       expect(lastProgress()).toMatchObject({ isDone: true, total: 1, completed: 1, errors: 0 })
     })
     expect(chrome.downloads.removeFile).not.toHaveBeenCalled()
+  })
+})
+
+describe("A folder whose page cannot be opened", () => {
+  const folder = folderResource()
+
+  it("asks for a login when Moodle redirects to the single sign-on of another website", async () => {
+    mockFetch({ [folder.href]: { url: "https://sso.example.org/login", body: htmlPage("") } })
+
+    startDownload([folder])
+
+    await vi.waitFor(() => {
+      expect(lastProgress()).toMatchObject({ isDone: true, errors: 1, loginRequired: true })
+    })
+  })
+
+  it("fails when Moodle answers with an error", async () => {
+    mockFetch({ [folder.href]: { status: 404, body: htmlPage("") } })
+
+    startDownload([folder])
+
+    await vi.waitFor(() => {
+      expect(lastProgress()).toMatchObject({
+        isDone: true,
+        errors: 1,
+        failure: { name: folder.name, reason: DOWNLOAD_FAILURE.NOT_FOUND },
+      })
+    })
+  })
+
+  it("is downloaded when Moodle moved the folder page to HTTPS", async () => {
+    const file = `${MOODLE}/pluginfile.php/41/mod_folder/content/0/sheet.pdf`
+    const oldHref = folder.href.replace("https:", "http:")
+    mockFetch({ [oldHref]: { url: folder.href, body: htmlPage(`<a href="${file}">sheet</a>`) } })
+
+    startDownload([folderResource({ href: oldHref })])
+
+    await waitForDownloads(1)
   })
 })
 

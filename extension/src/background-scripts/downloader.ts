@@ -52,6 +52,7 @@ const pluginFileURLRegex = /\/pluginfile\.php(\/|\?|$)/i
 const folderArchiveURLRegex = /\/mod\/folder\/download_folder\.php(\?|$)/i
 const webPageTypeRegex = /^\s*(text\/html|application\/xhtml\+xml)/i
 const webPageExtensionRegex = /\.x?html?$/i
+const folderPageRegex = /\/mod\/folder\/view\.php(\?|$)/i
 
 // Why a request for a file did not lead to the file. The names are part of the error logs.
 export const NO_FILE_REASON = {
@@ -157,8 +158,15 @@ function getHttpFailureReason(status: number): DownloadFailureReason {
   return DOWNLOAD_FAILURE.SERVER
 }
 
+// A file or folder of Moodle only leads to a page of another website when the student has to log
+// in there (single sign-on)
+const LOGIN_REASONS: UnresolvedFileReason[] = [
+  NO_FILE_REASON.LOGIN_PAGE,
+  NO_FILE_REASON.EXTERNAL_PAGE,
+]
+
 function getResolutionFailureReason(reason: UnresolvedFileReason): DownloadFailureReason {
-  if (reason === NO_FILE_REASON.LOGIN_PAGE) {
+  if (LOGIN_REASONS.includes(reason)) {
     return DOWNLOAD_FAILURE.LOGIN_REQUIRED
   }
 
@@ -897,9 +905,15 @@ export class Downloader {
     const res = await fetch(href)
     const body = await res.text()
     if (this.isCancelled) return
-    // The login page has no files and would pass as an empty folder
-    if (isLoginPage(res.url || href, href)) {
-      throw new UnresolvedFileError(NO_FILE_REASON.LOGIN_PAGE)
+    // Neither a login page nor an error page has files, both would pass as an empty folder
+    if (!res.ok) {
+      throw new UnresolvedFileError(getHttpStatusReason(res.status))
+    }
+    const pageURL = res.url || href
+    const pageKind = getWebPageKind(pageURL, href)
+    const isFolderPage = folderPageRegex.test(pageURL)
+    if (!isFolderPage && LOGIN_REASONS.includes(pageKind)) {
+      throw new UnresolvedFileError(pageKind)
     }
     const { document } = parseHTML(body)
 
