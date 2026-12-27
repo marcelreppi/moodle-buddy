@@ -3,6 +3,11 @@ import { expect, type Locator, type Page } from "@playwright/test"
 import type { PageScanResultMessage } from "../../src/types"
 import type { Extension } from "./extension"
 
+interface Point {
+  x: number
+  y: number
+}
+
 export interface ListedResource {
   name: string
   href: string
@@ -139,7 +144,7 @@ export class PopupPage {
     await this.page.getByRole("checkbox", { name: "All", exact: true }).check()
   }
 
-  private async nameOfListedResource(name: string): Promise<{ x: number; y: number }> {
+  private async nameOfListedResource(name: string): Promise<Point> {
     const box = await this.listedResource(name).locator("span.resource").boundingBox()
     if (box === null) {
       throw new Error(`The resource ${name} is not listed`)
@@ -148,14 +153,27 @@ export class PopupPage {
     return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
   }
 
-  /** Presses the mouse on one resource, moves it to another one and releases it there. */
-  async dragOverResources(from: string, to: string): Promise<void> {
-    const start = await this.nameOfListedResource(from)
-    const end = await this.nameOfListedResource(to)
+  private async drag(start: Point, end: Point): Promise<void> {
     await this.page.mouse.move(start.x, start.y)
     await this.page.mouse.down()
     await this.page.mouse.move(end.x, end.y, { steps: MOUSE_STEPS_OF_A_DRAG })
     await this.page.mouse.up()
+  }
+
+  /** Presses the mouse on one resource, moves it to another one and releases it there. */
+  async dragOverResources(from: string, to: string): Promise<void> {
+    await this.drag(await this.nameOfListedResource(from), await this.nameOfListedResource(to))
+  }
+
+  /** Marks the search text with the mouse and releases it over a resource below the field. */
+  async markSearchTextUntil(name: string): Promise<void> {
+    const box = await this.searchField.boundingBox()
+    if (box === null) {
+      throw new Error("The search field is not shown")
+    }
+
+    const searchText = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+    await this.drag(searchText, await this.nameOfListedResource(name))
   }
 
   /** Clicks a resource the way a hand does: the mouse moves a little while it is pressed. */
