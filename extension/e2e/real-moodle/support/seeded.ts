@@ -108,3 +108,16 @@ export function seededPage(
     filesOf: (key) => (def(key).files ?? []).map((f) => ({ name: f.name, path: f.path ?? "/" })),
   }
 }
+
+/** Files of the folders that are shown on the course page itself. */
+export function filesOfInlineFolders(seeded: SeededPage): SeededFolderFile[] {
+  return seeded.folders
+    .filter((folder) => folder.isInline)
+    .flatMap((folder) => seeded.filesOf(folder.key))
+}
+
+/** Files that texts of the course page link to, without the files of the folders shown on it. */
+export function filesLinkedOutsideFolders(seeded: SeededPage): SeededPage["embedded"] {
+  const namesOfFolderFiles = new Set(filesOfInlineFolders(seeded).map((file) => file.name))
+  return seeded.embedded.filter((file) => !namesOfFolderFiles.has(file.name))
+}
