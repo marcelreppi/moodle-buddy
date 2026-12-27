@@ -158,6 +158,14 @@ export class Extension {
     return listFiles(this.downloadsDir)
   }
 
+  /** How the browser describes the state of every download it knows. */
+  async downloadStates(): Promise<string[]> {
+    return this.controlPage.evaluate(async () => {
+      const downloads = await chrome.downloads.search({})
+      return downloads.map((download) => download.state)
+    })
+  }
+
   readDownload(file: string): string {
     return fs.readFileSync(path.join(this.downloadsDir, file), "utf8")
   }

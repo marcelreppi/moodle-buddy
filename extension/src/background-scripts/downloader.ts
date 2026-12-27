@@ -308,7 +308,7 @@ export class Downloader {
     this.isCancelled = true
 
     for (const id of this.inProgress.keys()) {
-      await chrome.downloads.cancel(id)
+      await this.cancelBrowserDownload(id)
     }
 
     // Everything that was neither started nor counted yet will not be downloaded anymore
@@ -321,6 +321,15 @@ export class Downloader {
       this.inProgress.size
 
     this.removeFiles(remainingFiles)
+  }
+
+  private async cancelBrowserDownload(id: number) {
+    try {
+      await chrome.downloads.cancel(id)
+    } catch (err) {
+      // Firefox refuses to cancel a download that has just been completed
+      logger.debug(err)
+    }
   }
 
   isDownloading(id: number): boolean {
@@ -607,6 +616,11 @@ export class Downloader {
       if (this.inProgress.size < this.options.maxConcurrentDownloads) {
         try {
           const id = await this.startBrowserDownload(href, filePath)
+          if (this.isCancelled) {
+            // The browser waited for the answer of the server when the student cancelled
+            await this.cancelBrowserDownload(id)
+            return
+          }
           logger.debug(`Started download with id ${id} ${filePath}`)
           await this.onDownloadStart(id, { url: href, name })
         } catch (err) {

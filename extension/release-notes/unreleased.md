@@ -10,6 +10,7 @@
 
 - "All", "Files" and "Folders" in the detailed selection now select only the files that are listed. After a search they also selected files that the search had hidden, so more was downloaded than shown.
 - A click in the detailed selection now selects the file even when the mouse moves a little during the click.
+- "Cancel" now also stops files that Moodle has not started to send yet. Before, they were still saved a moment later.
 - Moodle Buddy now labels a replacement file as updated when it has the same unique name in the same section and folder. A file, folder or activity that disappears and returns at the same address is shown as reappeared instead of new. ([#70](https://github.com/marcelreppi/moodle-buddy/issues/70))
 
 - A folder that is shown directly on the course page no longer lists its files twice. The popup lists the files of the folder and no longer the folder itself. When folders are downloaded as ZIP files and you download all files of the folder, they are saved as the one ZIP file Moodle offers and no longer a second time next to it. If you pick only some of them, they are saved one by one. Numbers in file names can shift for files that come after such a folder. ([#90](https://github.com/marcelreppi/moodle-buddy/issues/90))
