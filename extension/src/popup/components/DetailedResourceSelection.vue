@@ -87,7 +87,8 @@ const matchesSearch = computed(() => getResourceMatcher(searchInput.value))
 
 const filteredResources = computed(() =>
   props.resources.filter((resource) => {
-    const isHiddenByNewFilter = onlyNewResources.value && !resource.isNew
+    const isNewOrUpdated = resource.isNew || resource.isUpdated
+    const isHiddenByNewFilter = onlyNewResources.value && !isNewOrUpdated
     return !isHiddenByNewFilter && matchesSearch.value(resource)
   })
 )
