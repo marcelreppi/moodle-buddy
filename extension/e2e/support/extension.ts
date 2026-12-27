@@ -19,6 +19,19 @@ export function listFiles(dir: string): string[] {
     .sort()
 }
 
+/** Opens an extension page that records the messages of the extension and can call `chrome.*`. */
+export async function openControlPage(page: Page, extensionId: string): Promise<Page> {
+  await page.addInitScript(() => {
+    const messages: unknown[] = []
+    ;(window as any).__mbMessages = messages
+    chrome.runtime.onMessage.addListener((message) => {
+      messages.push(message)
+    })
+  })
+  await page.goto(`chrome-extension://${extensionId}/pages/legal/legal.html`)
+  return page
+}
+
 /**
  * The loaded extension as the tests see it: its storage, its messages, the files it downloaded
  * and its popup.
@@ -54,6 +67,34 @@ export class Extension {
   async setOptions(options: Partial<ExtensionOptions>): Promise<void> {
     const { options: current } = await this.storage()
     await this.setStorage({ options: { ...current, ...options } })
+  }
+
+  /** Replaces everything in the storage, like a profile that another version has written. */
+  async replaceStorage(storage: object): Promise<void> {
+    await this.controlPage.evaluate(async (values) => {
+      await chrome.storage.local.clear()
+      await chrome.storage.local.set(values)
+    }, storage)
+  }
+
+  /**
+   * Installs the extension in the directory again under another version number. The browser
+   * treats that like an update from the store: it stops the running extension, closes its
+   * pages, leaves the open Moodle tabs alone and reports the update to the new version.
+   */
+  async update(extensionDir: string, version: string): Promise<void> {
+    const manifestPath = path.join(extensionDir, "manifest.json")
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"))
+    fs.writeFileSync(manifestPath, JSON.stringify({ ...manifest, version }))
+
+    const browser = this.context.browser()
+    if (browser === null) {
+      throw new Error("The browser of the test cannot be controlled")
+    }
+    const session = await browser.newBrowserCDPSession()
+    await session.send("Extensions.loadUnpacked", { path: extensionDir })
+    await session.detach()
+    this.controlPage = await openControlPage(await this.context.newPage(), this.id)
   }
 
   // --- Messages
