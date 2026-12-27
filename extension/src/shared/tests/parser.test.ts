@@ -525,6 +525,16 @@ describe("parseActivityNameFromPage", () => {
     expect(parseActivityNameFromPage(document)).toBe("Lab materials")
   })
 
+  it("does not take a heading in the description for the name", () => {
+    const document = pageOf(`
+      <div class="page-header-headings"><h1>Lab materials</h1></div>
+      <div id="region-main">
+        <div class="activity-description" id="intro"><h2>Read this first</h2></div>
+      </div>
+    `)
+    expect(parseActivityNameFromPage(document)).toBe("Lab materials")
+  })
+
   it("is empty for a page that does not name its activity", () => {
     expect(parseActivityNameFromPage(pageOf('<div id="region-main"></div>'))).toBe("")
   })
