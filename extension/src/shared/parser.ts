@@ -248,11 +248,15 @@ export function parseActivityNameFromPage(document: Document): string {
   return ""
 }
 
-const pageLinkParams = ["id", "section", "sectionid"]
+const pageLinkParams = ["id", "section", "sectionid", "chapterid", "pageid"]
 
 /**
  * Storage key for section and activity pages: the URL reduced to the parameters that identify
  * the page, so that anchors and incidental parameters do not create separate entries.
+ *
+ * Without an id the page is identified by a parameter of its own, for example the discussion
+ * in /mod/forum/discuss.php?d=5 or the attempt in /mod/quiz/review.php?attempt=9&cmid=7, so all
+ * parameters are kept.
  */
 export function parsePageLink(href: string): string {
   let url: URL
@@ -260,6 +264,10 @@ export function parsePageLink(href: string): string {
     url = new URL(href)
   } catch {
     return href
+  }
+
+  if (!url.searchParams.has("id")) {
+    return `${url.origin}${url.pathname}${url.search}`
   }
 
   const params = new URLSearchParams()

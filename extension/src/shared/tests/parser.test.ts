@@ -78,6 +78,22 @@ describe("parsePageLink", () => {
     )
   })
 
+  it("keeps pages without an id apart", () => {
+    const discussion = "https://moodle.example.edu/mod/forum/discuss.php?d=5"
+    const review = "https://moodle.example.edu/mod/quiz/review.php?attempt=9&cmid=7"
+
+    expect(parsePageLink(`${discussion}#p12`)).toBe(discussion)
+    expect(parsePageLink(review)).toBe(review)
+  })
+
+  it("keeps the chapters of a book and the pages of a lesson apart", () => {
+    const chapter = "https://moodle.example.edu/mod/book/view.php?id=7&chapterid=3"
+    const lessonPage = "https://moodle.example.edu/mod/lesson/view.php?id=8&pageid=4"
+
+    expect(parsePageLink(`${chapter}&forceview=1`)).toBe(chapter)
+    expect(parsePageLink(lessonPage)).toBe(lessonPage)
+  })
+
   it("returns input that is not a URL unchanged", () => {
     expect(parsePageLink("not a url")).toBe("not a url")
   })
