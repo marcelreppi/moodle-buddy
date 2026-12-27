@@ -13,6 +13,23 @@ export interface TrackingResult<R extends Resource = Resource> extends PageItems
 }
 
 /**
+ * Returns the stored dates and adds those of seen files that have none yet. A file has no stored
+ * date when it was scanned while the detection of updates was switched off.
+ */
+function getLastModifiedHeaders(
+  resources: Resource[],
+  stored: CourseData | undefined
+): NonNullable<CourseData["lastModifiedHeaders"]> {
+  const lastModifiedHeaders = { ...stored?.lastModifiedHeaders }
+  for (const { href, isNew, lastModified } of resources) {
+    if (!isNew) {
+      lastModifiedHeaders[href] ??= lastModified
+    }
+  }
+  return lastModifiedHeaders
+}
+
+/**
  * Marks resources and activities as new or updated by comparing them with the data stored
  * after the previous scan, and returns the data to store for this scan.
  *
@@ -47,10 +64,12 @@ export function applyTracking<R extends Resource>(
     const isReappeared =
       !isReupload && (hasJustReappeared || previouslyReappearedHrefs.has(resource.href))
     const isNew = !isReupload && !wasSeen && !wasSeenBeforeItWentMissing
+    const storedDate = stored.lastModifiedHeaders?.[resource.href]
     const dateChanged =
       options.detectFileUpdates &&
       !isNew &&
-      stored.lastModifiedHeaders?.[resource.href] !== resource.lastModified
+      storedDate !== undefined &&
+      storedDate !== resource.lastModified
     const isUpdated = isReupload || dateChanged
 
     return { ...resource, isNew, isUpdated, isReappeared }
@@ -74,9 +93,7 @@ export function applyTracking<R extends Resource>(
     return { ...activity, isNew, isReappeared }
   })
 
-  const lastModifiedHeaders =
-    stored?.lastModifiedHeaders ??
-    Object.fromEntries(resources.map((resource) => [resource.href, resource.lastModified]))
+  const lastModifiedHeaders = getLastModifiedHeaders(resources, stored)
 
   const seenResources = resources.filter((resource) => !resource.isNew)
   const seenFileKeys = getSeenFileKeys(stored, seenResources, originalHrefsByReplacementHref)

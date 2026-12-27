@@ -117,6 +117,22 @@ describe("applyTracking", () => {
     expect(result.data.lastModifiedHeaders).toEqual({ "a.pdf": "Mon" })
   })
 
+  it("does not mark known files as updated when update detection was just switched on", () => {
+    const scan = (date: string, history: CourseData) =>
+      applyTracking(
+        { resources: [resource("a.pdf", { lastModified: date })], activities: [] },
+        history,
+        updateDetection
+      )
+
+    const first = scan("Mon", stored({ seenResources: ["a.pdf"], lastModifiedHeaders: {} }))
+    expect(first.resources[0].isUpdated).toBe(false)
+    expect(first.data.lastModifiedHeaders).toEqual({ "a.pdf": "Mon" })
+
+    expect(scan("Mon", first.data).resources[0].isUpdated).toBe(false)
+    expect(scan("Tue", first.data).resources[0].isUpdated).toBe(true)
+  })
+
   it("does not mark updates when update detection is disabled", () => {
     const result = applyTracking(
       { resources: [resource("a.pdf", { lastModified: "Tue" })], activities: [] },
