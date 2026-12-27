@@ -386,7 +386,8 @@ export function getQuerySelector(type: QuerySelectorTypes, options: ExtensionOpt
   const urlSelector = `[href*="${baseURL}/mod/url"]`
   const videoSelector = `video source`
   const audioSelector = `audio source`
-  const imageSelector = `img[src*="${baseURL}/pluginfile"]`
+  // Moodle shows a small preview as the icon of an image file, next to the link to the file
+  const imageSelector = `img[src*="${baseURL}/pluginfile"]:not([src*="preview=tinyicon"])`
   const videoServiceSelector = `video[src*="${baseURL}/mod/videoservice/file.php"]`
   // Any link with /mod/xxx except /mod/resource and /mod/folder
   const activityQuerySelector = `[href*="${baseURL}/mod/"]:not(${fileSelector}):not(${folderSelector})`
