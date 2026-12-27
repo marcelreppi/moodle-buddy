@@ -204,6 +204,47 @@ test.describe("download problems", () => {
     await expect(summary).toHaveCount(0)
   })
 
+  test("shows only the download of its own course while another one is still running", async ({
+    extension,
+    moodle,
+  }) => {
+    const releases: Array<() => void> = []
+    const holdAndFail = (path: string) => {
+      const waitFor = new Promise<void>((resolve) => releases.push(resolve))
+      moodle.override(path, { status: 404, waitFor })
+    }
+    holdAndFail("/mod/resource/view.php?id=1002")
+    holdAndFail("/mod/resource/view.php?id=1021")
+    holdAndFail("/mod/resource/view.php?id=1022")
+    const [failOtherCourse, ...failOwnFiles] = releases
+
+    const otherPage = await extension.openMoodlePage(COURSE)
+    const otherPopup = await extension.openPopup(otherPage)
+    await otherPopup.waitForScan()
+    await otherPopup.openDetailedSelection()
+    await otherPopup.selectResource("Course syllabus")
+    await otherPopup.downloadButton.click()
+    await expect.poll(() => moodle.requestsTo("/mod/resource/view.php?id=1002")).toHaveLength(1)
+    // The browser closes a popup as soon as the student clicks anywhere else
+    await otherPopup.page.close()
+
+    const page = await extension.openMoodlePage("/course/view.php?id=102")
+    const popup = await extension.openPopup(page)
+    await popup.waitForScan()
+    await popup.downloadButton.click()
+    await expect(popup.page.getByText("0 of 2 downloaded")).toBeVisible()
+
+    failOtherCourse()
+    await expect
+      .poll(async () => (await extension.messages("DOWNLOAD_PROGRESS")).filter((m) => m.isDone))
+      .toHaveLength(1)
+    await expect(popup.page.getByText("0 of 2 downloaded")).toBeVisible()
+    await expect(popup.page.locator("summary")).toHaveCount(0)
+
+    failOwnFiles.forEach((failOwnFile) => failOwnFile())
+    await expect(popup.page.locator("summary")).toContainText("2 files couldn't be downloaded")
+  })
+
   test("a file that Moodle no longer has does not hold up the other files", async ({
     extension,
     moodle,

@@ -223,11 +223,16 @@ import { COMMANDS } from "@shared/constants"
 
 type SupportedView = "course" | "videoservice"
 
-const props = defineProps<{
-  view: SupportedView
-  resources: Resource[]
-  activities?: Activity[]
-}>()
+const props = withDefaults(
+  defineProps<{
+    view: SupportedView
+    // Downloads of the video service belong to no course page
+    courseLink?: string
+    resources: Resource[]
+    activities?: Activity[]
+  }>(),
+  { courseLink: "" }
+)
 
 const emit = defineEmits<{
   (e: "mark-as-seen"): void
@@ -412,6 +417,10 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
 function onDownloadProgress(progress: DownloadProgressMessage) {
   // Messages of a download that was cancelled here still arrive for a moment
   if (!downloadInProgress.value) {
+    return
+  }
+  const isDownloadOfOtherCourse = progress.courseLink !== props.courseLink
+  if (isDownloadOfOtherCourse) {
     return
   }
 

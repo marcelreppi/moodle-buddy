@@ -88,7 +88,9 @@ interface PageScanData {
   activities: Activity[]
 }
 
-export interface PageScanResultMessage extends ScanResultMessage, PageScanData {}
+export interface PageScanResultMessage extends ScanResultMessage, PageScanData {
+  courseLink: string
+}
 
 export interface DashboardCourseData extends PageScanData {
   name: string
