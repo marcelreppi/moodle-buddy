@@ -40,6 +40,50 @@ function stored(overrides: Partial<CourseData> = {}): CourseData {
 const noUpdateDetection = { detectFileUpdates: false }
 const updateDetection = { detectFileUpdates: true }
 
+const WEBSITE_LINK = "https://moodle.example.edu/mod/url/view.php?id=1"
+const OTHER_WEBSITE_LINK = "https://moodle.example.edu/mod/url/view.php?id=2"
+
+function websiteLink(href: string): Activity {
+  return activity(href, { activityType: "url" })
+}
+
+describe("website links after the update from version 1.59", () => {
+  const scan = (data: CourseData, ...hrefs: string[]) =>
+    applyTracking({ resources: [], activities: hrefs.map(websiteLink) }, data, noUpdateDetection)
+
+  it("are not new when version 1.59 ignored them, as on Moodle 3", () => {
+    const firstScan = scan(stored(), WEBSITE_LINK)
+    expect(firstScan.activities[0].isNew).toBe(false)
+    expect(firstScan.data.seenActivities).toEqual([WEBSITE_LINK])
+
+    const nextScan = scan(firstScan.data, WEBSITE_LINK, OTHER_WEBSITE_LINK)
+    expect(nextScan.activities.map((link) => link.isNew)).toEqual([false, true])
+  })
+
+  it("are new when version 1.59 listed the others as files, as on Moodle 4", () => {
+    const { activities } = scan(
+      stored({ seenResources: [WEBSITE_LINK] }),
+      WEBSITE_LINK,
+      OTHER_WEBSITE_LINK
+    )
+    expect(activities.map((link) => link.isNew)).toEqual([false, true])
+  })
+
+  it("stay new when version 1.59 already showed them as new", () => {
+    const { activities } = scan(stored({ newResources: [WEBSITE_LINK] }), WEBSITE_LINK)
+    expect(activities[0].isNew).toBe(true)
+  })
+
+  it("do not hide another new activity", () => {
+    const { activities } = applyTracking(
+      { resources: [], activities: [websiteLink(WEBSITE_LINK), activity("quiz")] },
+      stored(),
+      noUpdateDetection
+    )
+    expect(activities.map((item) => item.isNew)).toEqual([false, true])
+  })
+})
+
 describe("applyTracking", () => {
   it("marks nothing as new on the first scan and stores everything as seen", () => {
     const result = applyTracking(
@@ -59,6 +103,7 @@ describe("applyTracking", () => {
       newResources: [],
       seenActivities: ["quiz"],
       newActivities: [],
+      tracksWebsiteLinks: true,
       lastModifiedHeaders: { "a.pdf": "Mon" },
     })
   })

@@ -76,6 +76,7 @@ describe("CoursePage", () => {
       newActivities: [],
       missingResources: ["https://moodle.example.edu/existing.pdf"],
       missingActivities: ["https://moodle.example.edu/mod/assign/view.php?id=1"],
+      tracksWebsiteLinks: true,
       lastModifiedHeaders: {},
     })
   })

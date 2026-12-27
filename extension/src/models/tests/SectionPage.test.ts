@@ -195,6 +195,7 @@ describe("SectionPage", () => {
       newResources: [],
       seenActivities: [],
       newActivities: [],
+      tracksWebsiteLinks: true,
       lastModifiedHeaders: {},
     })
   })
