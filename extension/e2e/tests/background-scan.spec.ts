@@ -1,3 +1,5 @@
+import type { Page } from "@playwright/test"
+
 import type { Extension } from "../support/extension"
 import { EXTERNAL_ORIGIN } from "../support/fakeMoodle"
 import { expect, test } from "../support/fixtures"
@@ -320,4 +322,102 @@ test("does not ask for a login when Moodle cannot be reached", async ({ extensio
   const popup = await extension.openPopup(page)
   await expect(popup.unsupportedView).toBeVisible()
   await expect(popup.backgroundScanLoginHint).toBeHidden()
+})
+
+test.describe("updates found in several courses", () => {
+  const COURSE_WITH_TWO_UPDATES = `${COURSE_PATH}?id=101`
+  const COURSE_WITH_ONE_UPDATE = `${COURSE_PATH}?id=102`
+  const COURSE_WITHOUT_UPDATES = `${COURSE_PATH}?id=103`
+  const UNWATCHED_COURSE = `${COURSE_PATH}?id=104`
+  const SECTION_OF_COURSE = `${COURSE_WITH_TWO_UPDATES}&section=1`
+
+  async function scanCourses(extension: Extension, expectedUpdates: number): Promise<void> {
+    const website = await extension.context.newPage()
+    await website.goto(EXTERNAL_ORIGIN)
+    await extension.waitForContentScript(website)
+    await extension.triggerBackgroundScan()
+    await expect
+      .poll(() => extension.badgeText(), { timeout: SCAN_TIMEOUT_MS })
+      .toBe(expectedUpdates.toString())
+  }
+
+  async function openAndScanPage(extension: Extension, path: string): Promise<Page> {
+    const scansBefore = (await extension.messages("SCAN_RESULT")).length
+    const page = await extension.openMoodlePage(path)
+    await expect
+      .poll(async () => (await extension.messages("SCAN_RESULT")).length)
+      .toBeGreaterThan(scansBefore)
+    return page
+  }
+
+  async function expectTotalOnOtherWebsite(extension: Extension, total: number): Promise<void> {
+    const website = await extension.context.newPage()
+    await website.goto(EXTERNAL_ORIGIN)
+    await extension.waitForContentScript(website)
+    await expect.poll(() => extension.badgeText()).toBe(total.toString())
+    expect((await extension.storage()).nUpdates).toBe(total)
+    await website.close()
+  }
+
+  test.beforeEach(async ({ extension }) => {
+    await watchDashboardCourses(extension)
+  })
+
+  test("opening a course without updates keeps the total", async ({ extension, moodle }) => {
+    moodle.override(COURSE_WITH_ONE_UPDATE, { file: "course-102.update.html" })
+    await scanCourses(extension, 1)
+
+    const course = await openAndScanPage(extension, COURSE_WITHOUT_UPDATES)
+
+    expect(await extension.badgeText(course)).toBe("")
+    await expectTotalOnOtherWebsite(extension, 1)
+  })
+
+  test("a course page only changes the share of its own course", async ({ extension, moodle }) => {
+    moodle.override(COURSE_WITH_TWO_UPDATES, { file: "course-101.update.html" })
+    moodle.override(COURSE_WITH_ONE_UPDATE, { file: "course-102.update.html" })
+    await scanCourses(extension, 3)
+
+    const course = await openAndScanPage(extension, COURSE_WITH_TWO_UPDATES)
+    await expect.poll(() => extension.badgeText(course)).toBe("2")
+    await expectTotalOnOtherWebsite(extension, 3)
+
+    const popup = await extension.openPopup(course)
+    await popup.page.getByText("Mark as seen", { exact: true }).click()
+    await expect.poll(() => extension.badgeText(course)).toBe("")
+    await expectTotalOnOtherWebsite(extension, 1)
+
+    const otherCourse = await openAndScanPage(extension, COURSE_WITH_ONE_UPDATE)
+    const otherPopup = await extension.openPopup(otherCourse)
+    await otherPopup.onlyNewCheckbox.check()
+    await otherPopup.download()
+    await expect.poll(async () => (await extension.storage()).nUpdates).toBe(0)
+  })
+
+  test("sections and courses that are not watched keep the total", async ({
+    extension,
+    moodle,
+  }) => {
+    moodle.override(SECTION_OF_COURSE, { file: "section-5101.html" })
+    moodle.override(COURSE_WITH_TWO_UPDATES, { file: "course-101.update.html" })
+    await scanCourses(extension, 2)
+
+    await openAndScanPage(extension, SECTION_OF_COURSE)
+    await expectTotalOnOtherWebsite(extension, 2)
+    await openAndScanPage(extension, UNWATCHED_COURSE)
+    await expectTotalOnOtherWebsite(extension, 2)
+  })
+
+  test("returning to an open dashboard keeps the total of a newer scan", async ({
+    extension,
+    moodle,
+  }) => {
+    const dashboard = await openAndScanPage(extension, "/my/")
+    moodle.override(COURSE_WITH_ONE_UPDATE, { file: "course-102.update.html" })
+    await scanCourses(extension, 1)
+
+    await dashboard.bringToFront()
+
+    await expectTotalOnOtherWebsite(extension, 1)
+  })
 })

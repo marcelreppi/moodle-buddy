@@ -7,12 +7,12 @@ import {
   PageDataMessage,
   PagePayloadData,
   SupportedPage,
-  ExtensionStorage,
   DashboardCourseData,
 } from "types"
 
 import { getMoodleDiagnostics } from "./moodleDiagnostics"
 import { COMMANDS } from "./constants"
+import { storeUpdateCountOfPage, storeUpdateCounts } from "./updateCounts"
 import { browserName } from "detect-browser"
 import MoodlePage from "@/models/MoodlePage"
 import { countUpdates } from "../tracking/tracking"
@@ -67,17 +67,24 @@ export function getUpdatesFromCourses(courses: MoodlePage[]): number {
   return courses.reduce((sum, course) => sum + countUpdates(course), 0)
 }
 
-export async function updateIconFromCourses(courses: MoodlePage[]) {
-  const nUpdates = getUpdatesFromCourses(courses)
-
-  await chrome.storage.local.set({ nUpdates } satisfies Partial<ExtensionStorage>)
-
-  const text = getUpdatesBadgeText(nUpdates)
+export function showUpdatesOnTabBadge(courses: MoodlePage[]) {
+  const text = getUpdatesBadgeText(getUpdatesFromCourses(courses))
   chrome.runtime.sendMessage({
     command: COMMANDS.SET_BADGE,
     text,
     global: false,
   } satisfies SetBadgeMessage)
+}
+
+export async function updateIconFromCourses(courses: MoodlePage[]) {
+  const updateCounts = courses.map((course) => [course.link, countUpdates(course)])
+  await storeUpdateCounts(Object.fromEntries(updateCounts))
+  showUpdatesOnTabBadge(courses)
+}
+
+export async function updateIconFromPage(page: MoodlePage) {
+  await storeUpdateCountOfPage(page.link, countUpdates(page))
+  showUpdatesOnTabBadge([page])
 }
 
 export function getCourseDownloadId(command: string, course: MoodlePage | DashboardCourseData) {

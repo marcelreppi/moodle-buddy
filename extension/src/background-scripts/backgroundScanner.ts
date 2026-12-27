@@ -4,6 +4,7 @@ import type {
   BackgroundCourseScanResultMessage,
   ExtensionStorage,
   Message,
+  UpdateCountByCourseLink,
 } from "types"
 import { addDevLogEntry } from "@shared/devLog"
 import { isLoggedOutPage, isLoginPage } from "@shared/loginPage"
@@ -11,6 +12,7 @@ import { COMMANDS } from "@shared/constants"
 import { loadOptions } from "@shared/options"
 import { parseURL } from "@shared/url"
 import { LOGIN_REQUIRED_BADGE_TEXT, getUpdatesBadgeText } from "@shared/badge"
+import { storeUpdateCounts } from "@shared/updateCounts"
 import { setBadgeText } from "./helpers"
 
 const MILLISECONDS_PER_MINUTE = 60_000
@@ -45,7 +47,6 @@ export async function removeLoginWarning(): Promise<void> {
 
 async function showUpdateCount(nUpdates: number): Promise<void> {
   await chrome.storage.local.set({
-    nUpdates,
     backgroundScanNeedsLogin: false,
   } satisfies Partial<ExtensionStorage>)
   await setBadgeText(getUpdatesBadgeText(nUpdates))
@@ -105,16 +106,16 @@ async function requestCourseScan(href: string, html: string, signal: AbortSignal
   void addDevLogEntry(`${getShortLink(href)}: skipped, no open web page could read it`)
 }
 
-async function getUpdateCount(signal: AbortSignal): Promise<number | undefined> {
+async function getUpdateCounts(signal: AbortSignal): Promise<UpdateCountByCourseLink | undefined> {
   for (let poll = 0; poll < MAX_RESULT_POLLS; poll++) {
     if (signal.aborted) return
     if (![...courseUpdates.values()].includes(undefined)) break
     await new Promise((resolve) => setTimeout(resolve, RESULT_POLL_INTERVAL_MS))
   }
 
-  const counts = [...courseUpdates.values()].filter((count) => count !== undefined)
-  if (counts.length === 0) return
-  return counts.reduce((sum, count) => sum + count, 0)
+  const scannedCourses = [...courseUpdates].filter(([, updateCount]) => updateCount !== undefined)
+  if (scannedCourses.length === 0) return
+  return Object.fromEntries(scannedCourses) as UpdateCountByCourseLink
 }
 
 function getMissingLoginReason(
@@ -150,12 +151,13 @@ async function scanOverviewCourses(links: string[], signal: AbortSignal): Promis
     }
   }
 
-  const nUpdates = await getUpdateCount(signal)
+  const updateCounts = await getUpdateCounts(signal)
   if (signal.aborted) return
-  if (nUpdates === undefined) {
+  if (updateCounts === undefined) {
     void addDevLogEntry("Scan finished without a course that could be read")
     return
   }
+  const nUpdates = await storeUpdateCounts(updateCounts)
   await showUpdateCount(nUpdates)
   void addDevLogEntry(`Scan finished, updates in total: ${nUpdates}`)
 }
