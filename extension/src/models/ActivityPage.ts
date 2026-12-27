@@ -12,7 +12,17 @@ class ActivityPage extends MoodlePage {
   private sectionIndexOfActivity?: number
 
   protected parseCourseName(HTMLDocument: Document, options: ExtensionOptions): string {
-    return parser.parseCourseNameFromNavBar(HTMLDocument, options)
+    const navbarName = parser.parseCourseNameFromNavBar(HTMLDocument, options)
+    if (navbarName !== parser.UNKNOWN_COURSE_NAME) {
+      return navbarName
+    }
+
+    const navbarShortcut = parser.parseCourseShortcutFromNavBar(HTMLDocument, options)
+    if (navbarShortcut !== parser.UNKNOWN_COURSE_SHORTCUT) {
+      return navbarShortcut
+    }
+
+    return parser.parseCourseNameFromCoursePage(HTMLDocument, options)
   }
 
   protected parseCourseShortcut(HTMLDocument: Document, options: ExtensionOptions): string {

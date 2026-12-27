@@ -19,7 +19,8 @@ export function isCourseTilesFormat(document: Document): boolean {
  * Custom selectors are typed in by the user. An invalid selector is treated like one that
  * matches nothing so that it cannot break the scan.
  */
-const UNKNOWN_COURSE_SHORTCUT = "Unknown Shortcut"
+export const UNKNOWN_COURSE_NAME = "Unknown Course"
+export const UNKNOWN_COURSE_SHORTCUT = "Unknown Shortcut"
 const NAVBAR_SELECTOR = "#page-navbar"
 const BREADCRUMB_LINK_SELECTOR = "li a"
 
@@ -50,7 +51,9 @@ export function parseCourseShortcut(document: Document, options: ExtensionOption
     }
   }
 
-  return UNKNOWN_COURSE_SHORTCUT
+  const navbar = document.querySelector(NAVBAR_SELECTOR)
+  const courseBreadcrumb = navbar && findCourseBreadcrumb(navbar)
+  return courseBreadcrumb?.textContent?.trim() || UNKNOWN_COURSE_SHORTCUT
 }
 
 export function parseCourseNameFromCoursePage(
@@ -117,7 +120,7 @@ export function parseCourseNameFromCoursePage(
     return shortcut
   }
 
-  return "Unknown Course"
+  return UNKNOWN_COURSE_NAME
 }
 
 /**
@@ -191,7 +194,7 @@ export function parseCourseNameFromNavBar(document: Document, options: Extension
     }
   }
 
-  return "Unknown Course"
+  return UNKNOWN_COURSE_NAME
 }
 
 export function parseCourseShortcutFromNavBar(
