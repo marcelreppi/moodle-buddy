@@ -63,14 +63,16 @@ class StepRunner {
     }
 
     const startedAt = Date.now()
-    const { passed, output } = await action().catch((error) => ({
+    const result = await action().catch((error) => ({
       passed: false,
       output: String(error.stack),
+      note: undefined,
     }))
+    const { passed, output } = result
     const seconds = ((Date.now() - startedAt) / MILLISECONDS_PER_SECOND).toFixed(1)
 
     this.#printStepOutput(name, passed, output)
-    const note = `${seconds}s`
+    const note = result.note ? `${seconds}s, ${result.note}` : `${seconds}s`
     if (passed) return { name, status: STEP_STATUS.PASSED, note }
     return { name, status: STEP_STATUS.FAILED, note, failureOutput: output }
   }

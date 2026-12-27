@@ -4,7 +4,7 @@ const { spawn } = require("child_process")
 const OUTPUT_ENCODING = "utf8"
 const EXIT_CODE_SUCCESS = 0
 
-/** @typedef {{ passed: boolean, output: string }} CommandResult */
+/** @typedef {{ passed: boolean, output: string, note?: string }} CommandResult */
 
 /**
  * @param {string} command
