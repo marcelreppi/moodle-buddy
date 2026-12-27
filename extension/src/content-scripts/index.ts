@@ -10,9 +10,17 @@ logger.debug({ env: process.env.NODE_ENV, isDev: isDev })
 
 const page = detectPage()
 
+const PASSWORD_FIELD = "input[type='password']"
+
 async function initIconBeforeBackgroundScan() {
   // The badge of a scan that finishes quickly must not be replaced with the stored one
   await initIconAndBadge(page)
+
+  // Moodle opens the page that was requested last once the student has logged in. A scan that
+  // requests courses during the login would replace the page the student wants to see.
+  const isAskedToLogIn = document.querySelector(PASSWORD_FIELD) !== null
+  if (isAskedToLogIn) return
+
   chrome.runtime.sendMessage({
     command: COMMANDS.CHECK_BACKGROUND_SCAN,
     isLoggedInToMoodle: page !== undefined && !isLoggedOutPage(document.body.innerHTML),
