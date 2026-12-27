@@ -39,8 +39,8 @@ exactly what was seeded. The suite is part of `npm test`.
 | 5.1                | 5.1.10 (Build: 20261207)  | classic | pass      | pass                                   | pass                                   | pass          | pass        | not in this version |
 | 5.2                | 5.2.6+ (Build: 20261208)  | boost   | pass      | pass                                   | pass                                   | pass          | pass        | not in this version |
 | 5.2                | 5.2.6+ (Build: 20261208)  | classic | pass      | pass                                   | pass                                   | pass          | pass        | not in this version |
-| 5.3 LTS            | 5.3.2+ (Build: 20261208)  | boost   | pass      | pass                                   | pass                                   | pass          | pass        | not in this version |
-| main (development) | 6.0dev (Build: 20261208)  | boost   | pass      | pass                                   | pass                                   | pass          | pass        | not in this version |
+| 5.3 LTS            | 5.3.2+ (Build: 20261215)  | boost   | pass      | pass                                   | pass                                   | pass          | pass        | not in this version |
+| main (development) | 6.0dev (Build: 20261215)  | boost   | pass      | pass                                   | pass                                   | pass          | pass        | not in this version |
 
 3208 assertions over 14 Moodle versions: 3196 pass, 12 are expected failures.
 

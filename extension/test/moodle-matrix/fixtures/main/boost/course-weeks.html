@@ -227,11 +227,11 @@ Dashboard
 <div class="drawerheader">
 <div class="drawerheadertop">
 <div class="drawerheading">
-<div id="courseindexdrawerheading">
+<h2 id="courseindexdrawerheading" class="mb-0">
 <a class="aabtn courseindex-link text-truncate fw-bold" href="https://moodle.example.edu/course/view.php?id=3">
 Matrix Weeks Course
 </a>
-</div>
+</h2>
 </div>
 <div class="draweractions">
 <button
@@ -267,7 +267,7 @@ data-action="toggleallcourseindexsections">
 </div>
 </div>
 <div class="drawercontent drag-container" data-usertour="scroller">
-<nav id="courseindex" class="courseindex">
+<nav id="courseindex" class="courseindex" aria-label="Course index">
 <div id="courseindex-content">
 <div data-region="loading-placeholder-content" aria-hidden="true" id="course-index-placeholder">
 <ul class="placeholders list-unstyled px-5">
@@ -300,6 +300,7 @@ data-action="toggleallcourseindexsections">
 </div>
 </nav>
 </div>
+<div data-react-component="@moodle/lms/theme_boost/courseindex_resizer" data-react-props='{"minwidth":285,"maxwidth":640,"preference":"drawer-index-width","label":"Resize course index","drawerid":"theme_boost-drawers-courseindex"}' id="courseindex-resizer"></div>
 </div>
 <div id="page" data-region="mainpage" data-usertour="scroller" class="drawers show-drawer-left  drag-container">
 <div id="topofscroll" class="main-inner">
