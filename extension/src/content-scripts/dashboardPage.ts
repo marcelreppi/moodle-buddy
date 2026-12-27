@@ -1,4 +1,3 @@
-import shajs from "sha.js"
 import {
   DashboardDownloadCourseMessage,
   DashboardScanResultMessage,
@@ -35,16 +34,16 @@ let scanInProgress = true
 let scanTotal = 0
 let scanCompleted = 0
 let courses: CoursePage[] = []
-let lastSettingsHash = ""
+let lastOverviewSettings = ""
 let downloadState: Record<string, DownloadProgressMessage> = {}
 
-function getOverviewSettings() {
+function getSerializedOverviewSettings(): string {
   const settingsDiv: HTMLElement | null = document.querySelector("[data-region='courses-view']")
   if (settingsDiv) {
-    return settingsDiv.dataset
+    return JSON.stringify(settingsDiv.dataset)
   }
 
-  return null
+  return ""
 }
 
 function hasHiddenParent(element: HTMLElement): boolean {
@@ -106,8 +105,7 @@ async function scanOverview(retry = 0) {
     // Sleep some time to wait for full page load
     await new Promise((resolve) => setTimeout(resolve, 2000))
 
-    // Save hash of settings to check for changes
-    lastSettingsHash = shajs("sha224").update(JSON.stringify(getOverviewSettings())).digest("hex")
+    lastOverviewSettings = getSerializedOverviewSettings()
 
     let useFallback = false
 
@@ -239,13 +237,11 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
         return
       }
 
-      const currentSettingsHash = shajs("sha224")
-        .update(JSON.stringify(getOverviewSettings()))
-        .digest("hex")
+      const currentOverviewSettings = getSerializedOverviewSettings()
 
-      if (currentSettingsHash !== lastSettingsHash) {
+      if (currentOverviewSettings !== lastOverviewSettings) {
         // User has modified the overview -> Repeat the scan
-        lastSettingsHash = currentSettingsHash
+        lastOverviewSettings = currentOverviewSettings
         scanOverview()
         return
       }

@@ -57,6 +57,7 @@ async function openDashboard(setup: {
     parseHTML(`
       <html><head><script>M.cfg = {"theme":"boost","sesskey":"private"};</script></head>
       <body class="format-site"><div id="region-main">
+        <div data-region="courses-view" data-grouping="all"></div>
         ${courseLinks.map((link) => `<a href="${link}">Course</a>`).join("")}
       </div></body></html>
     `).document
@@ -120,6 +121,24 @@ describe("dashboard scan", () => {
     const dashboard = await openDashboard({ storedOptions: undefined })
 
     expect(scannedCourseNames(await dashboard.openPopup())).toEqual(["Course 1", "Course 2"])
+  })
+
+  it("repeats the scan only after the overview settings have changed", async () => {
+    const dashboard = await openDashboard({ storedOptions: defaultExtensionOptions })
+    const settings = document.querySelector<HTMLElement>("[data-region='courses-view']")!
+
+    const messagesBeforeChange = await dashboard.openPopup()
+    settings.dataset.grouping = "favourites"
+    const messagesAfterChange = await dashboard.openPopup()
+    await vi.advanceTimersByTimeAsync(3000)
+    const messagesAfterRepeatedScan = await dashboard.openPopup()
+
+    expect(scannedCourseNames(messagesBeforeChange)).toEqual(["Course 1", "Course 2"])
+    expect(scannedCourseNames(messagesAfterChange)).toBeUndefined()
+    expect(messagesAfterChange).toContainEqual(
+      expect.objectContaining({ command: COMMANDS.SCAN_IN_PROGRESS })
+    )
+    expect(scannedCourseNames(messagesAfterRepeatedScan)).toEqual(["Course 1", "Course 2"])
   })
 
   it("shows the courses that could be scanned when another course fails", async () => {
