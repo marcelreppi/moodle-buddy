@@ -3,7 +3,12 @@ import path from "node:path"
 
 import { expect, type BrowserContext, type Page } from "@playwright/test"
 
-import type { ExtensionOptions, ExtensionStorage, Message } from "../../src/types"
+import type {
+  DownloadProgressMessage,
+  ExtensionOptions,
+  ExtensionStorage,
+  Message,
+} from "../../src/types"
 import { COMMANDS } from "../../src/shared/constants"
 import { PopupPage } from "./popup"
 import { MOODLE_ORIGIN } from "./site"
@@ -65,6 +70,21 @@ export class Extension {
   async messages(command?: Message["command"]): Promise<any[]> {
     const messages = await this.controlPage.evaluate(() => (window as any).__mbMessages as any[])
     return command ? messages.filter((m) => m.command === command) : messages
+  }
+
+  /** Reports the state of a download to the popup like the service worker does. */
+  async reportDownloadProgress(progress: Partial<DownloadProgressMessage>): Promise<void> {
+    await this.controlPage.evaluate((message) => chrome.runtime.sendMessage(message), {
+      command: COMMANDS.DOWNLOAD_PROGRESS,
+      id: "",
+      courseLink: "",
+      courseName: "",
+      total: 0,
+      completed: 0,
+      errors: 0,
+      isDone: false,
+      ...progress,
+    } satisfies DownloadProgressMessage)
   }
 
   /** Starts a background scan like the "BG Scan" button of the dev tools. */

@@ -102,7 +102,8 @@ const setProgress = (newTotal: number, newCompleted = 0, newErrors = 0) => {
     // Handle edge case (eg. empty folders)
     progress.value = MAX_PROGRESS
   } else {
-    progress.value = Math.ceil((completed.value / total.value) * MAX_PROGRESS) || DEFAULT_PROGRESS
+    // Rounded down, so that the bar is not done before the last of many files
+    progress.value = Math.floor((completed.value / total.value) * MAX_PROGRESS) || DEFAULT_PROGRESS
   }
 
   if (progress.value === MAX_PROGRESS) {
