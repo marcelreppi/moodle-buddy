@@ -43,11 +43,15 @@ export type StoredCourseData = Record<string, CourseData>
 
 export type CourseContextByCourseLink = Record<string, CourseContext>
 
+export type UpdateCountByCourseLink = Record<string, number>
+
 export interface ExtensionStorage {
   options: ExtensionOptions
   browserId: string
   overviewCourseLinks: string[]
   nUpdates: number
+  // Missing in a storage written by version 1.59 or before
+  nUpdatesByCourseLink?: UpdateCountByCourseLink
   userHasRated: boolean
   totalDownloadedFiles: number
   rateHintLevel: number

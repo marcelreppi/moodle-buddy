@@ -37,6 +37,7 @@ const initialStorage: ExtensionStorage = {
   browserId: uuidv4(),
   overviewCourseLinks: [], // Used for background scanning
   nUpdates: 0, // Used for storing updates from background scan
+  nUpdatesByCourseLink: {},
   userHasRated: false,
   totalDownloadedFiles: 0,
   rateHintLevel: 1,

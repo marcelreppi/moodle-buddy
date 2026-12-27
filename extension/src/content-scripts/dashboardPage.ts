@@ -13,7 +13,13 @@ import {
   DashboardCourseData,
 } from "types"
 import { checkForMoodle, parseCourseLink } from "@shared/parser"
-import { updateIconFromCourses, sendLog, isDebug, getCourseDownloadId } from "@shared/helpers"
+import {
+  updateIconFromCourses,
+  showUpdatesOnTabBadge,
+  sendLog,
+  isDebug,
+  getCourseDownloadId,
+} from "@shared/helpers"
 import CoursePage from "../models/CoursePage"
 import { getURLRegex } from "@shared/regexHelpers"
 import { replaceFilesWithFolderArchives } from "@shared/folderArchive"
@@ -298,7 +304,7 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
   }
 
   if (command === COMMANDS.ENSURE_CORRECT_BADGE) {
-    updateIconFromCourses(courses)
+    showUpdatesOnTabBadge(courses)
   }
 
   if (command === COMMANDS.DASHBOARD_DOWNLOAD_COURSE) {

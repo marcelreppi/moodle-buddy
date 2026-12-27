@@ -2,7 +2,12 @@ import MoodlePage from "@/models/MoodlePage"
 import { CourseCrawlMessage, DownloadMessage, Message, PageScanResultMessage } from "@/types"
 import { COMMANDS } from "@shared/constants"
 import { replaceFilesWithFolderArchives } from "@shared/folderArchive"
-import { getCourseDownloadId, sendLog, updateIconFromCourses } from "@shared/helpers"
+import {
+  getCourseDownloadId,
+  sendLog,
+  showUpdatesOnTabBadge,
+  updateIconFromPage,
+} from "@shared/helpers"
 import { getMoodleDiagnostics } from "@shared/moodleDiagnostics"
 import logger from "@shared/logger"
 
@@ -25,7 +30,7 @@ function initMoodlePage(page: MoodlePage) {
   page
     .scan()
     .then(() => {
-      updateIconFromCourses([page])
+      updateIconFromPage(page)
 
       initialScanCompleted = true
       sendScanResults(page)
@@ -52,14 +57,14 @@ function initMoodlePage(page: MoodlePage) {
       await page.updateStoredResources()
       await page.updateStoredActivities()
       await page.scan()
-      updateIconFromCourses([page])
+      updateIconFromPage(page)
       return
     }
 
     if (command === COMMANDS.UPDATE_ACTIVITIES) {
       await page.updateStoredActivities()
       await page.scan()
-      updateIconFromCourses([page])
+      updateIconFromPage(page)
       return
     }
 
@@ -79,11 +84,11 @@ function initMoodlePage(page: MoodlePage) {
 
       await page.updateStoredResources(selectedResources)
       await page.scan()
-      updateIconFromCourses([page])
+      updateIconFromPage(page)
     }
 
     if (command === COMMANDS.ENSURE_CORRECT_BADGE) {
-      updateIconFromCourses([page])
+      showUpdatesOnTabBadge([page])
     }
   })
 }
