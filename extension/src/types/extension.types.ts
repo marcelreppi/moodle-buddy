@@ -50,7 +50,6 @@ export interface ExtensionStorage {
   browserId: string
   overviewCourseLinks: string[]
   nUpdates: number
-  // Missing in a storage written by version 1.59 or before
   nUpdatesByCourseLink?: UpdateCountByCourseLink
   userHasRated: boolean
   totalDownloadedFiles: number
