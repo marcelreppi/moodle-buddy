@@ -38,6 +38,7 @@ import {
   sanitizeFilePath,
   toPlainFilePath,
 } from "./fileNames"
+import { keepAliveDuringDownloads } from "./keepAlive"
 import { sendLog, sendDownloadData } from "./tracker"
 import logger from "@shared/logger"
 import { isLoginPage } from "@shared/loginPage"
@@ -976,6 +977,10 @@ export class Downloader {
   }
 }
 
+function hasDownloaders(): boolean {
+  return Object.keys(downloaders).length > 0
+}
+
 async function onCancel() {
   for (const downloader of Object.values(downloaders)) {
     await downloader.cancel()
@@ -1008,6 +1013,7 @@ async function onDownload(message: DownloadMessage) {
     message.diagnostics
   )
   downloaders[downloader.id] = downloader
+  keepAliveDuringDownloads(hasDownloaders)
 }
 
 chrome.downloads.onChanged.addListener(async (downloadDelta) => {
@@ -1028,6 +1034,7 @@ chrome.downloads.onChanged.addListener(async (downloadDelta) => {
     // Some other download of the browser, which must not affect the running downloads
     return
   }
+  keepAliveDuringDownloads(hasDownloaders)
 
   if (state.current === "interrupted") {
     await downloader.onInterrupted(id, error?.current)
