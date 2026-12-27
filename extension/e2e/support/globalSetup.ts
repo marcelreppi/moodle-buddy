@@ -13,18 +13,18 @@ function readRealApiUrl(): string | undefined {
   return match?.[1]
 }
 
-export default function globalSetup(): void {
-  const manifestPath = path.join(EXTENSION_DIR, "manifest.json")
+export function requireTestBuild(extensionDir: string, buildCommand: string): void {
+  const manifestPath = path.join(extensionDir, "manifest.json")
   if (!fs.existsSync(manifestPath)) {
-    throw new Error(`No test build found in ${EXTENSION_DIR}. Run "npm run build:test" first.`)
+    throw new Error(`No test build found in ${extensionDir}. Run "${buildCommand}" first.`)
   }
 
   // The test build must not be able to reach the real backend
   const realApiUrl = readRealApiUrl()
-  const scripts = listFiles(EXTENSION_DIR).filter((file) => file.endsWith(".js"))
+  const scripts = listFiles(extensionDir).filter((file) => file.endsWith(".js"))
   let sendsToTestBackend = false
   for (const script of scripts) {
-    const source = fs.readFileSync(path.join(EXTENSION_DIR, script), "utf8")
+    const source = fs.readFileSync(path.join(extensionDir, script), "utf8")
     if (realApiUrl && source.includes(realApiUrl)) {
       throw new Error(`${script} of the test build contains the real backend URL`)
     }
@@ -33,7 +33,11 @@ export default function globalSetup(): void {
 
   if (!sendsToTestBackend) {
     throw new Error(
-      `${EXTENSION_DIR} is not a test build: it does not send tracking to the test backend`
+      `${extensionDir} is not a test build: it does not send tracking to the test backend`
     )
   }
+}
+
+export default function globalSetup(): void {
+  requireTestBuild(EXTENSION_DIR, "npm run build:test")
 }

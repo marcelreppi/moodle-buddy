@@ -1,6 +1,7 @@
 name: E2E
 
-# End-to-end tests of the built extension in Chromium, see extension/e2e/README.md.
+# End-to-end tests of the built extension in Chromium and a smoke test in Firefox, see
+# extension/e2e/README.md.
 #
 # Runs for every pull request, including pull requests from forks, and for every push to main.
 # It needs no secrets and only reads the repository. The jobs always run, so they can be set as
@@ -84,3 +85,46 @@ jobs:
             extension/e2e/playwright-report/
           if-no-files-found: ignore
           retention-days: 14
+
+  firefox:
+    name: Extension in Firefox
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: extension
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: extension/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Read the Playwright version
+        id: playwright
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Cache the Playwright browser
+        id: browser-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-firefox
+
+      - name: Install Firefox
+        if: steps.browser-cache.outputs.cache-hit != 'true'
+        run: npx playwright install firefox
+
+      # The runner image usually has the system packages already. apt-get only runs if not.
+      - name: Install the system packages Firefox needs, unless it starts without
+        run: node ../.github/scripts/can-browsers-start.mjs firefox || npx playwright install-deps firefox
+
+      - name: Build the extension and run the smoke test
+        run: npm run test:e2e:firefox
