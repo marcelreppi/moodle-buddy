@@ -1,0 +1,87 @@
+import type { Page } from "@playwright/test"
+
+import { COMMANDS } from "../../../src/shared/constants"
+import { seededModule } from "../../../test/moodle-matrix/seed"
+import type { Extension } from "../../support/extension"
+import { expectSaved, type ExpectedDownloads } from "../support/downloads"
+import { expect, test, versionNumber } from "../support/realMoodle"
+import { courseFolder, seededBytes } from "../support/seeded"
+
+const FOLDER_TREE = ".filemanager"
+const FILE_IN_FOLDER = `${FOLDER_TREE} a[href*="/mod_folder/content/"]`
+const TREE_ENTRY = ".ygtvitem"
+const FIRST_VERSION_WITHOUT_TREE_SCRIPT = 403
+
+/**
+ * The seeded folders open all of their subfolders. This draws them again with Moodle's own
+ * script, the way it does when a teacher switches "Show subfolders expanded" off.
+ */
+async function closeSubfolders(page: Page): Promise<void> {
+  const undrawnTree = page.locator(FOLDER_TREE).filter({ hasNot: page.locator(TREE_ENTRY) })
+  await expect(undrawnTree).toHaveCount(0)
+  await page.evaluate(async (folderTree) => {
+    const response = await fetch(location.href)
+    const pageAsSent = new DOMParser().parseFromString(await response.text(), "text/html")
+    const { M, Y } = window as any
+    for (const tree of Array.from(document.querySelectorAll(folderTree))) {
+      tree.innerHTML = pageAsSent.getElementById(tree.id)?.innerHTML ?? ""
+      M.mod_folder.init_tree(Y, tree.id, false)
+    }
+  }, FOLDER_TREE)
+}
+
+async function scanAgain(extension: Extension, page: Page): Promise<void> {
+  const popup = await extension.openPopup(page)
+  await popup.waitForScan()
+  const tabId = await extension.getTabId(page)
+  await popup.page.evaluate(({ id, message }) => chrome.tabs.sendMessage(id, message), {
+    id: tabId,
+    message: { command: COMMANDS.MARK_AS_SEEN },
+  })
+  await popup.page.close()
+}
+
+const FOLDERS = [
+  { key: "folder-page", place: "its own page" },
+  { key: "folder-inline", place: "the course page" },
+]
+
+for (const { key, place } of FOLDERS) {
+  test(`saves the files in closed subfolders of a folder on ${place}`, async ({
+    student,
+    extension,
+    realMoodle,
+  }) => {
+    test.skip(
+      versionNumber(realMoodle.version) >= FIRST_VERSION_WITHOUT_TREE_SCRIPT,
+      "Newer versions only hide the files of a closed subfolder"
+    )
+    const { def, module } = seededModule(realMoodle.manifest, "topics", key)
+    const files = def.files ?? []
+    const filesAtTheTop = files.filter((file) => file.path === "/")
+    const expected: ExpectedDownloads = {}
+    for (const file of files) {
+      const path = `${courseFolder("topics")}/${def.name}${file.path ?? "/"}${file.name}`
+      expected[path] = seededBytes(file.name)
+    }
+
+    await extension.setOptions({ downloadFolderAsZip: false })
+    const isOnCoursePage = def.display === "inline"
+    const page = isOnCoursePage
+      ? await student.openCourse("topics")
+      : await student.open(`/mod/folder/view.php?id=${module.cmid}`)
+    await closeSubfolders(page)
+    await expect(page.locator(FILE_IN_FOLDER)).toHaveCount(filesAtTheTop.length)
+    await scanAgain(extension, page)
+
+    const popup = await extension.openPopup(page)
+    await popup.waitForScan()
+    await popup.openDetailedSelection()
+    for (const file of files) {
+      await popup.selectResource(file.name)
+    }
+    await popup.download()
+
+    await expectSaved(extension, expected)
+  })
+}
