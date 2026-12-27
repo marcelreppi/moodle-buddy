@@ -5,6 +5,12 @@ import logger from "@shared/logger"
 import { PageStorage } from "../tracking/pageStorage"
 import MoodlePage from "./MoodlePage"
 
+function parseHTMLNodes(html: string): ChildNode[] {
+  const page = `<!DOCTYPE html><html><body>${html}</body></html>`
+  const { body } = new DOMParser().parseFromString(page, "text/html")
+  return Array.from(body.childNodes)
+}
+
 class CoursePage extends MoodlePage {
   readonly pageType = "course"
   isTilesFormat: boolean
@@ -97,7 +103,7 @@ class CoursePage extends MoodlePage {
           const title =
             titleElement?.textContent?.trim() || tile.textContent?.trim() || `Section ${sectionId}`
           wrapper.setAttribute("aria-label", title)
-          wrapper.innerHTML = content
+          wrapper.append(...parseHTMLNodes(content))
           hiddenContainer.appendChild(wrapper)
         }
       } catch (error) {

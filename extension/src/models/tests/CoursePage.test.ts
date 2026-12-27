@@ -1,5 +1,5 @@
-import { parseHTML } from "linkedom"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { DOMParser, parseHTML } from "linkedom"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import defaultExtensionOptions from "@shared/defaultExtensionOptions"
 import { SECTION_NUMBERING, SectionNumbering } from "@shared/sectionNumbering"
@@ -333,6 +333,10 @@ describe("CoursePage in the tiles format", () => {
     await course.scan(createMemoryPageStorage(createStorage()))
     return course
   }
+
+  beforeEach(() => {
+    vi.stubGlobal("DOMParser", DOMParser)
+  })
 
   afterEach(() => {
     vi.unstubAllGlobals()

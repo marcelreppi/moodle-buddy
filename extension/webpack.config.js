@@ -155,6 +155,8 @@ module.exports = {
       content: JSON.stringify(getManifest(), null, 2),
     }),
   ],
+  // The size limits are meant for websites. The browser loads the extension from the disk.
+  performance: { hints: false },
   optimization: {
     minimize: false,
     minimizer: [new TerserPlugin()],
