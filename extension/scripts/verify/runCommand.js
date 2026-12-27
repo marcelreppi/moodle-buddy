@@ -1,10 +1,15 @@
 // @ts-check
 const { spawn } = require("child_process")
 
+const { findCommandWarnings } = require("./commandWarnings")
+
 const OUTPUT_ENCODING = "utf8"
 const EXIT_CODE_SUCCESS = 0
 
-/** @typedef {{ passed: boolean, output: string, note?: string }} CommandResult */
+/**
+ * @typedef {{ passed: boolean, output: string, note?: string, openWarnings?: string[] }} CommandResult
+ * The open warnings are shown in the summary even when the command passed
+ */
 
 /**
  * @param {string} command
@@ -40,7 +45,7 @@ function runCommand(command, { cwd, args, env = {} }) {
           `Command failed with ${reason} (Node ${process.version}, ${process.platform} ${process.arch}).`
         )
       }
-      resolve({ passed, output: lines.join("\n") })
+      resolve({ passed, output: lines.join("\n"), openWarnings: findCommandWarnings(output) })
     })
   })
 }

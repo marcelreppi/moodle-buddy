@@ -1,4 +1,5 @@
 // @ts-check
+const { OPEN_LABEL } = require("./commandWarnings")
 const { KNOWN_LINT_WARNINGS } = require("./knownLintWarnings")
 
 // Webpack writes the path of a module above its code, but not above modules it wraps in a function
@@ -48,7 +49,7 @@ function formatWarning({ code, message, file, line, modulePath, known }) {
   const description = `${code} ${location}${source}`
   if (known)
     return `KNOWN, external dependency ${known.packageName}: ${description}\n  ${known.reason}`
-  return `OPEN: ${description}\n  ${message}`
+  return `${OPEN_LABEL}: ${description}\n  ${message}`
 }
 
 /** @param {ClassifiedWarning[]} warnings */

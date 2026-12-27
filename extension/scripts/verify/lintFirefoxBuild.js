@@ -36,12 +36,13 @@ function lintFirefoxBuild(buildDir) {
         ({ code, message, file, line }) =>
           `ERROR: ${code} ${file ?? ""}:${line ?? ""}\n  ${message}`
       )
+      const openWarnings = warnings.filter((warning) => !warning.known).map(formatWarning)
       const summary = summarizeWarnings(warnings)
       const lines = [...errorLines, ...warnings.map(formatWarning), summary]
       if (error) lines.push(stderr.trim(), error.message)
 
       const passed = !error && report.errors.length === 0
-      resolve({ passed, output: lines.filter(Boolean).join("\n"), note: summary })
+      resolve({ passed, output: lines.filter(Boolean).join("\n"), note: summary, openWarnings })
     })
   })
 }
