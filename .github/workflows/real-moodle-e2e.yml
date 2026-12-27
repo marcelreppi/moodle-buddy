@@ -1,0 +1,100 @@
+name: Real Moodle E2E
+
+# Installs real Moodle sites, seeds them and runs the built extension against them in Chromium,
+# see "Against a real Moodle" in extension/e2e/README.md. It takes too long for every pull
+# request, so it runs once a week, on demand and for every release pull request.
+
+on:
+  schedule:
+    - cron: "47 4 * * 1"
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      versions:
+        description: "Moodle versions to test, separated by spaces (ids from versions.json). Empty: the default selection."
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: real-moodle-e2e-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  select:
+    name: Select versions
+    if: github.event_name != 'pull_request' || startsWith(github.head_ref, 'release/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      versions: ${{ steps.select.outputs.versions }}
+    steps:
+      # The oldest version, the long-term support versions and 4.4, the first with its own section pages
+      - id: select
+        env:
+          VERSIONS: ${{ inputs.versions || '3.9 4.1 4.4 4.5 5.3' }}
+        run: |
+          versions=$(jq --null-input --compact-output --arg versions "$VERSIONS" '$versions | [splits("\\s+")] | map(select(. != ""))')
+          echo "versions=$versions" >> "$GITHUB_OUTPUT"
+
+  chromium:
+    name: Moodle ${{ matrix.version }}
+    needs: select
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ${{ fromJson(needs.select.outputs.versions) }}
+    defaults:
+      run:
+        working-directory: extension
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: extension/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Read the Playwright version
+        id: playwright
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Cache the Playwright browser
+        id: browser-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium-real-moodle
+
+      # The site is warmed up in the headless shell, the extension needs the full browser
+      - name: Install Chromium
+        if: steps.browser-cache.outputs.cache-hit != 'true'
+        run: npx playwright install chromium
+
+      - name: Install the system packages Chromium needs, unless it starts without
+        run: node ../.github/scripts/can-browsers-start.mjs chromium:chromium chromium || npx playwright install-deps chromium
+
+      - name: Build the extension, install Moodle and run the tests
+        env:
+          VERSION: ${{ matrix.version }}
+        run: npm run test:e2e:moodle -- "$VERSION"
+
+      - name: Upload traces
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: real-moodle-traces-${{ matrix.version }}
+          path: extension/e2e/test-results/real-moodle/
+          if-no-files-found: ignore
+          retention-days: 14

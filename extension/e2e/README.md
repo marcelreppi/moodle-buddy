@@ -174,7 +174,8 @@ The fake backend of the other tests is still in place, so the statistics the ext
 can be read. Websites outside of Moodle cannot be reached: a link activity that points to a file
 elsewhere fails, which the tests expect.
 
-These tests are not part of `npm run verify` and do not run in CI.
+These tests are not part of `npm run verify`. In CI the "Real Moodle E2E" workflow runs them
+against several versions every Monday, for every release pull request and on demand.
 
 ## Known bugs
 
