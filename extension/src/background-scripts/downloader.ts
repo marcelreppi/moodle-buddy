@@ -50,6 +50,8 @@ let downloaders: Record<number, Downloader> = {}
 const pluginFileURLRegex = /\/pluginfile\.php(\/|\?|$)/i
 // The archive of a folder is also a file that Moodle builds and sends itself
 const folderArchiveURLRegex = /\/mod\/folder\/download_folder\.php(\?|$)/i
+// Files in the description of an activity, which Moodle shows above the file of the activity
+const descriptionFileURLRegex = /\/pluginfile\.php\/\d+\/mod_[a-z]+\/intro\//i
 const webPageTypeRegex = /^\s*(text\/html|application\/xhtml\+xml)/i
 const webPageExtensionRegex = /\.x?html?$/i
 
@@ -854,15 +856,18 @@ export class Downloader {
     for (const node of Array.from(pluginFileNodes) as Element[]) {
       for (const attr of ["href", "src", "data"]) {
         const value = node.getAttribute(attr) ?? ""
-        const url = value.includes("/pluginfile.php") ? toAbsoluteURL(value, pageURL) : undefined
+        const isFileOfActivity =
+          value.includes("/pluginfile.php") && !descriptionFileURLRegex.test(value)
+        const url = isFileOfActivity ? toAbsoluteURL(value, pageURL) : undefined
         if (url) return { url, isLinkTarget: false }
       }
     }
 
     // Pluginfile URLs anywhere else in the markup
-    const pluginFileURLMatch = mainRegionHTML.innerHTML.match(getURLRegex("pluginfile"))
-    if (pluginFileURLMatch) {
-      return { url: pluginFileURLMatch[0], isLinkTarget: false }
+    const pluginFileURLs = mainRegionHTML.innerHTML.match(getURLRegex("pluginfile")) ?? []
+    const pluginFileURL = pluginFileURLs.find((url) => !descriptionFileURLRegex.test(url))
+    if (pluginFileURL !== undefined) {
+      return { url: pluginFileURL, isLinkTarget: false }
     }
 
     // Audio and video elements

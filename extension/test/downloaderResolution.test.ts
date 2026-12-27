@@ -263,6 +263,38 @@ describe("Finding the file behind a Moodle file page", () => {
     )
   })
 
+  const DESCRIPTION_WITH_IMAGE = `<div class="activity-description" id="intro">
+    <p>See <img src="${MOODLE}/pluginfile.php/21/mod_resource/intro/diagram.png" alt=""></p>
+  </div>`
+
+  it("saves the file of the activity and not an image in the description above it", async () => {
+    await expectDownload(
+      fileResource(),
+      {
+        [`${MOODLE}/mod/resource/view.php?id=21`]: {
+          body: htmlPage(`${DESCRIPTION_WITH_IMAGE}
+            <iframe id="resourceobject" src="${FILE_URL}?embed=1"></iframe>`),
+        },
+      },
+      { url: `${FILE_URL}?embed=1`, fileName: "Lecture notes.pdf" }
+    )
+  })
+
+  it("follows the link of a link activity and not an image in the description", async () => {
+    const target = "https://files.example.org/paper.pdf"
+    await expectDownload(
+      urlResource(),
+      {
+        [`${MOODLE}/mod/url/view.php?id=31`]: {
+          body: htmlPage(`${DESCRIPTION_WITH_IMAGE.replace("mod_resource", "mod_url")}
+            <div class="urlworkaround"><a href="${target}">${target}</a></div>`),
+        },
+        [target]: { contentType: "application/pdf" },
+      },
+      { url: target, fileName: "Reading.pdf" }
+    )
+  })
+
   it("keeps the query string of a file link", async () => {
     await expectDownload(
       fileResource(),
