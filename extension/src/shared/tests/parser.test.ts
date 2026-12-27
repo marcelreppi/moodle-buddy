@@ -14,6 +14,7 @@ import {
   parseCourseShortcut,
   parseCourseShortcutFromNavBar,
   parseFileNameFromNode,
+  parseFileNameFromPluginFileURL,
   parsePageLink,
   parseSectionName,
   parseSectionNumber,
@@ -50,6 +51,21 @@ describe("parseFileNameFromNode", () => {
     `)
 
     expect(parseFileNameFromNode(node)).toBe("Lecture slides")
+  })
+})
+
+describe("parseFileNameFromPluginFileURL", () => {
+  const folder = "https://moodle.example.edu/pluginfile.php/1/mod_label/intro"
+
+  it("decodes the name of the file", () => {
+    expect(parseFileNameFromPluginFileURL(`${folder}/%C3%9Cbung%201.pdf?forcedownload=1`)).toBe(
+      "Übung 1.pdf"
+    )
+  })
+
+  it("keeps a name that cannot be decoded", () => {
+    expect(parseFileNameFromPluginFileURL(`${folder}/50%.pdf`)).toBe("50%.pdf")
+    expect(parseFileNameFromPluginFileURL(`${folder}/%DCbung.pdf`)).toBe("%DCbung.pdf")
   })
 })
 

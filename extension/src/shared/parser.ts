@@ -531,6 +531,16 @@ export function parseFileNameFromNode(node: HTMLElement): string {
   return UNKNOWN_FILENAME
 }
 
+// A link that somebody typed or that was copied from an old site can hold a percent sign that
+// does not start a UTF-8 character: "50%.pdf", "%DCbung.pdf"
+function decodeFileName(encodedFileName: string): string {
+  try {
+    return decodeURIComponent(encodedFileName)
+  } catch {
+    return encodedFileName
+  }
+}
+
 export function parseFileNameFromPluginFileURL(url: string): string {
   let fileName = ""
   const urlParts = url.split("/")
@@ -541,7 +551,7 @@ export function parseFileNameFromPluginFileURL(url: string): string {
     fileName = path
   }
 
-  fileName = decodeURIComponent(fileName)
+  fileName = decodeFileName(fileName)
 
   const specialCharacters: Record<string, string> = {
     "%21": "!",
