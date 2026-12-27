@@ -86,7 +86,7 @@ function replaceTimestamps(html, capturedAt) {
  * weekly build of a branch. The version of a capture is recorded in source.json instead.
  */
 function replaceMoodleVersion(html) {
-  return html.replace(/(?<=download\.moodle\.org\/mobile\?version=)\d+/g, "0")
+  return html.replace(/(?<=download\.moodle\.org\/mobile\?version=)[\d.]+/g, "0")
 }
 
 /**
