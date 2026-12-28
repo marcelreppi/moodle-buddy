@@ -1,5 +1,4 @@
 import {
-  CancelDownloadMessage,
   DownloadProgressMessage,
   ExtensionOptions,
   CourseCrawlMessage,
@@ -18,11 +17,14 @@ import { COMMANDS } from "@shared/constants"
 import { FILE_TYPES } from "@shared/fileTypes"
 import { loadOptions } from "@shared/options"
 
+const MAX_WAIT_FOR_CANCELLED_VIDEO_MS = 30_000
 const PAGE_TYPE = "videoservice" satisfies SupportedPage
 
 let videoNodes: HTMLAnchorElement[] = []
 let videoResources: VideoServiceResource[] = []
-let cancel = false
+// A new download and a cancel both end the run before
+let currentRun = 0
+let openedVideo: Promise<string> | undefined
 let error = false
 
 async function scanForVideos(options: ExtensionOptions) {
@@ -108,25 +110,30 @@ async function scanForVideos(options: ExtensionOptions) {
 
 async function getVideoResourceSrc(
   videoResource: VideoServiceResource,
-  options: ExtensionOptions
+  options: ExtensionOptions,
+  isCancelled: () => boolean
 ): Promise<string> {
   return new Promise<string>((resolve, reject) => {
     const videoNode = videoNodes.find((n) => n.href === videoResource.href)
     if (videoNode) {
       videoNode?.click()
+      const openedAt = Date.now()
 
       function attemptSrcParsing() {
         const videoURLSelector = getQuerySelector("videoservice", options)
         const videoElement = document.querySelector<HTMLVideoElement>(videoURLSelector)
         const backButton = document.querySelector<HTMLAnchorElement>("a[href$='browse']")
 
-        if (videoElement === null || backButton === null) {
+        const isLoading = videoElement === null || backButton === null
+        // Its player could still appear and be mistaken for the one of the next video
+        const canGiveUp = isCancelled() && Date.now() - openedAt > MAX_WAIT_FOR_CANCELLED_VIDEO_MS
+        if (isLoading && !canGiveUp) {
           setTimeout(attemptSrcParsing, 2000)
           return
         }
 
         backButton?.click()
-        resolve(videoElement.src)
+        resolve(videoElement?.src ?? "")
       }
 
       setTimeout(attemptSrcParsing, 3000)
@@ -162,8 +169,14 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
     const { options, selectedResources } = message as CourseCrawlMessage
 
     const id = Date.now().toString()
+    currentRun++
+    const run = currentRun
+    // A cancelled run still has to return to the list first
+    await openedVideo?.catch(() => {})
+    if (run !== currentRun) return
     try {
-      if (location.href.endsWith("view")) {
+      const isListOfVideos = videoNodes.length > 0
+      if (!isListOfVideos) {
         // A single video is being diplayed
         await chrome.runtime.sendMessage({
           command: COMMANDS.DOWNLOAD,
@@ -175,43 +188,35 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
           resources: videoResources,
           options,
         } satisfies DownloadMessage)
-        await chrome.runtime.sendMessage({
-          command: COMMANDS.DOWNLOAD_PROGRESS,
-          id,
-          courseLink: "",
-          courseName,
-          completed: videoResources.length,
-          total: selectedResources.length,
-          errors: 0,
-          isDone: true,
-        } satisfies DownloadProgressMessage)
-      } else if (location.href.endsWith("browse")) {
+      } else {
         // A list of videos is being displayed
         const downloadVideoResources: VideoServiceResource[] = []
         for (let i = 0; i < selectedResources.length; i++) {
           const selectedResource = selectedResources[i]
           const videoResource = videoResources.find((r) => r.href === selectedResource.href)
           if (videoResource) {
-            videoResource.src = await getVideoResourceSrc(
+            openedVideo = getVideoResourceSrc(
               videoResource,
-              options as ExtensionOptions
+              options as ExtensionOptions,
+              () => run !== currentRun
             )
-            const completed = i + 1
-            chrome.runtime.sendMessage({
-              command: COMMANDS.DOWNLOAD_PROGRESS,
-              id,
-              courseLink: "",
-              courseName,
-              completed,
-              total: selectedResources.length,
-              errors: 0,
-              isDone: completed === selectedResources.length,
-            } satisfies DownloadProgressMessage)
-            downloadVideoResources.push(videoResource)
+            videoResource.src = await openedVideo
+            if (run !== currentRun) return
 
-            if (cancel) {
-              cancel = false
-              return
+            downloadVideoResources.push(videoResource)
+            const completed = i + 1
+            // Nothing is saved yet, so the popup must not say that everything is done
+            if (completed < selectedResources.length) {
+              chrome.runtime.sendMessage({
+                command: COMMANDS.DOWNLOAD_PROGRESS,
+                id,
+                courseLink: "",
+                courseName,
+                completed,
+                total: selectedResources.length,
+                errors: 0,
+                isDone: false,
+              } satisfies DownloadProgressMessage)
             }
           }
         }
@@ -238,10 +243,6 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
   }
 
   if (command === COMMANDS.CANCEL_DOWNLOAD) {
-    chrome.runtime.sendMessage({
-      command: COMMANDS.CANCEL_DOWNLOAD,
-      courseLink: "",
-    } satisfies CancelDownloadMessage)
-    cancel = true
+    currentRun++
   }
 })
