@@ -293,6 +293,7 @@ describe("Finding the file behind a Moodle file page", () => {
 
     await waitForDownloads(1)
     expect(downloadedURLs()).toEqual([fileURL])
+    expect(downloadedFileNames()[0]).toContain("Lecture notes.pdf")
   })
 
   it("follows the link of a link activity and not a video in the description", async () => {
