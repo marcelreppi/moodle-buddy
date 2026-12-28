@@ -241,6 +241,13 @@ test.describe("download problems", () => {
     await expect(popup.page.getByText("0 of 2 downloaded")).toBeVisible()
     await expect(popup.page.locator("summary")).toHaveCount(0)
 
+    // A tab that is loading in the background reports its scan to the open popup, too
+    const scanResults = async () => (await extension.messages("SCAN_RESULT")).length
+    const scansBefore = await scanResults()
+    await extension.openMoodlePage(COURSE)
+    await expect.poll(scanResults).toBeGreaterThan(scansBefore)
+    await expect(popup.page.getByLabel("2 file(s)")).toBeVisible()
+
     failOwnFiles.forEach((failOwnFile) => failOwnFile())
     await expect(popup.page.locator("summary")).toContainText("2 files couldn't be downloaded")
   })

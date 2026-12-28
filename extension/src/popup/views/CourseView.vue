@@ -37,6 +37,7 @@ import FilesViewLayout from "../components/FilesViewLayout.vue"
 import DetailedResourceSelection from "../components/DetailedResourceSelection.vue"
 import { options, activeTab, currentSelectionTab, onlyNewResources } from "../state"
 import { COMMANDS } from "@shared/constants"
+import { isFromOtherTab } from "../messageSender"
 
 // Resources
 const resources = ref<Resource[]>([])
@@ -141,9 +142,9 @@ const onMarkAsSeen = () => {
   })
 }
 
-chrome.runtime.onMessage.addListener(async (message: Message) => {
+chrome.runtime.onMessage.addListener(async (message: Message, sender) => {
   const { command } = message
-  if (command === COMMANDS.SCAN_RESULT) {
+  if (command === COMMANDS.SCAN_RESULT && !isFromOtherTab(sender)) {
     const {
       resources: detectedResources,
       activities: detectedActivities,

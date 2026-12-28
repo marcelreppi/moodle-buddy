@@ -47,6 +47,7 @@ import ProgressBar from "../components/ProgressBar.vue"
 import { activeTab } from "../state"
 import logger from "@shared/logger"
 import { COMMANDS } from "@shared/constants"
+import { isFromOtherTab } from "../messageSender"
 import { hasUpdate } from "../../tracking/tracking"
 
 const courses = ref<DashboardCourseData[]>()
@@ -169,9 +170,9 @@ async function onDownloadAll() {
   }, 2000)
 }
 
-chrome.runtime.onMessage.addListener(async (message: Message) => {
+chrome.runtime.onMessage.addListener(async (message: Message, sender) => {
   const { command } = message
-  if (command === COMMANDS.SCAN_IN_PROGRESS) {
+  if (command === COMMANDS.SCAN_IN_PROGRESS && !isFromOtherTab(sender)) {
     const { total, completed } = message as ScanInProgressMessage
     if (total !== 0) {
       progressBar.value?.setProgress(total, completed)
@@ -181,7 +182,7 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
     return
   }
 
-  if (command === COMMANDS.SCAN_RESULT) {
+  if (command === COMMANDS.SCAN_RESULT && !isFromOtherTab(sender)) {
     const { courses: dashboardCourses } = message as DashboardScanResultMessage
     courses.value = dashboardCourses
 

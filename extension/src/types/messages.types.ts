@@ -145,6 +145,11 @@ export interface DownloadMessage extends Message {
   options: CrawlOptions
 }
 
+export interface CancelDownloadMessage extends Message {
+  command: typeof COMMANDS.CANCEL_DOWNLOAD
+  courseLink: string
+}
+
 export interface DownloadProgressMessage extends Message {
   command: typeof COMMANDS.DOWNLOAD_PROGRESS
   id: string

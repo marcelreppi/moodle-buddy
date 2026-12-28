@@ -57,6 +57,7 @@ import RatingHint from "./components/RatingHint.vue"
 import useRating from "./composables/useRating"
 import logger from "@shared/logger"
 import { COMMANDS } from "@shared/constants"
+import { isFromOtherTab } from "./messageSender"
 
 logger.debug({ env: process.env.NODE_ENV, isDev })
 
@@ -74,7 +75,7 @@ const showLoading = ref(true)
 
 const { showRatingHint } = useRating()
 
-chrome.runtime.onMessage.addListener(async (message: Message) => {
+chrome.runtime.onMessage.addListener(async (message: Message, sender) => {
   const { command } = message
 
   if (command === COMMANDS.STATE) {
@@ -88,7 +89,7 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
     rateHintLevel.value = state.rateHintLevel
   }
 
-  if (command === COMMANDS.ERROR_VIEW) {
+  if (command === COMMANDS.ERROR_VIEW && !isFromOtherTab(sender)) {
     showErrorView.value = true
   }
 

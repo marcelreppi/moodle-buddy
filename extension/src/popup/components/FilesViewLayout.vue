@@ -215,11 +215,19 @@ import SelectionTab from "./SelectionTab.vue"
 import defaultExtensionOptions from "@shared/defaultExtensionOptions"
 import { sendEvent } from "@shared/helpers"
 import { isFile, isFolder, isVideoServiceVideo } from "@shared/resourceHelpers"
-import { Activity, CourseCrawlMessage, DownloadProgressMessage, Message, Resource } from "@types"
+import {
+  Activity,
+  CancelDownloadMessage,
+  CourseCrawlMessage,
+  DownloadProgressMessage,
+  Message,
+  Resource,
+} from "@types"
 import { activeTab, options, onlyNewResources } from "../state"
 import { toMessagePayload } from "../messagePayload"
 import { replaceFilesWithFolderArchives } from "@shared/folderArchive"
 import { COMMANDS } from "@shared/constants"
+import { isFromOtherTab } from "../messageSender"
 
 type SupportedView = "course" | "videoservice"
 
@@ -353,7 +361,8 @@ const onDownloadFinished = () => {
 const onDownloadCancel = () => {
   chrome.runtime.sendMessage({
     command: COMMANDS.CANCEL_DOWNLOAD,
-  } satisfies Message)
+    courseLink: props.courseLink,
+  } satisfies CancelDownloadMessage)
   downloadInProgress.value = false
   sendEvent(COMMANDS.CANCEL_DOWNLOAD, true)
 }
@@ -403,9 +412,9 @@ const onDownload = () => {
   }
 }
 
-chrome.runtime.onMessage.addListener(async (message: Message) => {
+chrome.runtime.onMessage.addListener(async (message: Message, sender) => {
   const { command } = message
-  if (command === COMMANDS.SCAN_RESULT) {
+  if (command === COMMANDS.SCAN_RESULT && !isFromOtherTab(sender)) {
     loading.value = false
   }
 

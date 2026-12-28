@@ -1,4 +1,5 @@
 import {
+  CancelDownloadMessage,
   DownloadProgressMessage,
   ExtensionOptions,
   CourseCrawlMessage,
@@ -236,7 +237,8 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
   if (command === COMMANDS.CANCEL_DOWNLOAD) {
     chrome.runtime.sendMessage({
       command: COMMANDS.CANCEL_DOWNLOAD,
-    } satisfies Message)
+      courseLink: "",
+    } satisfies CancelDownloadMessage)
     cancel = true
   }
 })
