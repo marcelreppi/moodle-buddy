@@ -16,8 +16,8 @@ async function initIconBeforeBackgroundScan() {
   // The badge of a scan that finishes quickly must not be replaced with the stored one
   await initIconAndBadge(page)
 
-  // Moodle opens the page that was requested last once the student has logged in. A scan that
-  // requests courses during the login would replace the page the student wants to see.
+  // Moodle redirects a logged-out course request to the login page, but remembers the course as
+  // the page to open after the login. A scan would replace the page the student wanted to see.
   const isAskedToLogIn = document.querySelector(PASSWORD_FIELD) !== null
   if (isAskedToLogIn) return
 
