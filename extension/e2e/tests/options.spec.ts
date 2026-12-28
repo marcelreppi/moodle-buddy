@@ -52,6 +52,39 @@ test("keeps changed settings and uses them for the next download", async ({ exte
   ])
 })
 
+test("still downloads after the field for the maximum of downloads was emptied", async ({
+  extension,
+}) => {
+  const options = await extension.openOptionsPage()
+  await options.locator("#maxConcurrentDownloads").fill("3")
+  await options.locator("#maxConcurrentDownloads").fill("")
+  await options.locator("#saveToMoodleFolder").check()
+  await expect
+    .poll(async () => (await extension.storage()).options)
+    .toMatchObject({ saveToMoodleFolder: true, maxConcurrentDownloads: 3 })
+  await expect(options.locator("#maxConcurrentDownloads")).toHaveValue("3")
+  await options.close()
+
+  const page = await extension.openMoodlePage("/course/view.php?id=102")
+  const popup = await extension.openPopup(page)
+  await popup.waitForScan()
+  await popup.download()
+  await extension.expectDownloads([
+    "Moodle/Statistics Basics/Dataset description.xlsx",
+    "Moodle/Statistics Basics/Formula sheet.pdf",
+  ])
+})
+
+test("replaces a stored number with which no download would start", async ({ extension }) => {
+  await extension.setOptions({ maxConcurrentDownloads: 0 })
+  const options = await extension.openOptionsPage()
+  await options.locator("#saveToMoodleFolder").check()
+
+  await expect
+    .poll(async () => (await extension.storage()).options)
+    .toMatchObject({ saveToMoodleFolder: true, maxConcurrentDownloads: 100 })
+})
+
 test("keeps the old section numbering only as long as section numbers are in use", async ({
   extension,
 }) => {
