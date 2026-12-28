@@ -74,6 +74,31 @@ test("sends usage data to the backend of the test build only", async ({ extensio
   )
 })
 
+test("reports every change of an option once", async ({ extension, moodle }) => {
+  const reportedChanges = () =>
+    moodle.backendCalls
+      .filter((call) => call.payload.event === "modify-options")
+      .map((call) => call.payload.eventData)
+  const videoSwitchedOff = { includeVideo: { old: true, new: false } }
+  const videoSwitchedOn = { includeVideo: { old: false, new: true } }
+  const imagesSwitchedOn = { includeImage: { old: false, new: true } }
+
+  const options = await extension.openOptionsPage()
+  await options.locator("#includeVideo").uncheck()
+  await expect.poll(reportedChanges).toEqual([videoSwitchedOff])
+
+  await options.locator("#includeVideo").check()
+  await expect.poll(reportedChanges).toEqual([videoSwitchedOff, videoSwitchedOn])
+
+  // Changes in quick succession that cancel each other out are not reported
+  await options.locator("#includeAudio").uncheck()
+  await options.locator("#includeAudio").check()
+  await options.waitForTimeout(1000)
+
+  await options.locator("#includeImage").check()
+  await expect.poll(reportedChanges).toEqual([videoSwitchedOff, videoSwitchedOn, imagesSwitchedOn])
+})
+
 test("sends nothing once usage monitoring is switched off", async ({ extension, moodle }) => {
   const options = await extension.openOptionsPage()
   await options.getByLabel("Disable anonymized usage monitoring").check()
