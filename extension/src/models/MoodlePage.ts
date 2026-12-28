@@ -27,16 +27,6 @@ import {
 } from "../tracking/tracking"
 
 const MODULE_SELECTOR = "li[id^='module-']"
-
-// Until Moodle 5.1 a script redraws the files of a folder. It leaves out the content of every
-// subfolder that is closed. The script is the TreeView of YUI 2, which marks the button that opens
-// a subfolder with ygtvtp, or ygtvlp for the last one in a list (t = top, l = last, p = plus).
-const CLOSED_SUBFOLDER_SELECTOR = "[class*='ygtvtp'], [class*='ygtvlp']"
-
-function hasClosedSubfolder(container: HTMLElement): boolean {
-  return container.querySelector(CLOSED_SUBFOLDER_SELECTOR) !== null
-}
-
 const courseURLRegex = getURLRegex("course")
 
 abstract class MoodlePage {
@@ -58,10 +48,6 @@ abstract class MoodlePage {
 
   /** Files whose date could not be looked up in this scan. */
   private unknownLastModified = new Set<string>()
-
-  /** The page as Moodle sends it. Only loaded when a script left out files of closed subfolders. */
-  private pageBeforeScripts?: Promise<Document | undefined>
-  private storage?: PageStorage
 
   /** The ZIP file of each folder that shows its files on the course page and offers one. */
   private readonly folderArchiveURLByModule = new Map<HTMLElement, string>()
@@ -186,31 +172,12 @@ abstract class MoodlePage {
     type: "pluginfile" | "media" = "pluginfile"
   ): Promise<void> {
     const selector = parser.getQuerySelector(type, this.options)
-
-    // The script can redraw the folder during the scan, so nothing may happen between these two
-    const nodes = Array.from(container.querySelectorAll<HTMLElement>(selector))
-    const isMissingFiles = hasClosedSubfolder(container)
-
-    for (const node of nodes) {
-      await this.addPluginFile(node, folderName, container)
-    }
-    if (!isMissingFiles) {
-      return
-    }
-
-    this.pageBeforeScripts ??= this.loadPageBeforeScripts()
-    const completeContainer = (await this.pageBeforeScripts)?.getElementById(container.id)
-    const completeNodes = completeContainer?.querySelectorAll<HTMLElement>(selector) ?? []
-    for (const node of Array.from(completeNodes)) {
-      await this.addPluginFile(node, folderName, container)
+    for (const node of Array.from(container.querySelectorAll<HTMLElement>(selector))) {
+      await this.addPluginFile(node, folderName)
     }
   }
 
-  private async addPluginFile(
-    node: HTMLElement,
-    folderName?: string,
-    placeOnPage: HTMLElement = node
-  ): Promise<void> {
+  private async addPluginFile(node: HTMLElement, folderName?: string): Promise<void> {
     const href = parser.parseURLFromNode(node, "pluginfile", this.options)
     if (!href) {
       return
@@ -222,9 +189,9 @@ abstract class MoodlePage {
     }
 
     const subfolders = folderName === undefined ? [] : parseSubfoldersFromFolderFileURL(href)
-    const folderArchiveURL = this.getFolderArchiveURLOfFile(placeOnPage, href)
-    const section = this.getSectionName(placeOnPage)
-    const sectionIndex = this.getSectionIndex(section, placeOnPage, href)
+    const folderArchiveURL = this.getFolderArchiveURLOfFile(node, href)
+    const section = this.getSectionName(node)
+    const sectionIndex = this.getSectionIndex(section, node, href)
     const name = parser.parseFileNameFromPluginFileURL(href)
     const resource: FileResource = {
       href,
@@ -427,33 +394,6 @@ abstract class MoodlePage {
     }
   }
 
-  private async loadPageBeforeScripts(): Promise<Document | undefined> {
-    try {
-      return await this.storage?.fetchDocument?.(this.link)
-    } catch (error) {
-      logger.debug({ error }, `Could not load the closed subfolders of ${this.link}`)
-      return undefined
-    }
-  }
-
-  /**
-   * Version 1.59 listed a folder on the course page as its ZIP file. It did not list files in
-   * closed subfolders, but they were part of that ZIP file. So the files in subfolders are not
-   * new for a student who has seen it.
-   */
-  private addFilesSeenAsFolderArchive(stored: CourseData): CourseData {
-    const seenHrefs = new Set(stored.seenResources)
-    const filesSeenAsFolderArchive = this.resources.filter(({ subfolders, folderArchiveURL }) => {
-      const wasFolderArchiveSeen = folderArchiveURL !== undefined && seenHrefs.has(folderArchiveURL)
-      return wasFolderArchiveSeen && subfolders !== undefined
-    })
-    if (filesSeenAsFolderArchive.length === 0) {
-      return stored
-    }
-
-    return markResourcesAsSeen(stored, [], filesSeenAsFolderArchive)
-  }
-
   async scan(storage: PageStorage = chromePageStorage): Promise<void> {
     const storedPageData = await storage.getPageData(this.link)
 
@@ -469,14 +409,6 @@ abstract class MoodlePage {
     }
 
     this.sectionNumbering = await storage.getSectionNumbering()
-    this.storage = storage
-    this.pageBeforeScripts = undefined
-    if (hasClosedSubfolder(this.mainHTML)) {
-      // Loaded before the detection, because the popup can ask for the resources at any time
-      // and the detection starts with an empty list
-      this.pageBeforeScripts = this.loadPageBeforeScripts()
-      await this.pageBeforeScripts
-    }
     await this.beforeDetection(storage)
     await this.detectResourcesAndActivities(await storage.getOptions())
     await this.afterDetection(storage)
@@ -489,8 +421,7 @@ abstract class MoodlePage {
       }
     }
 
-    const knownPageData = storedPageData && this.addFilesSeenAsFolderArchive(storedPageData)
-    const { resources, activities, data } = applyTracking(this, knownPageData, this.options)
+    const { resources, activities, data } = applyTracking(this, storedPageData, this.options)
     this.resources = resources
     this.activities = activities
 
