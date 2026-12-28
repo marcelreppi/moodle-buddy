@@ -12,13 +12,16 @@ import {
 
 import { getMoodleDiagnostics } from "./moodleDiagnostics"
 import { COMMANDS } from "./constants"
+import logger from "./logger"
+import { getPageStructureKey, needsPageSample } from "./pageSamples"
+import { createPageSkeleton } from "./pageSkeleton"
 import { storeUpdateCountOfPage, storeUpdateCounts } from "./updateCounts"
 import { browserName } from "detect-browser"
 import MoodlePage from "@/models/MoodlePage"
 import { countUpdates } from "../tracking/tracking"
 
-export const isDev = process.env.NODE_ENV !== "production"
-export const isDebug = process.env.NODE_ENV === "debug"
+// The logger needs these too and must not import this file, which imports the logger
+export { isDebug, isDev } from "./environment"
 
 export function sendEvent(
   event: string,
@@ -44,16 +47,25 @@ export function sendLog(logData: LogPayloadData, page = document): void {
   }
 }
 
-export function sendPageData(page: SupportedPage) {
-  const pageData: PagePayloadData = {
-    page,
-    content: document.querySelector("html")?.outerHTML || "",
-    url: location.href,
+/** Sends how the page is built, without its texts, file names and IDs. */
+export function sendPageData(page: SupportedPage, structureKey?: string): void {
+  try {
+    const pageData: PagePayloadData = { page, ...createPageSkeleton(document, location.href) }
+    chrome.runtime.sendMessage({
+      command: COMMANDS.PAGE_DATA,
+      pageData,
+      structureKey,
+    } satisfies PageDataMessage)
+  } catch (error) {
+    logger.error(error)
   }
-  chrome.runtime.sendMessage({
-    command: COMMANDS.PAGE_DATA,
-    pageData,
-  } satisfies PageDataMessage)
+}
+
+export async function sendPageSample(page: SupportedPage): Promise<void> {
+  const structureKey = getPageStructureKey(document, location.origin, page)
+  if (await needsPageSample(structureKey)) {
+    sendPageData(page, structureKey)
+  }
 }
 
 export async function getActiveTab(): Promise<chrome.tabs.Tab | undefined> {

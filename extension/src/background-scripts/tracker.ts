@@ -18,6 +18,7 @@ import {
   isFirefoxExtension,
 } from "@shared/firefoxDataConsent"
 import logger from "@shared/logger"
+import { countPageSample } from "@shared/pageSamples"
 import { toTechnicalEvent, toTechnicalLog } from "./technicalPayload"
 
 const FEEDBACK_PATH = "/feedback"
@@ -45,7 +46,8 @@ function isSendingAllowedByOptions(
   return pathExceptions.includes(path)
 }
 
-async function sendToLambda(path: string, payload: AdditionalPayloadData) {
+/** Returns whether the user allows to send the data. */
+async function sendToLambda(path: string, payload: AdditionalPayloadData): Promise<boolean> {
   const { options, browserId } = (await chrome.storage.local.get([
     "options",
     "browserId",
@@ -54,7 +56,7 @@ async function sendToLambda(path: string, payload: AdditionalPayloadData) {
   const isSendingAllowed = isFirefoxExtension()
     ? await isSendingAllowedInFirefox(path)
     : isSendingAllowedByOptions(path, payload, options)
-  if (!isSendingAllowed) return
+  if (!isSendingAllowed) return false
 
   const requestBody: Payload = {
     ...payload,
@@ -83,6 +85,7 @@ async function sendToLambda(path: string, payload: AdditionalPayloadData) {
       }, 5000)
     }
   }
+  return true
 }
 
 export async function sendEvent(
@@ -104,10 +107,13 @@ export async function sendDownloadData(data: DownloadPayloadData): Promise<void>
   sendToLambda("/download", data)
 }
 
-export async function sendPageData(payload: PagePayloadData): Promise<void> {
+export async function sendPageData(payload: PagePayloadData, structureKey?: string): Promise<void> {
   if (isDev || isFirefoxExtension()) return
 
-  sendToLambda("/page", payload)
+  const isSent = await sendToLambda("/page", payload)
+  if (isSent && structureKey !== undefined) {
+    await countPageSample(structureKey)
+  }
 }
 
 export async function sendFeedback(payload: FeedbackPayloadData): Promise<void> {

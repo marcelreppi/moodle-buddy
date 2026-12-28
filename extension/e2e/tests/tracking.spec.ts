@@ -63,7 +63,15 @@ test("sends usage data to the backend of the test build only", async ({ extensio
 
   // Opening the popup sends one page report
   const pageReport = moodle.backendCalls.find((c) => c.path === "/page")?.payload
-  expect(pageReport).toMatchObject({ page: "course", url: `${MOODLE_ORIGIN}${COURSE}`, dev: false })
+  expect(pageReport).toMatchObject({
+    page: "course",
+    url: `${MOODLE_ORIGIN}/course/view.php?id=100001`,
+    dev: false,
+  })
+  // It shows how the page is built, but not what it says
+  expect(pageReport?.content).toContain('id="region-main"')
+  expect(pageReport?.content).toContain(`${MOODLE_ORIGIN}/mod/resource/view.php?id=`)
+  expect(pageReport?.content).not.toMatch(/marine|biology|syllabus|lecture|plankton|reef/i)
 
   const download = moodle.backendCalls.find((c) => c.path === "/download")?.payload
   expect(download).toMatchObject({ fileCount: 8, errorCount: 0, interruptCount: 0 })

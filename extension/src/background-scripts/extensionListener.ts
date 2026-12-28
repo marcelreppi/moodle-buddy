@@ -208,8 +208,8 @@ chrome.runtime.onMessage.addListener(
         sendEvent(event, saveURL, eventData)
         break
       case COMMANDS.PAGE_DATA:
-        const { pageData } = message as PageDataMessage
-        sendPageData(pageData)
+        const { pageData, structureKey } = message as PageDataMessage
+        sendPageData(pageData, structureKey)
         break
       case COMMANDS.FEEDBACK:
         const { feedbackData } = message as FeedbackMessage

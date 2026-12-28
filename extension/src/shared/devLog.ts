@@ -1,4 +1,4 @@
-import { isDev } from "./helpers"
+import { isDev } from "./environment"
 
 export interface DevLogEntry {
   loggedAtMillis: number

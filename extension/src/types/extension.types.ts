@@ -66,6 +66,8 @@ export interface ExtensionStorage {
   backgroundScanNeedsLogin?: boolean
   // Only in Firefox, missing until the user makes a choice in Moodle Buddy
   firefoxUsageDataChoice?: UsageDataChoice
+  // How many page structures were sent, missing until the first one
+  pageSampleCounts?: Record<string, number>
 }
 
 export type SupportedPage = "course" | "activity" | "folder" | "dashboard" | "videoservice"

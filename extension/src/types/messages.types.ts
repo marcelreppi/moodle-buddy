@@ -25,6 +25,8 @@ export interface EventMessage extends Message {
 export interface PageDataMessage extends Message {
   command: typeof COMMANDS.PAGE_DATA
   pageData: PagePayloadData
+  // Missing for a page that is sent because of an error
+  structureKey?: string
 }
 
 export interface FeedbackMessage extends Message {

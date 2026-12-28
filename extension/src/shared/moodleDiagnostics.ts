@@ -11,7 +11,7 @@ const BOOTSTRAP_5_USER_MENU = '.usermenu [data-bs-toggle="dropdown"]'
 type MoodleConfig = Record<string, unknown>
 type MoodleGeneration = MoodleDiagnostics["moodleGeneration"]
 
-function parseConfig(page: Document): MoodleConfig | undefined {
+export function parseMoodleConfig(page: Document): MoodleConfig | undefined {
   for (const script of page.querySelectorAll(INLINE_HEAD_SCRIPTS)) {
     const assignment = script.textContent?.match(CONFIG_ASSIGNMENT)
     if (!assignment) continue
@@ -55,7 +55,7 @@ function estimateGeneration(page: Document, config: MoodleConfig): MoodleGenerat
   return estimateBootstrap4Generation(config)
 }
 
-function getPluginName(value: unknown): string | undefined {
+export function getPluginName(value: unknown): string | undefined {
   if (typeof value === "string" && PLUGIN_NAME.test(value)) return value
   return undefined
 }
@@ -74,7 +74,7 @@ function getCourseFormat(page: Document): string | undefined {
  * must never depend on it.
  */
 export function getMoodleDiagnostics(page: Document): MoodleDiagnostics {
-  const config = parseConfig(page)
+  const config = parseMoodleConfig(page)
   return {
     moodleGeneration: config && estimateGeneration(page, config),
     moodleTheme: getPluginName(config?.theme),
