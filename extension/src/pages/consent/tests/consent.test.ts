@@ -38,12 +38,15 @@ async function waitForPendingWork() {
 }
 
 describe("consent page", () => {
-  it.each([USAGE_DATA_CHOICE.WITH_BROWSER_ID, USAGE_DATA_CHOICE.WITHOUT_BROWSER_ID])(
+  it.each([
+    [USAGE_DATA_CHOICE.WITH_BROWSER_ID, "allow-tracking"],
+    [USAGE_DATA_CHOICE.WITHOUT_BROWSER_ID, "allow-tracking-without-browser-id"],
+  ])(
     "reports that the user allows usage data after the choice is saved: %s",
-    async (choice) => {
+    async (choice, expectedEvent) => {
       await choose(choice, { isAccepted: true })
 
-      expect(sendEvent).toHaveBeenCalledExactlyOnceWith("allow-tracking", false)
+      expect(sendEvent).toHaveBeenCalledExactlyOnceWith(expectedEvent, false)
       const [savedAt] = vi.mocked(chrome.storage.local.set).mock.invocationCallOrder
       const [sentAt] = vi.mocked(sendEvent).mock.invocationCallOrder
       expect(savedAt).toBeLessThan(sentAt)

@@ -13,6 +13,11 @@ const SAVED_CHOICE_TEXTS: Record<UsageDataChoice, string> = {
   [USAGE_DATA_CHOICE.NOTHING]: "Moodle Buddy does not send usage data.",
 }
 
+const CONSENT_EVENTS: Partial<Record<UsageDataChoice, string>> = {
+  [USAGE_DATA_CHOICE.WITH_BROWSER_ID]: "allow-tracking",
+  [USAGE_DATA_CHOICE.WITHOUT_BROWSER_ID]: "allow-tracking-without-browser-id",
+}
+
 function showSavedChoice(choice: UsageDataChoice): void {
   document.querySelector<HTMLElement>("#question")!.hidden = true
   document.querySelector<HTMLElement>("#saved")!.hidden = false
@@ -27,8 +32,9 @@ async function init(): Promise<void> {
       const choice = button.dataset.choice as UsageDataChoice
       const savedChoice = await saveUsageDataChoice(choice, canFirefoxAsk)
       showSavedChoice(savedChoice)
-      if (savedChoice !== USAGE_DATA_CHOICE.NOTHING) {
-        await sendEvent("allow-tracking", false)
+      const consentEvent = CONSENT_EVENTS[savedChoice]
+      if (consentEvent) {
+        await sendEvent(consentEvent, false)
       }
     })
   })
