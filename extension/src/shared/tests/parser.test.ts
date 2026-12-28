@@ -66,6 +66,7 @@ describe("parseFileNameFromPluginFileURL", () => {
   it("keeps a name that cannot be decoded", () => {
     expect(parseFileNameFromPluginFileURL(`${folder}/50%.pdf`)).toBe("50%.pdf")
     expect(parseFileNameFromPluginFileURL(`${folder}/%DCbung.pdf`)).toBe("%DCbung.pdf")
+    expect(parseFileNameFromPluginFileURL(`${folder}/%DCbung%231.pdf`)).toBe("%DCbung%231.pdf")
   })
 })
 
