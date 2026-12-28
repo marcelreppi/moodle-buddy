@@ -155,6 +155,7 @@ async function scanOverviewCourses(links: string[], signal: AbortSignal): Promis
   if (signal.aborted) return
   if (updateCounts === undefined) {
     void addDevLogEntry("Scan finished without a course that could be read")
+    await removeLoginWarning()
     return
   }
   const nUpdates = await storeUpdateCounts(updateCounts)

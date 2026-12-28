@@ -12,6 +12,8 @@ const BROWSER_PAGE = "chrome://version"
 const LOGIN_REQUIRED_BADGE = "!"
 const WARNING_BADGE_COLOR = [253, 230, 138, 255]
 const DEFAULT_BADGE_COLOR = [85, 85, 85, 255]
+const SUPPORTED_ACTIVITY_PAGE = "/mod/assign/view.php?id=1006"
+const ENROLMENT_PATH = "/enrol/index.php"
 
 async function watchDashboardCourses(extension: Extension): Promise<void> {
   const dashboard = await extension.openMoodlePage("/my/")
@@ -181,6 +183,28 @@ test.describe("expired Moodle session", () => {
     const popup = await extension.openPopup(page)
     await expect(popup.unsupportedView).toBeVisible()
     await expect(popup.backgroundScanLoginHint).toBeHidden()
+  })
+
+  test("removes the warning when the student can no longer open any known course", async ({
+    extension,
+    moodle,
+  }) => {
+    const website = await extension.context.newPage()
+    await website.goto(EXTERNAL_ORIGIN)
+    await expect.poll(() => extension.badgeText()).toBe(LOGIN_REQUIRED_BADGE)
+
+    // The student logs in after the semester has ended and was removed from all courses
+    moodle.loggedOut = false
+    moodle.override(COURSE_PATH, { redirect: `${MOODLE_ORIGIN}${ENROLMENT_PATH}` })
+    moodle.override(ENROLMENT_PATH, { file: "profile.html" })
+    const activity = await extension.openMoodlePage(SUPPORTED_ACTIVITY_PAGE)
+    await expect.poll(async () => (await extension.storage()).backgroundScanNeedsLogin).toBe(false)
+
+    // The next page must not start another scan
+    const courseRequests = moodle.requestsTo(COURSE_PATH).length
+    await extension.reload(activity)
+    await activity.waitForTimeout(1500)
+    expect(moodle.requestsTo(COURSE_PATH)).toHaveLength(courseRequests)
   })
 
   test("removes the warning when background scanning is switched off", async ({ extension }) => {
