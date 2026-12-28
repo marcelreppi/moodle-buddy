@@ -4,7 +4,7 @@ import path from "node:path"
 
 import { test as base, chromium, expect, type BrowserContext, type Page } from "@playwright/test"
 
-import { Extension } from "./extension"
+import { Extension, openControlPage } from "./extension"
 import { FakeMoodle } from "./fakeMoodle"
 import { loadSite, usesDefaultFixtures, type Site } from "./site"
 
@@ -15,7 +15,9 @@ interface Fixtures {
   site: Site
   /** Fake Moodle, fake website and fake backend that the browser of this test talks to */
   moodle: FakeMoodle
-  /** Chromium with the test build of the extension installed */
+  /** Directory of the extension to install. A test that changes the extension needs its own copy. */
+  extensionDir: string
+  /** Chromium with the extension installed */
   context: BrowserContext
   extension: Extension
   /** Fails the test when a popup threw an error. Tests that provoke errors can switch it off. */
@@ -69,7 +71,15 @@ export const test = base.extend<Fixtures>({
 
   hostRules: [[], { option: true }],
 
-  context: async ({ moodle, headless, hostRules, deviceScaleFactor }, use, testInfo) => {
+  extensionDir: async ({}, use) => {
+    await use(EXTENSION_DIR)
+  },
+
+  context: async (
+    { moodle, headless, hostRules, deviceScaleFactor, extensionDir },
+    use,
+    testInfo
+  ) => {
     const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "moodle-buddy-e2e-"))
     const downloadsDir = testInfo.outputPath("downloads")
     fs.mkdirSync(downloadsDir, { recursive: true })
@@ -90,8 +100,10 @@ export const test = base.extend<Fixtures>({
       deviceScaleFactor,
       headless,
       args: [
-        `--disable-extensions-except=${EXTENSION_DIR}`,
-        `--load-extension=${EXTENSION_DIR}`,
+        `--disable-extensions-except=${extensionDir}`,
+        `--load-extension=${extensionDir}`,
+        // Lets a test replace the installed extension with a newer version
+        "--enable-unsafe-extension-debugging",
         // Every other host name leads to the fake server of this test. Nothing reaches the
         // internet. The first rule that matches a host wins.
         `--host-resolver-rules=${[...hostRules, `MAP * 127.0.0.1:${moodle.port}`].join(", ")}`,
@@ -117,15 +129,7 @@ export const test = base.extend<Fixtures>({
       context.serviceWorkers()[0] ?? (await context.waitForEvent("serviceworker"))
     const extensionId = new URL(serviceWorker.url()).host
 
-    const controlPage = context.pages()[0]
-    await controlPage.addInitScript(() => {
-      const messages: unknown[] = []
-      ;(window as any).__mbMessages = messages
-      chrome.runtime.onMessage.addListener((message) => {
-        messages.push(message)
-      })
-    })
-    await controlPage.goto(`chrome-extension://${extensionId}/pages/legal/legal.html`)
+    const controlPage = await openControlPage(context.pages()[0], extensionId)
 
     // On installation the extension fills its storage and opens a page of its website
     await expect

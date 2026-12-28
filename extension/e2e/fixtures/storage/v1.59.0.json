@@ -1,0 +1,87 @@
+{
+  "browserId": "eff325a2-fd8c-4d9d-ac88-94628b171279",
+  "courseData": {
+    "http://moodle.test/course/view.php?id=101": {
+      "lastModifiedHeaders": {},
+      "newActivities": [],
+      "newResources": [],
+      "seenActivities": [
+        "http://moodle.test/mod/forum/view.php?id=1001",
+        "http://moodle.test/mod/assign/view.php?id=1006",
+        "http://moodle.test/mod/quiz/view.php?id=1012",
+        "http://moodle.test/mod/page/view.php?id=1013"
+      ],
+      "seenResources": [
+        "http://moodle.test/mod/resource/view.php?id=1002",
+        "http://moodle.test/mod/resource/view.php?id=1003",
+        "http://moodle.test/mod/resource/view.php?id=1004",
+        "http://moodle.test/mod/folder/view.php?id=1005",
+        "http://moodle.test/mod/url/view.php?id=1007",
+        "http://moodle.test/mod/resource/view.php?id=1010",
+        "http://moodle.test/pluginfile.php/6008/mod_label/intro/field-guide.pdf",
+        "http://moodle.test/pluginfile.php/6014/mod_label/intro/reef-dive.mp4"
+      ]
+    },
+    "http://moodle.test/course/view.php?id=102": {
+      "lastModifiedHeaders": {},
+      "newActivities": [],
+      "newResources": ["http://moodle.test/mod/resource/view.php?id=1024"],
+      "seenActivities": [
+        "http://moodle.test/mod/forum/view.php?id=1020",
+        "http://moodle.test/mod/assign/view.php?id=1023"
+      ],
+      "seenResources": [
+        "http://moodle.test/mod/resource/view.php?id=1021",
+        "http://moodle.test/mod/resource/view.php?id=1022"
+      ]
+    },
+    "http://moodle.test/course/view.php?id=103": {
+      "lastModifiedHeaders": {},
+      "newActivities": [],
+      "newResources": [],
+      "seenActivities": ["http://moodle.test/mod/forum/view.php?id=1030"],
+      "seenResources": []
+    }
+  },
+  "lastBackgroundScanMillis": 1764547200000,
+  "nUpdates": 1,
+  "options": {
+    "alwaysShowDetails": false,
+    "autoSetMoodleURL": true,
+    "backgroundScanInterval": 45,
+    "customSelectorCourseName": "",
+    "customSelectorCourseShortcut": "",
+    "customSelectorSectionElement": "",
+    "customSelectorSectionName": "",
+    "defaultMoodleURL": "http://moodle.test/my",
+    "detectFileUpdates": false,
+    "disableInteractionTracking": false,
+    "downloadFolderAsZip": true,
+    "enableBackgroundScanning": true,
+    "folderStructure": "CourseSectionFile",
+    "includeAudio": true,
+    "includeImage": false,
+    "includeVideo": true,
+    "maxConcurrentDownloads": 100,
+    "maxCoursesOnDashboardPage": 100,
+    "onlyNewResources": true,
+    "prependCourseNameToFileName": false,
+    "prependCourseShortcutToFileName": false,
+    "prependFileIndexToFileName": false,
+    "prependLastModifiedToFileName": false,
+    "prependSectionIndexToFileName": false,
+    "prependSectionIndexToFolderName": true,
+    "prependSectionToFileName": false,
+    "saveToMoodleFolder": false,
+    "showDownloadOptions": false,
+    "useMoodleFileName": true
+  },
+  "overviewCourseLinks": [
+    "http://moodle.test/course/view.php?id=101",
+    "http://moodle.test/course/view.php?id=102",
+    "http://moodle.test/course/view.php?id=103"
+  ],
+  "rateHintLevel": 1,
+  "totalDownloadedFiles": 8,
+  "userHasRated": false
+}
