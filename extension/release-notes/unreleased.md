@@ -9,6 +9,7 @@
 ## Fixed
 
 - Fixed an error that kept Moodle Buddy from showing any files of a page when the address of a single file on it was written incorrectly, for example with a `%` that is not part of a character code.
+- Emptying a number field in the options, such as "Maximum concurrent downloads", no longer stops all downloads.
 - "All", "Files" and "Folders" in the detailed selection now select only the files that are listed. After a search they also selected files that the search had hidden, so more was downloaded than shown.
 - The detailed selection now also lists updated files when you choose to download only new or updated resources. Before, it listed only the new ones.
 - A click in the detailed selection now selects the file even when the mouse moves a little during the click.

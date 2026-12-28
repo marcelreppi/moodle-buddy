@@ -3,11 +3,38 @@ import { validURLRegex } from "@shared/regexHelpers"
 import { COMMANDS } from "@shared/constants"
 import { isFirefoxExtension } from "@shared/firefoxDataConsent"
 import { FIREFOX_CHOICE_INPUT_NAME, showFirefoxUsageData } from "./firefoxUsageData"
+import defaultExtensionOptions from "@shared/defaultExtensionOptions"
 
 const OPTION_INPUTS_SELECTOR = `input:not([name="${FIREFOX_CHOICE_INPUT_NAME}"])`
 const REPORT_DELAY_MILLIS = 500
 
 let lastReportedOptions: ExtensionOptions
+
+const lastUsableNumbers = new Map<string, number>()
+
+function rememberStoredNumber(option: string, storedValue: unknown) {
+  const isUsable = Number.isInteger(storedValue) && Number(storedValue) > 0
+  lastUsableNumbers.set(option, isUsable ? Number(storedValue) : defaultExtensionOptions[option])
+}
+
+// A field that is empty or below its minimum would leave the extension without a limit it can
+// work with: no download would ever start. It keeps the last usable number.
+function getUsableNumber(input: HTMLInputElement): number {
+  const enteredNumber = input.valueAsNumber
+  const isUsable = Number.isInteger(enteredNumber) && enteredNumber >= Number(input.min)
+  if (isUsable) {
+    lastUsableNumbers.set(input.id, enteredNumber)
+  }
+  return lastUsableNumbers.get(input.id) ?? defaultExtensionOptions[input.id]
+}
+
+/** Shows the number that is in use once the student has left the field. */
+function showUsableNumber(e: Event) {
+  const input = e.target as HTMLInputElement
+  if (input.type === "number") {
+    input.value = String(getUsableNumber(input))
+  }
+}
 
 async function restore() {
   chrome.storage.local.get("options").then((storage) => {
@@ -21,6 +48,10 @@ async function restore() {
           break
         case "radio":
           input.checked = input.value === options[input.name]
+          break
+        case "number":
+          input.value = String(options[input.id])
+          rememberStoredNumber(input.id, options[input.id])
           break
         default:
           input.value = options[input.id] as string
@@ -73,7 +104,7 @@ async function save(e: Event) {
         updatedOptions[input.id] = input.checked
         break
       case "number":
-        updatedOptions[input.id] = parseFloat(input.value)
+        updatedOptions[input.id] = getUsableNumber(input)
         break
       case "radio":
         if (input.checked) {
@@ -130,5 +161,6 @@ if (isFirefoxExtension()) {
   document.addEventListener("DOMContentLoaded", showFirefoxUsageData)
 }
 document.addEventListener("input", save)
+document.addEventListener("change", showUsableNumber)
 document.getElementById("defaultMoodleURL")?.addEventListener("input", checkURL)
 document.getElementById("clear-button")?.addEventListener("click", clearCourseData)
