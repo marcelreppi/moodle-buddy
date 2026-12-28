@@ -187,6 +187,5 @@ export interface BackgroundCourseScanMessage extends Message {
 
 export interface BackgroundCourseScanResultMessage extends Message {
   command: typeof COMMANDS.BG_COURSE_SCAN_RESULT
-  href: string
   nUpdates: number
 }

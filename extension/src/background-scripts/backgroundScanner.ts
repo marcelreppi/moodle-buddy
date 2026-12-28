@@ -16,11 +16,9 @@ import { storeUpdateCounts } from "@shared/updateCounts"
 import { setBadgeText } from "./helpers"
 
 const MILLISECONDS_PER_MINUTE = 60_000
-const RESULT_POLL_INTERVAL_MS = 1000
-const MAX_RESULT_POLLS = 100
+const MAX_WAIT_FOR_SCANS_MS = 100_000
 const WEB_PAGE_URL_PATTERNS = ["http://*/*", "https://*/*"]
 
-const courseUpdates = new Map<string, number | undefined>()
 let activeScan: AbortController | undefined
 
 function getShortLink(link: string): string {
@@ -76,46 +74,55 @@ async function getWebPageTabIds(): Promise<number[]> {
     .filter((tabId) => tabId !== undefined)
 }
 
-async function wasDeliveredToTab(
+/**
+ * Lets the content script of a tab read a course. The connection ends without an answer when the
+ * tab has no running content script, or when it is closed or shows another page in the meantime.
+ */
+function scanCourseInTab(
   tabId: number,
   message: BackgroundCourseScanMessage
-): Promise<boolean> {
-  try {
-    await chrome.tabs.sendMessage(tabId, message)
-    return true
-  } catch {
-    // Tabs opened before the extension was installed or updated have no running content script
-    return false
-  }
+): Promise<BackgroundCourseScanResultMessage | undefined> {
+  return new Promise((resolve) => {
+    const port = chrome.tabs.connect(tabId, { name: COMMANDS.BG_COURSE_SCAN })
+    port.onMessage.addListener((result: BackgroundCourseScanResultMessage) => resolve(result))
+    port.onDisconnect.addListener(() => {
+      // The browser reports an error that nobody has read
+      void chrome.runtime.lastError
+      resolve(undefined)
+    })
+    port.postMessage(message)
+  })
 }
 
-async function requestCourseScan(href: string, html: string, signal: AbortSignal): Promise<void> {
+async function scanCourse(
+  href: string,
+  html: string,
+  updateCounts: UpdateCountByCourseLink,
+  signal: AbortSignal
+): Promise<void> {
   const message: BackgroundCourseScanMessage = { command: COMMANDS.BG_COURSE_SCAN, href, html }
-  const tabIds = await getWebPageTabIds()
-
-  courseUpdates.set(href, undefined)
-  for (const tabId of tabIds) {
+  for (const tabId of await getWebPageTabIds()) {
     if (signal.aborted) return
-    if (await wasDeliveredToTab(tabId, message)) {
-      void addDevLogEntry(`${getShortLink(href)}: loaded, reading it in tab ${tabId}`)
+    const result = await scanCourseInTab(tabId, message)
+    if (result) {
+      updateCounts[href] = result.nUpdates
+      void addDevLogEntry(`${getShortLink(href)}: scanned, updates: ${result.nUpdates}`)
       return
     }
   }
 
-  courseUpdates.delete(href)
   void addDevLogEntry(`${getShortLink(href)}: skipped, no open web page could read it`)
 }
 
-async function getUpdateCounts(signal: AbortSignal): Promise<UpdateCountByCourseLink | undefined> {
-  for (let poll = 0; poll < MAX_RESULT_POLLS; poll++) {
-    if (signal.aborted) return
-    if (![...courseUpdates.values()].includes(undefined)) break
-    await new Promise((resolve) => setTimeout(resolve, RESULT_POLL_INTERVAL_MS))
-  }
-
-  const scannedCourses = [...courseUpdates].filter(([, updateCount]) => updateCount !== undefined)
-  if (scannedCourses.length === 0) return
-  return Object.fromEntries(scannedCourses) as UpdateCountByCourseLink
+/** A tab that the browser has frozen neither answers nor ends the connection. */
+async function waitForScans(scans: Promise<void>[], signal: AbortSignal): Promise<void> {
+  let timeout: ReturnType<typeof setTimeout> | undefined
+  const end = new Promise<void>((resolve) => {
+    timeout = setTimeout(resolve, MAX_WAIT_FOR_SCANS_MS)
+    signal.addEventListener("abort", () => resolve())
+  })
+  await Promise.race([Promise.all(scans), end])
+  clearTimeout(timeout)
 }
 
 function getMissingLoginReason(
@@ -130,6 +137,8 @@ function getMissingLoginReason(
 }
 
 async function scanOverviewCourses(links: string[], signal: AbortSignal): Promise<void> {
+  const updateCounts: UpdateCountByCourseLink = {}
+  const scans: Promise<void>[] = []
   for (const link of links) {
     const response = await fetch(link, { signal })
     const html = await response.text()
@@ -144,7 +153,7 @@ async function scanOverviewCourses(links: string[], signal: AbortSignal): Promis
 
     const isCoursePage = response.ok && response.url === link
     if (isCoursePage) {
-      await requestCourseScan(link, html, signal)
+      scans.push(scanCourse(link, html, updateCounts, signal))
     } else {
       void addDevLogEntry(
         `${getShortLink(link)}: skipped, got status ${response.status} from ${response.url}`
@@ -152,9 +161,9 @@ async function scanOverviewCourses(links: string[], signal: AbortSignal): Promis
     }
   }
 
-  const updateCounts = await getUpdateCounts(signal)
+  await waitForScans(scans, signal)
   if (signal.aborted) return
-  if (updateCounts === undefined) {
+  if (Object.keys(updateCounts).length === 0) {
     void addDevLogEntry("Scan finished without a course that could be read")
     await removeLoginWarning()
     return
@@ -222,7 +231,6 @@ async function startBackgroundScan(trigger: ScanTrigger): Promise<void> {
       void addDevLogEntry(`Scan failed: ${error}`)
     }
   } finally {
-    courseUpdates.clear()
     activeScan = undefined
   }
 }
@@ -233,11 +241,5 @@ chrome.runtime.onMessage.addListener((message: Message) => {
     case COMMANDS.BACKGROUND_SCAN:
       void startBackgroundScan(message as ScanTrigger)
       break
-    case COMMANDS.BG_COURSE_SCAN_RESULT:
-      const { href, nUpdates } = message as BackgroundCourseScanResultMessage
-      if (courseUpdates.has(href)) {
-        courseUpdates.set(href, nUpdates)
-        void addDevLogEntry(`${getShortLink(href)}: scanned, updates: ${nUpdates}`)
-      }
   }
 })

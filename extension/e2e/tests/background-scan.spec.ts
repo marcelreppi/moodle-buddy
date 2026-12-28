@@ -102,6 +102,34 @@ test("shows the result of a background scan in a popup that is already open", as
   await expect(updateCount).toBeVisible()
 })
 
+test("reads the courses in another tab when the first one is closed meanwhile", async ({
+  extension,
+  moodle,
+}) => {
+  await watchDashboardCourses(extension)
+  moodle.override(`${COURSE_PATH}?id=102`, { file: "course-102.update.html" })
+  await openWebsite(extension)
+  const busyWebsite = await openWebsite(extension)
+  await busyWebsite.bringToFront()
+
+  // The tab gets the courses but is closed before it can read them
+  const courseRequests = moodle.requestsTo(COURSE_PATH).length
+  const { overviewCourseLinks } = await extension.storage()
+  const isBusy = busyWebsite.evaluate(() => {
+    const end = Date.now() + 60_000
+    while (Date.now() < end);
+  })
+  isBusy.catch(() => {})
+  await extension.triggerBackgroundScan()
+  await expect
+    .poll(() => moodle.requestsTo(COURSE_PATH).length)
+    .toBe(courseRequests + overviewCourseLinks.length)
+  expect(await extension.badgeText()).toBe("")
+  await busyWebsite.close()
+
+  await expect.poll(() => extension.badgeText(), { timeout: SCAN_TIMEOUT_MS }).toBe("1")
+})
+
 test("stops requesting courses when scanning is disabled mid-scan", async ({
   extension,
   moodle,

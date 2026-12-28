@@ -9,7 +9,6 @@ const NO_BADGE = ""
 const KNOWN_UPDATES = 2
 const MISSING_COURSE_ID = 999_999
 const TIME_FOR_A_COURSE_REQUEST_MS = 2000
-const COURSE_SCAN_RESULT = "BG_COURSE_SCAN_RESULT"
 
 function courseLinksOf(realMoodle: RealMoodle): string[] {
   return Object.values(realMoodle.manifest.courses)
@@ -41,7 +40,7 @@ async function openWebsite(extension: Extension): Promise<Page> {
 }
 
 async function makeScanDue(extension: Extension): Promise<void> {
-  await extension.setStorage({ lastBackgroundScanMillis: 0 })
+  await extension.setStorage({ lastBackgroundScanMillis: 0, nUpdatesByCourseLink: {} })
 }
 
 async function waitForScan(extension: Extension, website: Page): Promise<void> {
@@ -52,8 +51,7 @@ async function waitForScan(extension: Extension, website: Page): Promise<void> {
 }
 
 async function scannedCourses(extension: Extension): Promise<string[]> {
-  const results = await extension.messages(COURSE_SCAN_RESULT)
-  return results.map((result) => result.href).sort()
+  return Object.keys((await extension.storage()).nUpdatesByCourseLink ?? {}).sort()
 }
 
 test.beforeEach(async ({ student, extension, realMoodle }) => {
