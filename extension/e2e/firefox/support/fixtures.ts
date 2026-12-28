@@ -40,6 +40,10 @@ export class FirefoxExtension {
     return this.firefox.openExtensionPage(`popup/index.html?tabId=${tabId}`)
   }
 
+  async openConsentPage(): Promise<FirefoxTab> {
+    return this.firefox.openExtensionPage("pages/consent/consent.html")
+  }
+
   private async getTabId(url: string): Promise<number> {
     const tabId = await this.controlPage.evaluate(async (tabUrl) => {
       const tabs = await chrome.tabs.query({})

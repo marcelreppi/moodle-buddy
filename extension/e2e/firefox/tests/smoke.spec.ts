@@ -53,7 +53,12 @@ test("scans a course and saves its files", async ({ extension, moodle }) => {
   })
 
   await test.step("usage data", async () => {
-    await expect.poll(() => moodle.trackedEvents()).toContain("install")
-    await expect.poll(() => moodle.backendCalls.map((call) => call.path)).toContain("/download")
+    expect(moodle.backendCalls).toEqual([])
+
+    const consentPage = await extension.openConsentPage()
+    await consentPage.clickButton("Send usage data")
+
+    await expect.poll(() => moodle.trackedEvents()).toEqual(["allow-tracking"])
+    expect(moodle.backendCalls).toHaveLength(1)
   })
 })

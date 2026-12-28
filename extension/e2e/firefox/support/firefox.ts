@@ -33,6 +33,8 @@ function getPreferences(extensionId: string, serverPort: number, downloadsDir: s
     "network.proxy.ssl_port": serverPort,
     "network.captive-portal-service.enabled": false,
     "network.connectivity-service.enabled": false,
+    // Grants the permissions the extension asks for without a dialog
+    "extensions.webextOptionalPermissionPrompts": false,
     "browser.download.folderList": DOWNLOAD_TO_CUSTOM_FOLDER,
     "browser.download.dir": downloadsDir,
   }
@@ -98,13 +100,30 @@ export class FirefoxTab {
     return this.evaluate(() => document.body.innerText)
   }
 
+  /** Clicks with the mouse: Firefox lets an extension ask for permissions only after a real click. */
   async clickButton(label: string): Promise<void> {
-    await this.evaluate((buttonLabel) => {
+    const position = await this.evaluate((buttonLabel) => {
       const buttons = [...document.querySelectorAll("button")]
       const button = buttons.find((candidate) => candidate.innerText.trim() === buttonLabel)
       if (button === undefined) throw new Error(`No button "${buttonLabel}"`)
-      button.click()
+      button.scrollIntoView({ block: "center" })
+      const { x, y, width, height } = button.getBoundingClientRect()
+      return { x: Math.round(x + width / 2), y: Math.round(y + height / 2) }
     }, label)
+    await this.bidi.send("input.performActions", {
+      context: this.context,
+      actions: [
+        {
+          type: "pointer",
+          id: "mouse",
+          actions: [
+            { type: "pointerMove", ...position },
+            { type: "pointerDown", button: 0 },
+            { type: "pointerUp", button: 0 },
+          ],
+        },
+      ],
+    })
   }
 }
 
