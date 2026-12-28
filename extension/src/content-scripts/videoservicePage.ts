@@ -17,6 +17,7 @@ import { COMMANDS } from "@shared/constants"
 import { FILE_TYPES } from "@shared/fileTypes"
 import { loadOptions } from "@shared/options"
 
+const MAX_WAIT_FOR_CANCELLED_VIDEO_MS = 30_000
 const PAGE_TYPE = "videoservice" satisfies SupportedPage
 
 let videoNodes: HTMLAnchorElement[] = []
@@ -116,6 +117,7 @@ async function getVideoResourceSrc(
     const videoNode = videoNodes.find((n) => n.href === videoResource.href)
     if (videoNode) {
       videoNode?.click()
+      const openedAt = Date.now()
 
       function attemptSrcParsing() {
         const videoURLSelector = getQuerySelector("videoservice", options)
@@ -123,7 +125,9 @@ async function getVideoResourceSrc(
         const backButton = document.querySelector<HTMLAnchorElement>("a[href$='browse']")
 
         const isLoading = videoElement === null || backButton === null
-        if (isLoading && !isCancelled()) {
+        // Its player could still appear and be mistaken for the one of the next video
+        const canGiveUp = isCancelled() && Date.now() - openedAt > MAX_WAIT_FOR_CANCELLED_VIDEO_MS
+        if (isLoading && !canGiveUp) {
           setTimeout(attemptSrcParsing, 2000)
           return
         }
