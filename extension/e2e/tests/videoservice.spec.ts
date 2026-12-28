@@ -21,4 +21,18 @@ test.describe("video service page", () => {
       ["Lecture 2: Coral reefs", "/mod/videoservice/view.php/cm/1070/video/502/view"],
     ])
   })
+
+  test("finds the videos by their type", async ({ extension }) => {
+    const page = await extension.openMoodlePage("/mod/videoservice/view.php/cm/1070/browse")
+    const popup = await extension.openPopup(page)
+    await popup.waitForScan()
+    await popup.openDetailedSelection()
+
+    await popup.searchField.fill("type:video")
+
+    expect(await popup.listedResourceTypes()).toEqual([
+      ["Lecture 1: Plankton", "Video - search with type:video"],
+      ["Lecture 2: Coral reefs", "Video - search with type:video"],
+    ])
+  })
 })
