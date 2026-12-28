@@ -357,8 +357,13 @@ test.describe("update detection for known files", () => {
     expect(resources.filter((r) => r.isNew)).toEqual([])
     await expect.poll(() => extension.badgeText(page)).toBe("1")
 
-    // Downloading the updated file settles the update
+    await popup.openDetailedSelection()
+    await popup.selectAllListedResources()
     await popup.onlyNewCheckbox.check()
+    expect((await popup.listedFiles()).map((file) => file.name)).toEqual(["Formula sheet"])
+    expect(await popup.isResourceSelected("Formula sheet")).toBe(true)
+
+    // Downloading the updated file settles the update
     await popup.download()
     await extension.expectDownloads(["Statistics Basics/Formula sheet.pdf"])
     await extension.reload(page)

@@ -99,11 +99,20 @@ const setFoldersSelected = () =>
       r.selected = downloadFolders.value
     }
   })
+// The filter only hides resources in the detailed selection. What stays listed stays selected.
+const deselectHiddenResources = () => {
+  if (!onlyNewResources.value) return
+  resources.value
+    .filter((resource) => !resource.isNew && !resource.isUpdated)
+    .forEach((resource) => (resource.selected = false))
+}
 watch(onlyNewResources, () => {
-  if (currentSelectionTab.value?.id === "simple") {
-    setCheckboxState()
+  if (currentSelectionTab.value?.id === "detailed") {
+    deselectHiddenResources()
+    return
   }
 
+  setCheckboxState()
   setFilesSelected()
   setFoldersSelected()
 })
