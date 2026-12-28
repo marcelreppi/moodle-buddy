@@ -28,4 +28,5 @@
 - Fixed wrong section names on Moodle 4.4 pages that show a single section. Files and activities were listed and saved under the course name instead of the title of their section. ([#71](https://github.com/marcelreppi/moodle-buddy/issues/71))
 - When you start a download while another course is still downloading, the popup now shows only the progress of the course you are looking at. "Cancel" stops only the download of that course.
 - Moodle Buddy now tells you when it could not check your courses for updates in the background because you were logged out. The extension icon shows a yellow `!` and the popup explains what to do. The warning disappears on your next visit to Moodle after logging in. If you do not want this hint, you can turn it off in the options. ([#62](https://github.com/marcelreppi/moodle-buddy/issues/62))
+- Fixed downloads in Firefox from Moodle sites that do not use HTTPS. Most files of a course failed there.
 - Opening a course no longer replaces the number of updates of all your courses with the number of that one course. ([#155](https://github.com/marcelreppi/moodle-buddy/issues/155))
