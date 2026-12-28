@@ -175,6 +175,156 @@ describe("MoodlePage", () => {
     })
   })
 
+  describe("folder with closed subfolders", () => {
+    afterEach(() => {
+      vi.unstubAllGlobals()
+    })
+
+    const origin = "https://moodle.example.edu"
+    const courseLink = `${origin}/course/view.php?id=42`
+    const folderFiles = `${origin}/pluginfile.php/27/mod_folder/content/0`
+    const folderArchiveURL = `${origin}/mod/folder/download_folder.php?id=13`
+    const options = { ...defaultExtensionOptions, downloadFolderAsZip: true }
+
+    const closedSubfolder = `
+      <table class="ygtvtable ygtvdepth1 ygtv-collapsed"><tbody><tr>
+        <td class="ygtvcell ygtvtp"><a href="#" class="ygtvspacer">&nbsp;</a></td>
+        <td class="ygtvcell ygtvcontent"><span class="fp-filename">Extra</span></td>
+      </tr></tbody></table>
+      <div class="ygtvchildren" style="display:none;"></div>
+    `
+    const subfolderBeforeScriptsRan = `
+      <ul><li>
+        <span class="fp-filename">Extra</span>
+        <ul><li><a href="${folderFiles}/Extra/handout-b.pdf">handout-b.pdf</a></li></ul>
+      </li></ul>
+    `
+
+    function courseDocument(folderTree: string): Document {
+      const { document } = parseHTML(`
+        <html><body><main id="region-main">
+          <li id="section-1" aria-label="Week 1"><ul>
+            <li id="module-13" class="activity folder modtype_folder">
+              <span class="fp-filename">Inline handouts</span>
+              <div class="filemanager">${folderTree}</div>
+              <form action="${origin}/mod/folder/download_folder.php">
+                <input name="id" value="13" />
+              </form>
+            </li>
+          </ul></li>
+        </main></body></html>
+      `)
+      return document as unknown as Document
+    }
+
+    it("lists the files that Moodle leaves out until the subfolder is opened", async () => {
+      const page = new TestPage(courseLink, courseDocument(closedSubfolder), options)
+      const documents = { [courseLink]: courseDocument(subfolderBeforeScriptsRan) }
+
+      await page.scan(createMemoryPageStorage({ options, documents }))
+
+      expect(page.resources).toEqual([
+        expect.objectContaining({
+          name: "handout-b.pdf",
+          section: "Week 1",
+          partOfFolder: "Inline handouts",
+          subfolders: ["Extra"],
+          folderArchiveURL,
+        }),
+      ])
+    })
+
+    it("lists all files when Moodle draws the folder during the scan", async () => {
+      const document = courseDocument(subfolderBeforeScriptsRan)
+      const documents = { [courseLink]: courseDocument(subfolderBeforeScriptsRan) }
+      const storage = createMemoryPageStorage({ options, documents })
+      storage.getOptions = async () => {
+        const folder = document.querySelector(".filemanager")
+        if (folder) folder.innerHTML = closedSubfolder
+        return options
+      }
+
+      const page = new TestPage(courseLink, document, options)
+      await page.scan(storage)
+
+      expect(page.resources.map((resource) => resource.name)).toEqual(["handout-b.pdf"])
+    })
+
+    it("keeps the list of files complete while a later scan loads the page", async () => {
+      const page = new TestPage(courseLink, courseDocument(closedSubfolder), options)
+      const storage = createMemoryPageStorage({ options })
+      const listedDuringLoad: number[] = []
+      storage.fetchDocument = async () => {
+        listedDuringLoad.push(page.resources.length)
+        return courseDocument(subfolderBeforeScriptsRan)
+      }
+
+      await page.scan(storage)
+      await page.scan(storage)
+
+      expect(listedDuringLoad).toEqual([0, 1])
+    })
+
+    it("does not announce the files as new after the student opens the subfolder", async () => {
+      const storage = createMemoryPageStorage({
+        options,
+        documents: { [courseLink]: courseDocument(subfolderBeforeScriptsRan) },
+      })
+      await new TestPage(courseLink, courseDocument(closedSubfolder), options).scan(storage)
+
+      const laterVisit = new TestPage(
+        courseLink,
+        courseDocument(subfolderBeforeScriptsRan),
+        options
+      )
+      await laterVisit.scan(storage)
+
+      expect(laterVisit.resources).toHaveLength(1)
+      expect(laterVisit.getNumberOfUpdates()).toBe(0)
+    })
+
+    it("does not announce the files as new when the folder was seen as its ZIP file", async () => {
+      const dateOfFile = "Mon, 01 Jan 2024 12:00:00 GMT"
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => new Response(null, { headers: { "last-modified": dateOfFile } }))
+      )
+      const optionsWithFileUpdates = { ...options, detectFileUpdates: true }
+      const storage = createMemoryPageStorage({
+        options: optionsWithFileUpdates,
+        documents: { [courseLink]: courseDocument(subfolderBeforeScriptsRan) },
+        courseData: {
+          [courseLink]: {
+            seenResources: [folderArchiveURL],
+            newResources: [],
+            seenActivities: [],
+            newActivities: [],
+            lastModifiedHeaders: {},
+          },
+        },
+      })
+      const page = new TestPage(courseLink, courseDocument(closedSubfolder), optionsWithFileUpdates)
+
+      await page.scan(storage)
+      expect(page.resources).toHaveLength(1)
+      expect(page.getNumberOfUpdates()).toBe(0)
+
+      await page.scan(storage)
+      expect(page.getNumberOfUpdates()).toBe(0)
+    })
+
+    it("still lists the visible files when the page cannot be loaded again", async () => {
+      const visibleFile = `<a href="${folderFiles}/handout-a.pdf">handout-a.pdf</a>`
+      const page = new TestPage(courseLink, courseDocument(visibleFile + closedSubfolder), options)
+      const storage = createMemoryPageStorage({ options })
+      storage.fetchDocument = () => Promise.reject(new Error("Failed to fetch"))
+
+      await page.scan(storage)
+
+      expect(page.resources.map((resource) => resource.name)).toEqual(["handout-a.pdf"])
+    })
+  })
+
   describe("link activities", () => {
     const origin = "https://moodle.example.edu"
     const courseLink = `${origin}/course/view.php?id=42`

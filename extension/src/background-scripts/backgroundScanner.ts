@@ -7,7 +7,7 @@ import type {
   UpdateCountByCourseLink,
 } from "types"
 import { addDevLogEntry } from "@shared/devLog"
-import { isLoggedOutPage, isLoginPage } from "@shared/loginPage"
+import { isLoggedInPage, isLoggedOutPage, isLoginPage } from "@shared/loginPage"
 import { COMMANDS } from "@shared/constants"
 import { loadOptions } from "@shared/options"
 import { parseURL } from "@shared/url"
@@ -123,6 +123,7 @@ function getMissingLoginReason(
   responseURL: string,
   html: string
 ): string | undefined {
+  if (isLoggedInPage(html)) return undefined
   if (isLoginPage(responseURL, link)) return "Moodle redirected to its login page"
   if (isLoggedOutPage(html)) return "Moodle shows it to a visitor who is not logged in"
   return undefined
@@ -155,6 +156,7 @@ async function scanOverviewCourses(links: string[], signal: AbortSignal): Promis
   if (signal.aborted) return
   if (updateCounts === undefined) {
     void addDevLogEntry("Scan finished without a course that could be read")
+    await removeLoginWarning()
     return
   }
   const nUpdates = await storeUpdateCounts(updateCounts)
@@ -209,6 +211,11 @@ async function startBackgroundScan(trigger: ScanTrigger): Promise<void> {
     void addDevLogEntry("No courses known yet. Open your Moodle dashboard to find them")
   }
   try {
+    // Stored before the scan: the browser may end the service worker while Moodle is slow, and
+    // the next page must not start all over again
+    await chrome.storage.local.set({
+      lastBackgroundScanMillis: startedAt,
+    } satisfies Partial<ExtensionStorage>)
     await scanOverviewCourses(overviewCourseLinks, activeScan.signal)
   } catch (error) {
     if (!activeScan.signal.aborted) {
@@ -217,9 +224,6 @@ async function startBackgroundScan(trigger: ScanTrigger): Promise<void> {
   } finally {
     courseUpdates.clear()
     activeScan = undefined
-    await chrome.storage.local.set({
-      lastBackgroundScanMillis: startedAt,
-    } satisfies Partial<ExtensionStorage>)
   }
 }
 
