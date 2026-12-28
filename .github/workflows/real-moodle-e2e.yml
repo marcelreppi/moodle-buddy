@@ -26,7 +26,7 @@ concurrency:
 jobs:
   select:
     name: Select versions
-    if: github.event_name != 'pull_request' || startsWith(github.head_ref, 'release/v')
+    if: github.event_name != 'pull_request' || (startsWith(github.head_ref, 'release/v') && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
