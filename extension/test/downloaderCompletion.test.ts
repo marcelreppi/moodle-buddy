@@ -151,7 +151,7 @@ describe("Downloader completion", () => {
     mockFetch({
       [folderResource().href]: {
         body: htmlPage(`
-          <a href="${MOODLE}/pluginfile.php/41/mod_folder/content/2/broken%E0%A4%A.pdf">broken</a>
+          <a href="http://[broken/pluginfile.php/41/mod_folder/content/2/broken.pdf">broken</a>
           <a href="${MOODLE}/pluginfile.php/41/mod_folder/content/2/sheet.pdf">sheet.pdf</a>
         `),
       },
