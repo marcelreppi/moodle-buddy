@@ -42,7 +42,7 @@ import { keepAliveDuringDownloads } from "./keepAlive"
 import { sendLog, sendDownloadData } from "./tracker"
 import logger from "@shared/logger"
 import { isLoginPage } from "@shared/loginPage"
-import { getOrigin } from "@shared/url"
+import { getOrigin, parseURL } from "@shared/url"
 import { COMMANDS } from "@shared/constants"
 import { parseSubfoldersFromFolderFileURL } from "@shared/folderPage"
 
@@ -55,6 +55,7 @@ const folderArchiveURLRegex = /\/mod\/folder\/download_folder\.php(\?|$)/i
 const descriptionFilePathRegex = /\/pluginfile\.php(\?file=)?\/\d+\/mod_[a-z]+\/intro\//i
 const webPageTypeRegex = /^\s*(text\/html|application\/xhtml\+xml)/i
 const webPageExtensionRegex = /\.x?html?$/i
+const folderPagePathRegex = /\/mod\/folder\/view\.php$/i
 
 // Why a request for a file did not lead to the file. The names are part of the error logs.
 export const NO_FILE_REASON = {
@@ -165,8 +166,15 @@ function getHttpFailureReason(status: number): DownloadFailureReason {
   return DOWNLOAD_FAILURE.SERVER
 }
 
+// A file or folder of Moodle only leads to a page of another website when the student has to log
+// in there (single sign-on)
+const LOGIN_REASONS: UnresolvedFileReason[] = [
+  NO_FILE_REASON.LOGIN_PAGE,
+  NO_FILE_REASON.EXTERNAL_PAGE,
+]
+
 function getResolutionFailureReason(reason: UnresolvedFileReason): DownloadFailureReason {
-  if (reason === NO_FILE_REASON.LOGIN_PAGE) {
+  if (LOGIN_REASONS.includes(reason)) {
     return DOWNLOAD_FAILURE.LOGIN_REQUIRED
   }
 
@@ -912,9 +920,15 @@ export class Downloader {
     const res = await fetch(href)
     const body = await res.text()
     if (this.isCancelled) return
-    // The login page has no files and would pass as an empty folder
-    if (isLoginPage(res.url || href, href)) {
-      throw new UnresolvedFileError(NO_FILE_REASON.LOGIN_PAGE)
+    // Any other page would pass as an empty folder or as a folder with files of something else
+    if (!res.ok) {
+      throw new UnresolvedFileError(getHttpStatusReason(res.status))
+    }
+    const pageURL = res.url || href
+    // Only the path, because a login page often holds the address of the folder as a parameter
+    const isFolderPage = folderPagePathRegex.test(parseURL(pageURL)?.pathname ?? "")
+    if (!isFolderPage) {
+      throw new UnresolvedFileError(getWebPageKind(pageURL, href))
     }
     const { document } = parseHTML(body)
 
