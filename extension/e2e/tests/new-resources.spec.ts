@@ -372,6 +372,34 @@ test.describe("update detection for known files", () => {
     await expect(nextPopup.page.getByText("Since last visit")).toBeHidden()
   })
 
+  test("does not report old files as updated once the detection is switched on", async ({
+    extension,
+    moodle,
+  }) => {
+    const page = await extension.openMoodlePage(STATISTICS)
+    const firstPopup = await extension.openPopup(page)
+    await firstPopup.waitForScan()
+    await firstPopup.page.close()
+
+    await extension.setOptions({ detectFileUpdates: true })
+    await extension.reload(page)
+    const popup = await extension.openPopup(page)
+    const { resources } = await popup.scanResult()
+    expect(resources.filter((file) => file.isUpdated)).toEqual([])
+    await popup.page.close()
+
+    moodle.setLastModified(
+      "/pluginfile.php/6021/mod_resource/content/1/formula-sheet.pdf",
+      "Tue, 01 Apr 2025 08:30:00 GMT"
+    )
+    await extension.reload(page)
+    const nextPopup = await extension.openPopup(page)
+    const nextScan = await nextPopup.scanResult()
+    expect(nextScan.resources.filter((file) => file.isUpdated).map((file) => file.name)).toEqual([
+      "Formula sheet",
+    ])
+  })
+
   test("scans a course that links to a file on another website", async ({ extension }) => {
     // With "Detect updates for previously scanned files" switched on, the content script sends
     // a HEAD request for every file. For a URL activity Moodle redirects that request to the
