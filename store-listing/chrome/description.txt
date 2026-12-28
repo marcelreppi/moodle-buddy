@@ -45,4 +45,4 @@ Privacy
 I do not have access to any login data!
 The resources are ONLY downloaded to YOUR computer!
 I do NOT collect the downloaded resources in any way!
-Anonymized usage data, the structure of Moodle pages without their texts and error reports are sent to improve the plugin. Read more at https://moodlebuddy.com/privacy
+Anonymized usage data and error reports are sent to improve the plugin. See the full list of collected data at https://moodlebuddy.com/privacy

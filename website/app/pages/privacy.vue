@@ -45,14 +45,6 @@
           canceled
         </li>
         <li>
-          <strong>Structure of Moodle pages:</strong>
-          how a supported Moodle page is built, so that the Extension keeps working with different
-          Moodle versions and themes. Before anything is sent, the Extension replaces all words,
-          file names and long ID numbers with placeholders. The address of your Moodle, the HTML
-          elements with their technical names and the kind of each link stay. This is sent for a few
-          pages of each kind and when an error occurs while a page is scanned
-        </li>
-        <li>
           <strong>Error reports:</strong>
           the error message, the address of the affected page or file, the file name, technical
           information about your browser and operating system, an estimated Moodle version range,
@@ -62,6 +54,13 @@
           <strong>Messages:</strong>
           what you enter in the contact form of the Extension, including your email address if you
           provide it, and the Moodle URL from your options
+        </li>
+        <li>
+          <strong>Structure of Moodle pages:</strong>
+          the HTML of a few Moodle pages and of pages with errors, so that the Extension keeps
+          working with different Moodle versions and themes. All words, file names and long ID
+          numbers are replaced with placeholders before it is sent. The address of your Moodle and
+          technical names stay
         </li>
       </ul>
 
@@ -75,9 +74,9 @@
       <p>
         If you allow it, the Extension sends usage events, download statistics, changed options and
         error reports with an estimated Moodle version range and the course format. It does not send
-        the addresses or the structure of the pages you visit, file names or the name of the Moodle
-        theme. Messages are sent when you submit the contact form, and the pages that open after you
-        install or uninstall the Extension receive your browser ID, regardless of this choice.
+        the addresses of the pages you visit, file names or the name of the Moodle theme. Messages
+        are sent when you submit the contact form, and the pages that open after you install or
+        uninstall the Extension receive your browser ID, regardless of this choice.
       </p>
 
       <h3>Website</h3>
@@ -119,10 +118,9 @@
       </p>
       <p>
         You can turn off usage monitoring in the options page of the Extension. It then no longer
-        sends usage events, download statistics or the structure of Moodle pages. It still sends
-        error reports, the messages you write to us and a short event when it is installed or
-        updated. The page that opens after you uninstall the Extension also still reports the
-        uninstallation.
+        sends any of the data listed above, except for error reports, the messages you write to us
+        and a short event when it is installed or updated. The page that opens after you uninstall
+        the Extension also still reports the uninstallation.
       </p>
 
       <h2>Changes to this Privacy Statement</h2>
