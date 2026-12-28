@@ -30,7 +30,6 @@ test("scans a course and saves its files", async ({ extension, moodle }) => {
   await test.step("installation", async () => {
     await expect.poll(() => extension.storage()).toHaveProperty("options")
     await expect.poll(() => extension.hasOpenedInstallPage()).toBe(true)
-    await expect.poll(() => moodle.trackedEvents()).toContain("install")
   })
 
   const popup = await test.step("scan", async () => {
@@ -43,11 +42,18 @@ test("scans a course and saves its files", async ({ extension, moodle }) => {
     await popup.clickButton("Download")
     const expectedPaths = Object.keys(COURSE_FILES).map((name) => `${COURSE_FOLDER}/${name}`)
     await expect.poll(() => listFiles(extension.downloadsDir)).toEqual(expectedPaths.sort())
-    await expect.poll(() => moodle.backendCalls.map((call) => call.path)).toContain("/download")
-
     for (const [name, content] of Object.entries(COURSE_FILES)) {
-      const savedContent = fs.readFileSync(path.join(extension.downloadsDir, COURSE_FOLDER, name))
-      expect(savedContent.equals(content), `${name} holds the bytes that Moodle sent`).toBe(true)
+      const file = path.join(extension.downloadsDir, COURSE_FOLDER, name)
+      await expect
+        .poll(() => fs.readFileSync(file).equals(content), {
+          message: `${name} holds the bytes that Moodle sent`,
+        })
+        .toBe(true)
     }
+  })
+
+  await test.step("usage data", async () => {
+    await expect.poll(() => moodle.trackedEvents()).toContain("install")
+    await expect.poll(() => moodle.backendCalls.map((call) => call.path)).toContain("/download")
   })
 })
