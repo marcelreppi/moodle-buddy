@@ -35,6 +35,7 @@ import FilesViewLayout from "../components/FilesViewLayout.vue"
 import DetailedResourceSelection from "../components/DetailedResourceSelection.vue"
 import { activeTab, currentSelectionTab } from "../state"
 import { COMMANDS } from "@shared/constants"
+import { isFromOtherTab } from "../messageSender"
 
 const videoResources = ref<VideoServiceResource[]>([])
 const nVideos = computed(() => videoResources.value.length)
@@ -62,9 +63,9 @@ const onDownload = (selectedResources: Resource[]) => {
   sendEvent(eventParts.join("-"), true, { numberOfFiles: selectedResources.length })
 }
 
-chrome.runtime.onMessage.addListener(async (message: Message) => {
+chrome.runtime.onMessage.addListener(async (message: Message, sender) => {
   const { command } = message
-  if (command === COMMANDS.SCAN_RESULT) {
+  if (command === COMMANDS.SCAN_RESULT && !isFromOtherTab(sender)) {
     const { videoResources: scannedVideoResources } = message as VideoScanResultMessage
     videoResources.value = scannedVideoResources.map((r) => {
       return { ...r, selected: false }

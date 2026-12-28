@@ -27,11 +27,15 @@ const onMessage = vi.mocked(chrome.runtime.onMessage.addListener).mock.calls[0][
 ) => Promise<void>
 
 let messageId = 0
-async function startDownloadByMessage(resources: Resource[], id = `message-${messageId++}`) {
+async function startDownloadByMessage(
+  resources: Resource[],
+  id = `message-${messageId++}`,
+  courseLink = COURSE_LINK
+) {
   await onMessage({
     command: COMMANDS.DOWNLOAD,
     id,
-    courseLink: COURSE_LINK,
+    courseLink,
     diagnostics: { moodleTheme: "classic", courseFormat: "weeks" },
     courseName: "Physics",
     courseShortcut: "PHY",
@@ -313,5 +317,21 @@ describe("Downloader completion", () => {
     await downloader.onInterrupted(1, "USER_CANCELED")
     await expectDone({ completed: 0, errors: 0 })
     expect(lastProgress()?.failure).toBeUndefined()
+  })
+
+  it("cancels only the download of the course whose popup the student cancels", async () => {
+    const otherCourseLink = `${MOODLE}/course/view.php?id=2`
+    await startDownloadByMessage([pluginFile()])
+    await startDownloadByMessage([pluginFile()], "other-course", otherCourseLink)
+    await waitForDownloads(2)
+    await settle()
+
+    await onMessage({ command: COMMANDS.CANCEL_DOWNLOAD, courseLink: otherCourseLink })
+    expect(chrome.downloads.cancel).toHaveBeenCalledTimes(1)
+    expect(chrome.downloads.cancel).toHaveBeenCalledWith(2)
+
+    await downloadChange(1, "complete")
+    await expectDone({ completed: 1, errors: 0 })
+    expect(lastProgress()?.courseLink).toBe(COURSE_LINK)
   })
 })

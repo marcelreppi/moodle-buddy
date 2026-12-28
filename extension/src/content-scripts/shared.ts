@@ -14,6 +14,7 @@ import logger from "@shared/logger"
 function sendScanResults(page: MoodlePage) {
   chrome.runtime.sendMessage({
     command: COMMANDS.SCAN_RESULT,
+    courseLink: page.link,
     resources: page.resources,
     activities: page.activities,
   } satisfies PageScanResultMessage)

@@ -90,7 +90,9 @@ interface PageScanData {
   activities: Activity[]
 }
 
-export interface PageScanResultMessage extends ScanResultMessage, PageScanData {}
+export interface PageScanResultMessage extends ScanResultMessage, PageScanData {
+  courseLink: string
+}
 
 export interface DashboardCourseData extends PageScanData {
   name: string
@@ -143,6 +145,11 @@ export interface DownloadMessage extends Message {
   activityName?: string
   resources: Resource[]
   options: CrawlOptions
+}
+
+export interface CancelDownloadMessage extends Message {
+  command: typeof COMMANDS.CANCEL_DOWNLOAD
+  courseLink: string
 }
 
 export interface DownloadProgressMessage extends Message {

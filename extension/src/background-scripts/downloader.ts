@@ -4,6 +4,7 @@ import pLimit, { LimitFunction } from "p-limit"
 import { parseHTML } from "linkedom"
 
 import {
+  CancelDownloadMessage,
   DownloadMessage,
   MoodleDiagnostics,
   DownloadProgressMessage,
@@ -46,7 +47,7 @@ import { getOrigin, parseURL } from "@shared/url"
 import { COMMANDS } from "@shared/constants"
 import { parseSubfoldersFromFolderFileURL } from "@shared/folderPage"
 
-let downloaders: Record<number, Downloader> = {}
+const downloaders: Record<number, Downloader> = {}
 
 const pluginFileURLRegex = /\/pluginfile\.php(\/|\?|$)/i
 // The archive of a folder is also a file that Moodle builds and sends itself
@@ -1005,11 +1006,14 @@ export class Downloader {
   }
 }
 
-async function onCancel() {
-  for (const downloader of Object.values(downloaders)) {
+async function onCancel({ courseLink }: CancelDownloadMessage) {
+  const cancelledDownloaders = Object.values(downloaders).filter(
+    (downloader) => downloader.courseLink === courseLink
+  )
+  for (const downloader of cancelledDownloaders) {
     await downloader.cancel()
+    delete downloaders[downloader.id]
   }
-  downloaders = {}
 }
 
 async function onDownload(message: DownloadMessage) {
@@ -1081,7 +1085,7 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
   const { command } = message
   switch (command) {
     case COMMANDS.CANCEL_DOWNLOAD:
-      await onCancel()
+      await onCancel(message as CancelDownloadMessage)
       break
     case COMMANDS.DOWNLOAD:
       await onDownload(message as DownloadMessage)

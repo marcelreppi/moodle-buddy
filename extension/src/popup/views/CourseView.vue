@@ -1,6 +1,7 @@
 <template>
   <files-view-layout
     view="course"
+    :course-link="courseLink"
     :resources="resources"
     :activities="activities"
     @download="onDownload"
@@ -36,10 +37,12 @@ import FilesViewLayout from "../components/FilesViewLayout.vue"
 import DetailedResourceSelection from "../components/DetailedResourceSelection.vue"
 import { options, activeTab, currentSelectionTab, onlyNewResources } from "../state"
 import { COMMANDS } from "@shared/constants"
+import { isFromOtherTab } from "../messageSender"
 
 // Resources
 const resources = ref<Resource[]>([])
 const activities = ref<Activity[]>([])
+const courseLink = ref("")
 const nFiles = computed(() => resources.value.filter(isFile).length)
 const nNewFiles = computed(() => resources.value.filter((r) => isFile(r) && r.isNew).length)
 const nUpdatedFiles = computed(() => resources.value.filter((r) => isFile(r) && r.isUpdated).length)
@@ -139,11 +142,15 @@ const onMarkAsSeen = () => {
   })
 }
 
-chrome.runtime.onMessage.addListener(async (message: Message) => {
+chrome.runtime.onMessage.addListener(async (message: Message, sender) => {
   const { command } = message
-  if (command === COMMANDS.SCAN_RESULT) {
-    const { resources: detectedResources, activities: detectedActivities } =
-      message as PageScanResultMessage
+  if (command === COMMANDS.SCAN_RESULT && !isFromOtherTab(sender)) {
+    const {
+      resources: detectedResources,
+      activities: detectedActivities,
+      courseLink: scannedCourseLink,
+    } = message as PageScanResultMessage
+    courseLink.value = scannedCourseLink
     resources.value = detectedResources.map((r) => ({ ...r, selected: false }))
     activities.value = detectedActivities
 
