@@ -1,6 +1,3 @@
-import type { Page } from "@playwright/test"
-
-import { COMMANDS } from "../../../src/shared/constants"
 import { seededModule } from "../../../test/moodle-matrix/seed"
 import type { Extension } from "../../support/extension"
 import type { PopupPage } from "../../support/popup"
@@ -12,7 +9,7 @@ const COURSE = "topics"
 const FOLDER_WITH_OWN_PAGE = "folder-page"
 const FOLDER_ON_COURSE_PAGE = "folder-inline"
 const FILE_WITH_OWN_PAGE = "file-pdf"
-const FOLDER_DOWNLOAD_FORM = 'form[action$="/mod/folder/download_folder.php"]'
+const FOLDER_DOWNLOAD_FORM = /<form[^>]*\/mod\/folder\/download_folder\.php[\s\S]*?<\/form>/
 
 function seededFolder(moodle: RealMoodle, key: string) {
   const { def, module } = seededModule(moodle.manifest, COURSE, key)
@@ -41,15 +38,15 @@ async function selectFiles(popup: PopupPage, files: SeededFolderFile[]): Promise
   }
 }
 
-async function scanAgain(extension: Extension, page: Page): Promise<void> {
-  const popup = await extension.openPopup(page)
-  await popup.waitForScan()
-  const id = await extension.getTabId(page)
-  await popup.page.evaluate((message) => chrome.tabs.sendMessage(message.id, message.content), {
-    id,
-    content: { command: COMMANDS.MARK_AS_SEEN },
+/** Has to be called before the page is opened, because the extension scans it right away. */
+async function hideFolderDownloadForm(extension: Extension, folderPage: string): Promise<void> {
+  await extension.context.route(`**${folderPage}`, async (route) => {
+    const response = await route.fetch()
+    const html = await response.text()
+    const htmlWithoutForm = html.replace(FOLDER_DOWNLOAD_FORM, "")
+    expect(htmlWithoutForm, "page without the form").not.toBe(html)
+    await route.fulfill({ response, body: htmlWithoutForm })
   })
-  await popup.page.close()
 }
 
 /** Makes the extension forget one file, as if the teacher had added it after the last visit. */
@@ -88,12 +85,8 @@ test("saves the files of a folder page one by one when Moodle offers no ZIP file
 }) => {
   const folder = seededFolder(realMoodle, FOLDER_WITH_OWN_PAGE)
 
+  await hideFolderDownloadForm(extension, folder.page)
   const page = await student.open(folder.page)
-  await page
-    .locator(FOLDER_DOWNLOAD_FORM)
-    .first()
-    .evaluate((form) => form.remove())
-  await scanAgain(extension, page)
   const popup = await extension.openPopup(page)
   expect(await popup.waitForScan()).toBe(folder.files.length)
   await popup.download()
