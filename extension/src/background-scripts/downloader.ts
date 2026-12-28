@@ -41,7 +41,7 @@ import {
 import { sendLog, sendDownloadData } from "./tracker"
 import logger from "@shared/logger"
 import { isLoginPage } from "@shared/loginPage"
-import { getOrigin } from "@shared/url"
+import { getOrigin, parseURL } from "@shared/url"
 import { COMMANDS } from "@shared/constants"
 import { parseSubfoldersFromFolderFileURL } from "@shared/folderPage"
 
@@ -52,7 +52,7 @@ const pluginFileURLRegex = /\/pluginfile\.php(\/|\?|$)/i
 const folderArchiveURLRegex = /\/mod\/folder\/download_folder\.php(\?|$)/i
 const webPageTypeRegex = /^\s*(text\/html|application\/xhtml\+xml)/i
 const webPageExtensionRegex = /\.x?html?$/i
-const folderPageRegex = /\/mod\/folder\/view\.php(\?|$)/i
+const folderPagePathRegex = /\/mod\/folder\/view\.php$/i
 
 // Why a request for a file did not lead to the file. The names are part of the error logs.
 export const NO_FILE_REASON = {
@@ -905,15 +905,15 @@ export class Downloader {
     const res = await fetch(href)
     const body = await res.text()
     if (this.isCancelled) return
-    // Neither a login page nor an error page has files, both would pass as an empty folder
+    // Any other page would pass as an empty folder or as a folder with files of something else
     if (!res.ok) {
       throw new UnresolvedFileError(getHttpStatusReason(res.status))
     }
     const pageURL = res.url || href
-    const pageKind = getWebPageKind(pageURL, href)
-    const isFolderPage = folderPageRegex.test(pageURL)
-    if (!isFolderPage && LOGIN_REASONS.includes(pageKind)) {
-      throw new UnresolvedFileError(pageKind)
+    // Only the path, because a login page often holds the address of the folder as a parameter
+    const isFolderPage = folderPagePathRegex.test(parseURL(pageURL)?.pathname ?? "")
+    if (!isFolderPage) {
+      throw new UnresolvedFileError(getWebPageKind(pageURL, href))
     }
     const { document } = parseHTML(body)
 

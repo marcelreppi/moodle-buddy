@@ -193,14 +193,30 @@ describe("A download that turns out to be a web page", () => {
 describe("A folder whose page cannot be opened", () => {
   const folder = folderResource()
 
-  it("asks for a login when Moodle redirects to the single sign-on of another website", async () => {
-    mockFetch({ [folder.href]: { url: "https://sso.example.org/login", body: htmlPage("") } })
+  it.each([
+    "https://sso.example.org/login",
+    `https://sso.example.org/login?target=${folder.href}`,
+    `${MOODLE}/login/index.php?wantsurl=${folder.href}`,
+  ])("asks for a login when Moodle redirects to %s", async (loginPage) => {
+    mockFetch({ [folder.href]: { url: loginPage, body: htmlPage("") } })
 
     startDownload([folder])
 
     await vi.waitFor(() => {
       expect(lastProgress()).toMatchObject({ isDone: true, errors: 1, loginRequired: true })
     })
+  })
+
+  it("fails when Moodle redirects to the course instead of saving the files of the course", async () => {
+    const file = `${MOODLE}/pluginfile.php/11/mod_resource/content/1/lecture.pdf`
+    mockFetch({ [folder.href]: { url: COURSE_LINK, body: htmlPage(`<a href="${file}">1</a>`) } })
+
+    startDownload([folder])
+
+    await vi.waitFor(() => {
+      expect(lastProgress()).toMatchObject({ isDone: true, errors: 1, loginRequired: false })
+    })
+    expect(chrome.downloads.download).not.toHaveBeenCalled()
   })
 
   it("fails when Moodle answers with an error", async () => {
