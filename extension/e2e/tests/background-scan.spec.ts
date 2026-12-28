@@ -8,6 +8,7 @@ import { MOODLE_ORIGIN } from "../support/site"
 const SCAN_TIMEOUT_MS = 20_000
 const COURSE_PATH = "/course/view.php"
 const UNSUPPORTED_MOODLE_PAGE = "/user/profile.php?id=7"
+const CHANGE_PASSWORD_PATH = "/login/change_password.php"
 const BROWSER_PAGE = "chrome://version"
 const LOGIN_REQUIRED_BADGE = "!"
 const WARNING_BADGE_COLOR = [253, 230, 138, 255]
@@ -326,6 +327,29 @@ test("skips enrolment redirects with a login URL in the query string", async ({
   await expect.poll(() => extension.badgeText(), { timeout: SCAN_TIMEOUT_MS }).toBe("1")
   expect(await extension.badgeColor()).toEqual(DEFAULT_BADGE_COLOR)
   expect((await extension.storage()).backgroundScanNeedsLogin).toBe(false)
+})
+
+test("does not ask for a login when Moodle asks a logged in student for a new password", async ({
+  extension,
+  moodle,
+}) => {
+  await watchDashboardCourses(extension)
+  moodle.override(COURSE_PATH, { redirect: `${MOODLE_ORIGIN}${CHANGE_PASSWORD_PATH}` })
+  moodle.override(CHANGE_PASSWORD_PATH, { file: "profile.html" })
+  const courseRequests = moodle.requestsTo(COURSE_PATH).length
+  const { overviewCourseLinks } = await extension.storage()
+  await extension.setStorage({ lastBackgroundScanMillis: 0 })
+
+  await extension.openMoodlePage(UNSUPPORTED_MOODLE_PAGE)
+  await expect
+    .poll(() => moodle.requestsTo(COURSE_PATH).length)
+    .toBe(courseRequests + overviewCourseLinks.length)
+  await expect
+    .poll(async () => (await extension.storage()).lastBackgroundScanMillis)
+    .toBeGreaterThan(0)
+
+  expect((await extension.storage()).backgroundScanNeedsLogin).toBe(false)
+  expect(await extension.badgeText()).toBe("")
 })
 
 test("does not ask for a login when Moodle cannot be reached", async ({ extension, moodle }) => {

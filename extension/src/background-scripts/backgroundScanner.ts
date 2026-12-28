@@ -7,7 +7,7 @@ import type {
   UpdateCountByCourseLink,
 } from "types"
 import { addDevLogEntry } from "@shared/devLog"
-import { isLoggedOutPage, isLoginPage } from "@shared/loginPage"
+import { isLoggedInPage, isLoggedOutPage, isLoginPage } from "@shared/loginPage"
 import { COMMANDS } from "@shared/constants"
 import { loadOptions } from "@shared/options"
 import { parseURL } from "@shared/url"
@@ -123,6 +123,7 @@ function getMissingLoginReason(
   responseURL: string,
   html: string
 ): string | undefined {
+  if (isLoggedInPage(html)) return undefined
   if (isLoginPage(responseURL, link)) return "Moodle redirected to its login page"
   if (isLoggedOutPage(html)) return "Moodle shows it to a visitor who is not logged in"
   return undefined
