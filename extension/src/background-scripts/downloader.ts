@@ -981,6 +981,10 @@ function hasDownloaders(): boolean {
   return Object.keys(downloaders).length > 0
 }
 
+function isOwnDownload(id: number): boolean {
+  return Object.values(downloaders).some((downloader) => downloader.isDownloading(id))
+}
+
 async function onCancel() {
   for (const downloader of Object.values(downloaders)) {
     await downloader.cancel()
@@ -1013,7 +1017,7 @@ async function onDownload(message: DownloadMessage) {
     message.diagnostics
   )
   downloaders[downloader.id] = downloader
-  keepAliveDuringDownloads(hasDownloaders)
+  keepAliveDuringDownloads(hasDownloaders, isOwnDownload)
 }
 
 chrome.downloads.onChanged.addListener(async (downloadDelta) => {
@@ -1034,7 +1038,7 @@ chrome.downloads.onChanged.addListener(async (downloadDelta) => {
     // Some other download of the browser, which must not affect the running downloads
     return
   }
-  keepAliveDuringDownloads(hasDownloaders)
+  keepAliveDuringDownloads(hasDownloaders, isOwnDownload)
 
   if (state.current === "interrupted") {
     await downloader.onInterrupted(id, error?.current)
