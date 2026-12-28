@@ -154,7 +154,7 @@ test.describe("course page", () => {
     await popup.waitForScan()
     await popup.openDetailedSelection()
     await popup.clickResourceWithUnsteadyHand("Tide table")
-    await popup.searchField.fill("a")
+    await popup.searchField.fill("syllabus|diagram|table")
 
     await popup.markSearchTextUntil("Plankton diagram")
 

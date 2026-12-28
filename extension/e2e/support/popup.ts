@@ -16,6 +16,8 @@ export interface ListedResource {
 /** The popup, driven through the texts and controls a user sees. */
 const MOUSE_STEPS_OF_A_DRAG = 10
 const MOUSE_SLIP_IN_PIXELS = 2
+// A few letters into the search text
+const SEARCH_TEXT_START_PX = 20
 
 export class PopupPage {
   constructor(
@@ -172,8 +174,10 @@ export class PopupPage {
       throw new Error("The search field is not shown")
     }
 
-    const searchText = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+    const searchText = { x: box.x + SEARCH_TEXT_START_PX, y: box.y + box.height / 2 }
     await this.drag(searchText, await this.nameOfListedResource(name))
+    const markedText = await this.page.evaluate(() => getSelection()?.toString())
+    expect(markedText, "marked search text").not.toBe("")
   }
 
   /** Clicks a resource the way a hand does: the mouse moves a little while it is pressed. */
