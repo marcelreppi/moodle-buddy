@@ -234,6 +234,34 @@ test.describe("download problems", () => {
     await expect(popup.page.locator("details li")).toHaveText("Lecture 2 slides")
   })
 
+  test("the last of many files is waited for and reported when it fails", async ({
+    extension,
+    moodle,
+  }) => {
+    const never = new Promise<void>(() => {})
+    moodle.override("/mod/resource/view.php?id=1002", { status: 404, waitFor: never })
+    const page = await extension.openMoodlePage(COURSE)
+    const popup = await extension.openPopup(page)
+    await popup.waitForScan()
+    await popup.downloadButton.click()
+    const courseLink = page.url()
+    await expect(popup.page.getByText("7 of 8 downloaded")).toBeVisible()
+
+    await extension.reportDownloadProgress({ courseLink, total: 250, completed: 249 })
+    await expect(popup.page.getByText("249 of 250 downloaded")).toBeVisible()
+
+    await extension.reportDownloadProgress({
+      courseLink,
+      total: 249,
+      completed: 249,
+      errors: 1,
+      isDone: true,
+      failure: { name: "Recording of the lecture", reason: "NETWORK" },
+    })
+    await expect(popup.page.getByText("Done! 249 of 250 downloaded · 1 failed")).toBeVisible()
+    await expect(popup.page.locator("summary")).toContainText("1 file couldn't be downloaded")
+  })
+
   test("the login page is not kept in place of a file when the session has ended", async ({
     extension,
     moodle,

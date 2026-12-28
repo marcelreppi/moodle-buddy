@@ -13,6 +13,7 @@
 - A click in the detailed selection now selects the file even when the mouse moves a little during the click.
 - Moodle Buddy now labels a replacement file as updated when it has the same unique name in the same section and folder. A file, folder or activity that disappears and returns at the same address is shown as reappeared instead of new. ([#70](https://github.com/marcelreppi/moodle-buddy/issues/70))
 
+- A download of more than 100 files no longer says "Done!" while the last file is still being downloaded.
 - A folder that is shown directly on the course page no longer lists its files twice. The popup lists the files of the folder and no longer the folder itself. When folders are downloaded as ZIP files and you download all files of the folder, they are saved as the one ZIP file Moodle offers and no longer a second time next to it. If you pick only some of them, they are saved one by one. Numbers in file names can shift for files that come after such a folder. ([#90](https://github.com/marcelreppi/moodle-buddy/issues/90))
 - Moodle Buddy now finds all files of a folder whose subfolders are closed. On Moodle 5.1 and older the files in closed subfolders were missing when the folder was shown directly on the course page.
 - Images in a folder are no longer listed twice when "Include embedded images" is switched on. The second entry was only the small preview that Moodle shows as the icon of the image.
