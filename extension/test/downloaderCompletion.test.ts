@@ -290,22 +290,6 @@ describe("Downloader completion", () => {
     await expectDone({ completed: 1, errors: 0 })
   })
 
-  it("cancels only the download of the course whose popup the student cancels", async () => {
-    const otherCourseLink = `${MOODLE}/course/view.php?id=2`
-    await startDownloadByMessage([pluginFile()])
-    await startDownloadByMessage([pluginFile()], "other-course", otherCourseLink)
-    await waitForDownloads(2)
-    await settle()
-
-    await onMessage({ command: COMMANDS.CANCEL_DOWNLOAD, courseLink: otherCourseLink })
-    expect(chrome.downloads.cancel).toHaveBeenCalledTimes(1)
-    expect(chrome.downloads.cancel).toHaveBeenCalledWith(2)
-
-    await downloadChange(1, "complete")
-    await expectDone({ completed: 1, errors: 0 })
-    expect(lastProgress()?.courseLink).toBe(COURSE_LINK)
-  })
-
   it("does not count files twice when a download is cancelled", async () => {
     let answerFolderRequest: (response: { body: string }) => void = () => {}
     mockFetch({
@@ -333,5 +317,21 @@ describe("Downloader completion", () => {
     await downloader.onInterrupted(1, "USER_CANCELED")
     await expectDone({ completed: 0, errors: 0 })
     expect(lastProgress()?.failure).toBeUndefined()
+  })
+
+  it("cancels only the download of the course whose popup the student cancels", async () => {
+    const otherCourseLink = `${MOODLE}/course/view.php?id=2`
+    await startDownloadByMessage([pluginFile()])
+    await startDownloadByMessage([pluginFile()], "other-course", otherCourseLink)
+    await waitForDownloads(2)
+    await settle()
+
+    await onMessage({ command: COMMANDS.CANCEL_DOWNLOAD, courseLink: otherCourseLink })
+    expect(chrome.downloads.cancel).toHaveBeenCalledTimes(1)
+    expect(chrome.downloads.cancel).toHaveBeenCalledWith(2)
+
+    await downloadChange(1, "complete")
+    await expectDone({ completed: 1, errors: 0 })
+    expect(lastProgress()?.courseLink).toBe(COURSE_LINK)
   })
 })
