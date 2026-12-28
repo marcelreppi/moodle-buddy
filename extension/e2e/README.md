@@ -177,6 +177,19 @@ elsewhere fails, which the tests expect.
 These tests are not part of `npm run verify`. In CI the "Real Moodle E2E" workflow runs them
 against several versions every Monday, for every release pull request and on demand.
 
+## Firefox
+
+Playwright can only load extensions into Chromium. `firefox/` holds one smoke test that starts
+the Firefox that comes with Playwright and drives it through Firefox's own remote protocol,
+WebDriver BiDi. It installs the Firefox build, opens a course of the fake Moodle, downloads it
+from the popup and compares every saved file byte by byte.
+
+```bash
+npx playwright install firefox             # once
+npm run test:e2e:firefox                   # build for Firefox, then run the test
+MB_FIREFOX=/path/to/firefox npm run test:e2e:firefox   # another Firefox, 140 or newer
+```
+
 ## Known bugs
 
 Tests marked with `test.fail()` describe behaviour that is wrong today. Each has a comment that
@@ -185,8 +198,7 @@ fixed; remove the `test.fail()` line then.
 
 ## Not covered
 
-- Firefox. Playwright can only load extensions into Chromium, so the Firefox build is not
-  exercised here.
+- Most of the extension in Firefox, see [Firefox](#firefox).
 - Downloading from the video service. Its list of videos is covered, the page with the player is
   not.
 - The tiles course format, which loads its sections through Moodle's web service.
