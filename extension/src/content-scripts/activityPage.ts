@@ -8,6 +8,7 @@ async function initActivityPage() {
   const options = await loadOptions()
   const activityLink = parsePageLink(location.href)
   const activity = new ActivityPage(activityLink, document, options)
+  activity.linkOfVersion159 = location.href
 
   initMoodlePage(activity)
 }

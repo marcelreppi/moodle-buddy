@@ -32,6 +32,8 @@ const courseURLRegex = getURLRegex("course")
 abstract class MoodlePage {
   abstract readonly pageType: SupportedPage
   link: string
+  /** The address of the page, under which version 1.59 stored the data of an activity page. */
+  linkOfVersion159?: string
   HTMLDocument: Document
   mainHTML: HTMLElement | null
   name: string
@@ -395,7 +397,9 @@ abstract class MoodlePage {
   }
 
   async scan(storage: PageStorage = chromePageStorage): Promise<void> {
-    const storedPageData = await storage.getPageData(this.link)
+    const storedPageData =
+      (await storage.getPageData(this.link)) ??
+      (await storage.getPageData(this.linkOfVersion159 ?? this.link))
 
     if (storedPageData) {
       this.isFirstScan = false

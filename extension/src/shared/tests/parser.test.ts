@@ -86,12 +86,15 @@ describe("parsePageLink", () => {
     expect(parsePageLink(review)).toBe(review)
   })
 
-  it("keeps the chapters of a book and the pages of a lesson apart", () => {
+  it("keeps the chapters of a book, the pages of a lesson and the records of a database apart", () => {
     const chapter = "https://moodle.example.edu/mod/book/view.php?id=7&chapterid=3"
     const lessonPage = "https://moodle.example.edu/mod/lesson/view.php?id=8&pageid=4"
 
     expect(parsePageLink(`${chapter}&forceview=1`)).toBe(chapter)
     expect(parsePageLink(lessonPage)).toBe(lessonPage)
+
+    const record = "https://moodle.example.edu/mod/data/view.php?id=5&rid=9"
+    expect(parsePageLink(record)).toBe(record)
   })
 
   it("returns input that is not a URL unchanged", () => {

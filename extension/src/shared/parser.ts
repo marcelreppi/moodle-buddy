@@ -248,7 +248,7 @@ export function parseActivityNameFromPage(document: Document): string {
   return ""
 }
 
-const pageLinkParams = ["id", "section", "sectionid", "chapterid", "pageid"]
+const pageLinkParams = ["id", "section", "sectionid", "chapterid", "pageid", "rid"]
 
 /**
  * Storage key for section and activity pages: the URL reduced to the parameters that identify
