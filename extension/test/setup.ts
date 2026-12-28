@@ -41,6 +41,7 @@ vi.stubGlobal("chrome", {
     },
     sendMessage: vi.fn(),
     getManifest: vi.fn(() => ({ version: "0.0.0" })),
+    getURL: vi.fn((path: string) => `chrome-extension://test/${path}`),
   },
   storage: {
     local: {

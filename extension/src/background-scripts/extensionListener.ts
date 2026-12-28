@@ -14,7 +14,9 @@ import {
 import { removeLoginWarning, stopBackgroundScanning } from "./backgroundScanner"
 import { clearCourseContexts } from "../tracking/pageStorage"
 import defaultExtensionOptions from "@shared/defaultExtensionOptions"
+import { isFirefoxExtension } from "@shared/firefoxDataConsent"
 import { isDev } from "@shared/helpers"
+import { isVersionLowerThan } from "@shared/versions"
 import {
   SECTION_NUMBERING,
   getInitialSectionNumbering,
@@ -30,6 +32,9 @@ const defaultOptions = defaultExtensionOptions
 const WEBSITE_INSTALL_REF = "moodle-buddy-extension"
 const WEBSITE_INSTALL_PAGE_URL = "https://moodlebuddy.com/install"
 const LOCAL_INSTALL_PAGE_URL = "/pages/install/install.html"
+const UPDATE_PAGE_URL = "/pages/update/update.html"
+const CONSENT_PAGE_URL = "/pages/consent/consent.html"
+const FIRST_VERSION_WITH_FIREFOX_CONSENT = "1.60.0"
 const WEBSITE_UNINSTALL_PAGE_URL = "https://moodlebuddy.com/uninstall"
 
 const initialStorage: ExtensionStorage = {
@@ -81,7 +86,20 @@ async function onInstall() {
   sendEvent("install", false)
 }
 
-async function onUpdate() {
+function needsFirefoxConsent(previousVersion: string): boolean {
+  return (
+    isFirefoxExtension() && isVersionLowerThan(previousVersion, FIRST_VERSION_WITH_FIREFOX_CONSENT)
+  )
+}
+
+async function openUpdatePages(previousVersion: string) {
+  await chrome.tabs.create({ url: UPDATE_PAGE_URL })
+  if (needsFirefoxConsent(previousVersion)) {
+    await chrome.tabs.create({ url: CONSENT_PAGE_URL, active: true })
+  }
+}
+
+async function onUpdate(previousVersion: string) {
   const localStorage = (await chrome.storage.local.get()) as ExtensionStorage
   const localOptions = localStorage.options
 
@@ -127,9 +145,7 @@ async function onUpdate() {
   sendEvent("update", false)
 
   if (!isDev) {
-    chrome.tabs.create({
-      url: "/pages/update/update.html",
-    })
+    await openUpdatePages(previousVersion)
   }
 }
 
@@ -139,7 +155,7 @@ chrome.runtime.onInstalled.addListener(async (details) => {
       await onInstall()
       break
     case "update":
-      await onUpdate()
+      await onUpdate(details.previousVersion ?? "")
       break
     default:
       break

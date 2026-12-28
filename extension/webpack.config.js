@@ -64,11 +64,12 @@ addExtensionEntry("content-scripts/videoservicePage.ts")
 // addExtensionEntry("background-scripts/backgroundScanner.ts")
 addExtensionEntry("background-scripts/index.ts", "background")
 
+addExtensionEntry("pages/consent/consent.ts")
 addExtensionEntry("pages/contact/contact.ts")
 addExtensionEntry("pages/guide/guide.ts")
 addExtensionEntry("pages/information/information.ts")
 addExtensionEntry("pages/install/install.ts")
-// addExtensionEntry("pages/legal/legal.ts")
+addExtensionEntry("pages/legal/legal.ts")
 addExtensionEntry("pages/options/options.ts")
 
 module.exports = {

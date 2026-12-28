@@ -20,9 +20,13 @@ const { renderUpdatePage, UPDATE_PAGE } = require("./release/update-page")
 //   for existing users until they accept the new permissions.
 // - Firefox add-on ID: a different ID is a different add-on. Updates would no longer reach
 //   existing users.
+// - Firefox data collection: Firefox asks existing users to accept new required data before it
+//   installs an update, and everything the extension sends has to be covered by this list.
 const EXPECTED_PERMISSIONS = ["activeTab", "downloads", "scripting", "storage"]
 const EXPECTED_HOST_PERMISSIONS = ["<all_urls>"]
 const EXPECTED_FIREFOX_ID = "{29d2b673-83e5-4aca-a0b8-f9130b9b9cb7}"
+const EXPECTED_FIREFOX_REQUIRED_DATA = ["none"]
+const EXPECTED_FIREFOX_OPTIONAL_DATA = ["technicalAndInteraction"]
 
 const args = process.argv.slice(2)
 const requireEnvIndex = args.indexOf("--require-env")
@@ -115,6 +119,13 @@ if (target === "chrome") {
   check(
     firefoxId === EXPECTED_FIREFOX_ID,
     `Firefox add-on ID is ${firefoxId}, expected ${EXPECTED_FIREFOX_ID}. A different ID is a different add-on on addons.mozilla.org.`
+  )
+  const dataCollection = manifest.browser_specific_settings?.gecko?.data_collection_permissions
+  check(
+    sameSet(dataCollection?.required, EXPECTED_FIREFOX_REQUIRED_DATA) &&
+      sameSet(dataCollection?.optional, EXPECTED_FIREFOX_OPTIONAL_DATA),
+    `Firefox data collection permissions changed: got ${JSON.stringify(dataCollection)}. ` +
+      "If this is intended, update the expected data in scripts/check-build.js, the privacy texts and the release notes."
   )
 }
 

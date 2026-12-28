@@ -2,7 +2,8 @@ import { SupportedPage } from "./extension.types"
 
 export interface BasePayload {
   browser: "firefox" | "chrome"
-  browserId: string
+  // Missing if a Firefox user chose to send no browser ID
+  browserId?: string
   dev: boolean
   version: string
 }
