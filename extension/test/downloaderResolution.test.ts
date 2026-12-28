@@ -263,6 +263,70 @@ describe("Finding the file behind a Moodle file page", () => {
     )
   })
 
+  const DESCRIPTION_WITH_IMAGE = `<div class="activity-description" id="intro">
+    <p>See <img src="${MOODLE}/pluginfile.php/21/mod_resource/intro/diagram.png" alt=""></p>
+  </div>`
+
+  it("saves the file of the activity and not an image in the description above it", async () => {
+    await expectDownload(
+      fileResource(),
+      {
+        [`${MOODLE}/mod/resource/view.php?id=21`]: {
+          body: htmlPage(`${DESCRIPTION_WITH_IMAGE}
+            <iframe id="resourceobject" src="${FILE_URL}?embed=1"></iframe>`),
+        },
+      },
+      { url: `${FILE_URL}?embed=1`, fileName: "Lecture notes.pdf" }
+    )
+  })
+
+  it("saves the file of the activity when Moodle sends the paths of files as a parameter", async () => {
+    const fileURL = `${MOODLE}/pluginfile.php?file=%2F21%2Fmod_resource%2Fcontent%2F1%2Fnotes.pdf`
+    const image = `${MOODLE}/pluginfile.php?file=%2F21%2Fmod_resource%2Fintro%2Fdiagram.png`
+    mockFetch({
+      [`${MOODLE}/mod/resource/view.php?id=21`]: {
+        body: htmlPage(`<img src="${image}" alt=""><iframe src="${fileURL}"></iframe>`),
+      },
+    })
+
+    startDownload([fileResource()])
+
+    await waitForDownloads(1)
+    expect(downloadedURLs()).toEqual([fileURL])
+    expect(downloadedFileNames()[0]).toContain("Lecture notes.pdf")
+  })
+
+  it("follows the link of a link activity and not a video in the description", async () => {
+    const target = "https://files.example.org/paper.pdf"
+    const video = `${MOODLE}/pluginfile.php/31/mod_url/intro/trailer.mp4`
+    await expectDownload(
+      urlResource(),
+      {
+        [`${MOODLE}/mod/url/view.php?id=31`]: {
+          body: htmlPage(`<video><source src="${video}" type="video/mp4"></video>
+            <div class="urlworkaround"><a href="${target}">${target}</a></div>`),
+        },
+        [target]: { contentType: "application/pdf" },
+      },
+      { url: target, fileName: "Reading.pdf" }
+    )
+  })
+
+  it("follows the link of a link activity and not an image in the description", async () => {
+    const target = "https://files.example.org/paper.pdf"
+    await expectDownload(
+      urlResource(),
+      {
+        [`${MOODLE}/mod/url/view.php?id=31`]: {
+          body: htmlPage(`${DESCRIPTION_WITH_IMAGE.replace("mod_resource", "mod_url")}
+            <div class="urlworkaround"><a href="${target}">${target}</a></div>`),
+        },
+        [target]: { contentType: "application/pdf" },
+      },
+      { url: target, fileName: "Reading.pdf" }
+    )
+  })
+
   it("keeps the query string of a file link", async () => {
     await expectDownload(
       fileResource(),

@@ -557,7 +557,7 @@ export function parseFileNameFromNode(node: HTMLElement): string {
 
 export function parseFileNameFromPluginFileURL(url: string): string {
   let fileName = ""
-  const urlParts = url.split("/")
+  const urlParts = getPathOfPluginFile(url).split("/")
   const lastUrlPart = urlParts.pop()
   if (lastUrlPart) {
     // Take everything before hash or query parameters
@@ -594,6 +594,14 @@ export function parseFileNameFromPluginFileURL(url: string): string {
   }
 
   return fileName
+}
+
+const FILE_PARAMETER_REGEX = /\/pluginfile\.php\?(?:[^#]*&)?file=([^&#]*)/i
+
+/** Moodle can send the path as a parameter: pluginfile.php?file=%2F21%2F…%2Fnotes.pdf */
+function getPathOfPluginFile(url: string): string {
+  const encodedPath = url.match(FILE_PARAMETER_REGEX)?.[1]
+  return encodedPath?.replace(/%2F/gi, "/") ?? url
 }
 
 // Values of Node.nodeType, see https://developer.mozilla.org/docs/Web/API/Node/nodeType
