@@ -17,6 +17,11 @@ class ActivityPage extends MoodlePage {
       return navbarName
     }
 
+    const headingOfCourse = parser.parseCourseHeadingOfActivityPage(HTMLDocument)
+    if (headingOfCourse !== undefined) {
+      return headingOfCourse
+    }
+
     const navbarShortcut = parser.parseCourseShortcutFromNavBar(HTMLDocument, options)
     if (navbarShortcut !== parser.UNKNOWN_COURSE_SHORTCUT) {
       return navbarShortcut
