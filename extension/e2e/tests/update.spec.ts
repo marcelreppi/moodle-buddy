@@ -1,9 +1,11 @@
 import fs from "node:fs"
 import path from "node:path"
 
+import { SECTION_NUMBERING } from "../../src/shared/sectionNumbering"
 import type { ExtensionStorage } from "../../src/types"
 import { EXTERNAL_ORIGIN } from "../support/fakeMoodle"
 import { EXTENSION_DIR, expect, test as base } from "../support/fixtures"
+import { rewriteOrigin } from "../support/site"
 
 /**
  * The storage of version 1.59.0, written by that version itself on the fake Moodle: the
@@ -15,6 +17,7 @@ const STORAGE_OF_VERSION_1_59 = JSON.parse(
   fs.readFileSync(path.resolve(__dirname, "../fixtures/storage/v1.59.0.json"), "utf8")
 ) as ExtensionStorage
 
+const COURSE_FIXTURE = path.resolve(__dirname, "../fixtures/moodle/course-101.html")
 const NEXT_VERSION = "99.0.0"
 const SCAN_TIMEOUT_MS = 20_000
 const COURSE = "/course/view.php?id=101"
@@ -31,6 +34,9 @@ const test = base.extend({
 test.beforeEach(async ({ extension, extensionDir, moodle }) => {
   moodle.override(COURSE_WITH_NEW_FILE, { file: "course-102.update.html" })
   await extension.replaceStorage(STORAGE_OF_VERSION_1_59)
+  // Unlike version 1.59, the running version stores a section numbering when the options change
+  await expect.poll(async () => (await extension.storage()).sectionNumbering).toBeDefined()
+  await extension.removeFromStorage("sectionNumbering")
   await extension.update(extensionDir, NEXT_VERSION)
   await expect
     .poll(() => extension.context.pages().map((page) => page.url()))
@@ -44,6 +50,7 @@ test("an update from 1.59 keeps the settings and everything the user has seen", 
   const { options, ...otherValues } = STORAGE_OF_VERSION_1_59
   expect(storage).toMatchObject(otherValues)
   expect(storage.options).toEqual({ ...options, warnAboutMissingLogin: true })
+  expect(storage.sectionNumbering).toBe(SECTION_NUMBERING.COURSE)
 
   const dashboard = await extension.openMoodlePage("/my/")
   const dashboardPopup = await extension.openPopup(dashboard)
@@ -68,7 +75,16 @@ test("the first background scan after an update from 1.59 finds only what is new
 
 test("downloads after an update from 1.59 go to the same folders and files", async ({
   extension,
+  moodle,
 }) => {
+  // Version 1.59 did not count empty sections. Moodle does: here "Week 2" is its section 5.
+  const courseHTML = rewriteOrigin(fs.readFileSync(COURSE_FIXTURE, "utf8"), undefined)
+  const courseWithEmptySections = courseHTML
+    .replace('id="section-2"', 'id="section-5"')
+    .replace('data-sectionid="2"', 'data-sectionid="5"')
+    .replace('data-number="2"', 'data-number="5"')
+  moodle.override(COURSE, { body: courseWithEmptySections })
+
   const page = await extension.openMoodlePage(COURSE)
   const popup = await extension.openPopup(page)
   const { resources, activities } = await popup.scanResult()

@@ -77,6 +77,10 @@ export class Extension {
     }, storage)
   }
 
+  async removeFromStorage(key: keyof ExtensionStorage): Promise<void> {
+    await this.controlPage.evaluate((name) => chrome.storage.local.remove(name), key)
+  }
+
   /**
    * Installs the extension in the directory again under another version number. The browser
    * treats that like an update from the store: it stops the running extension, closes its
