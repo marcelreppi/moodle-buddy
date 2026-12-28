@@ -53,7 +53,6 @@ export interface CourseData {
   newActivities: string[]
   missingActivities?: string[]
   reappearedActivities?: string[]
-  /** Missing in data written by version 1.59 or before, which did not list website links as activities. */
   tracksWebsiteLinks?: boolean
   lastModifiedHeaders?: Record<string, string | undefined>
 }
