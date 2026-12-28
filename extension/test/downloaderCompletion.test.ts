@@ -290,6 +290,56 @@ describe("Downloader completion", () => {
     await expectDone({ completed: 1, errors: 0 })
   })
 
+  it("cancels a download that the browser starts only after the student cancelled", async () => {
+    let answerOfServer!: (id: number) => void
+    chromeDownloadMock.mockImplementation(
+      () => new Promise((resolve) => (answerOfServer = resolve))
+    )
+    const downloader = startDownload([pluginFile()])
+    await waitForDownloads(1)
+
+    await downloader.cancel()
+    answerOfServer(1)
+    await settle()
+
+    expect(chrome.downloads.cancel).toHaveBeenCalledWith(1)
+    await expectDone({ completed: 0, errors: 0 })
+  })
+
+  it("counts a file that was saved while the student cancelled", async () => {
+    let tellDetails!: (details: chrome.downloads.DownloadItem[]) => void
+    vi.mocked(chrome.downloads.search).mockImplementationOnce(
+      () => new Promise((resolve) => (tellDetails = resolve))
+    )
+    const downloader = startDownload([pluginFile()])
+    await waitForDownloads(1)
+    await settle()
+
+    const completion = downloader.onCompleted(1)
+    await downloader.cancel()
+    tellDetails([{ fileSize: 5 } as chrome.downloads.DownloadItem])
+    await completion
+
+    await expectDone({ completed: 1, errors: 0 })
+    expect(sendDownloadData).toHaveBeenCalledTimes(1)
+    expect(sendDownloadData).toHaveBeenCalledWith(
+      expect.objectContaining({ fileCount: 1, byteCount: 5, removeCount: 0 })
+    )
+  })
+
+  it("cancels the other downloads when the browser refuses to cancel one of them", async () => {
+    const downloader = startDownload([pluginFile(), pluginFile()])
+    await waitForDownloads(2)
+    await settle()
+    vi.mocked(chrome.downloads.cancel).mockRejectedValueOnce(
+      new Error("Download 1 is already complete")
+    )
+
+    await downloader.cancel()
+
+    expect(chrome.downloads.cancel).toHaveBeenCalledWith(2)
+  })
+
   it("does not count files twice when a download is cancelled", async () => {
     let answerFolderRequest: (response: { body: string }) => void = () => {}
     mockFetch({

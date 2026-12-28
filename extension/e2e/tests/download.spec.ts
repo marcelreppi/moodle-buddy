@@ -378,4 +378,32 @@ test.describe("download problems", () => {
     ])
     await expect(popup.page.getByText("Done!")).toBeVisible({ timeout: 10_000 })
   })
+
+  test("cancel also stops a file that the server has not sent yet", async ({
+    extension,
+    moodle,
+  }) => {
+    let release!: () => void
+    const waitFor = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const slowFile = "/pluginfile.php/6008/mod_label/intro/field-guide.pdf"
+    moodle.override(slowFile, { waitFor, body: "late", contentType: "application/pdf" })
+    const page = await extension.openMoodlePage(COURSE)
+    const popup = await extension.openPopup(page)
+    await popup.waitForScan()
+    await popup.openDetailedSelection()
+    await popup.selectResource("field-guide.pdf")
+
+    await popup.downloadButton.click()
+    await expect.poll(() => moodle.requestsTo(slowFile)).toHaveLength(1)
+    await popup.page.getByRole("button", { name: "Cancel" }).click()
+    await expect
+      .poll(async () => (await extension.messages("DOWNLOAD_PROGRESS")).at(-1)?.isDone)
+      .toBe(true)
+    release()
+
+    await expect.poll(() => extension.downloadStates()).toEqual(["interrupted"])
+    expect(extension.downloadedFiles()).toEqual([])
+  })
 })

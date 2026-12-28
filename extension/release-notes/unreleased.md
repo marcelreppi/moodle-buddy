@@ -11,6 +11,7 @@
 - Fixed an error that kept Moodle Buddy from showing any files of a page when the address of a single file on it was written incorrectly, for example with a `%` that is not part of a character code.
 - "All", "Files" and "Folders" in the detailed selection now select only the files that are listed. After a search they also selected files that the search had hidden, so more was downloaded than shown.
 - A click in the detailed selection now selects the file even when the mouse moves a little during the click.
+- "Cancel" now also stops files that Moodle has not started to send yet. Before, they were still saved a moment later.
 - Moodle Buddy now labels a replacement file as updated when it has the same unique name in the same section and folder. A file, folder or activity that disappears and returns at the same address is shown as reappeared instead of new. ([#70](https://github.com/marcelreppi/moodle-buddy/issues/70))
 
 - A download of more than 100 files no longer says "Done!" while the last file is still being downloaded.
