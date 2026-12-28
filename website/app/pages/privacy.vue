@@ -68,7 +68,8 @@
         Since version 1.60, the Extension for Firefox only sends usage data and error reports if you
         allow it. Firefox asks you during the installation. If you update from an earlier version or
         use Firefox before version 140, the Extension asks you. You can change your choice at any
-        time in the options page of the Extension, where you can also leave out the browser ID.
+        time in the options page of the Extension, where you can also leave out the browser ID. If
+        you stop sending usage data there, the Extension sends one last event about it.
       </p>
       <p>
         If you allow it, the Extension sends usage events, download statistics, changed options and

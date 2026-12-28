@@ -100,7 +100,7 @@ export async function sendEvent(
   }
 
   const payload: EventPayloadData = { event, url, eventData }
-  sendToLambda("/event", isFirefoxExtension() ? toTechnicalEvent(payload) : payload)
+  await sendToLambda("/event", isFirefoxExtension() ? toTechnicalEvent(payload) : payload)
 }
 
 export async function sendDownloadData(data: DownloadPayloadData): Promise<void> {

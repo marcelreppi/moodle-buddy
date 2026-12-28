@@ -134,6 +134,14 @@ describe("tracker in Firefox", () => {
     expect(JSON.stringify(sentRequests())).not.toContain("browserId")
   })
 
+  it("has sent an event when it is done, so that the consent can be withdrawn afterwards", async () => {
+    useFirefox(CONSENT_GIVEN)
+
+    await sendEvent("disable-tracking", false)
+
+    expect(sentRequests()).toMatchObject([{ payload: { event: "disable-tracking" } }])
+  })
+
   it("follows the consent in Firefox and not the option of other browsers", async () => {
     useFirefox(CONSENT_GIVEN, { options: { disableInteractionTracking: true } })
 
