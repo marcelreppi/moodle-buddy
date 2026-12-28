@@ -89,4 +89,18 @@ describe("Downloading from the list of the video service", () => {
     await crawl
     expect(messagesOf(COMMANDS.DOWNLOAD)).toHaveLength(1)
   })
+
+  it("downloads the videos once when the student starts again right after a cancel", async () => {
+    const { startDownload, cancel, messagesOf } = await openVideoList()
+
+    const cancelledCrawl = startDownload()
+    await vi.advanceTimersByTimeAsync(TIME_TO_OPEN_A_VIDEO_MILLIS / 2)
+    await cancel()
+    const crawl = startDownload()
+    await vi.advanceTimersByTimeAsync((videoPages.length + 1) * TIME_TO_OPEN_A_VIDEO_MILLIS)
+    await Promise.all([cancelledCrawl, crawl])
+
+    const downloads = messagesOf<DownloadMessage>(COMMANDS.DOWNLOAD)
+    expect(downloads.map((download) => download.resources.length)).toEqual([videoPages.length])
+  })
 })

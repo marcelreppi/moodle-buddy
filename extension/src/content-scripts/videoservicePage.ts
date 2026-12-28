@@ -21,7 +21,9 @@ const PAGE_TYPE = "videoservice" satisfies SupportedPage
 
 let videoNodes: HTMLAnchorElement[] = []
 let videoResources: VideoServiceResource[] = []
-let cancel = false
+// A new download and a cancel both end the run before
+let currentRun = 0
+let openedVideo: Promise<string> | undefined
 let error = false
 
 async function scanForVideos(options: ExtensionOptions) {
@@ -161,7 +163,11 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
     const { options, selectedResources } = message as CourseCrawlMessage
 
     const id = Date.now().toString()
-    cancel = false
+    currentRun++
+    const run = currentRun
+    // A cancelled run still has to return to the list first
+    await openedVideo?.catch(() => {})
+    if (run !== currentRun) return
     try {
       if (location.href.endsWith("view")) {
         // A single video is being diplayed
@@ -182,11 +188,9 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
           const selectedResource = selectedResources[i]
           const videoResource = videoResources.find((r) => r.href === selectedResource.href)
           if (videoResource) {
-            videoResource.src = await getVideoResourceSrc(
-              videoResource,
-              options as ExtensionOptions
-            )
-            if (cancel) return
+            openedVideo = getVideoResourceSrc(videoResource, options as ExtensionOptions)
+            videoResource.src = await openedVideo
+            if (run !== currentRun) return
 
             downloadVideoResources.push(videoResource)
             const completed = i + 1
@@ -228,6 +232,6 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
   }
 
   if (command === COMMANDS.CANCEL_DOWNLOAD) {
-    cancel = true
+    currentRun++
   }
 })
