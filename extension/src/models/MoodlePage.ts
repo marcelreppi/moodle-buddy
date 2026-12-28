@@ -33,6 +33,10 @@ const MODULE_SELECTOR = "li[id^='module-']"
 // a subfolder with ygtvtp, or ygtvlp for the last one in a list (t = top, l = last, p = plus).
 const CLOSED_SUBFOLDER_SELECTOR = "[class*='ygtvtp'], [class*='ygtvlp']"
 
+function hasClosedSubfolder(container: HTMLElement): boolean {
+  return container.querySelector(CLOSED_SUBFOLDER_SELECTOR) !== null
+}
+
 const courseURLRegex = getURLRegex("course")
 
 abstract class MoodlePage {
@@ -185,12 +189,12 @@ abstract class MoodlePage {
 
     // The script can redraw the folder during the scan, so nothing may happen between these two
     const nodes = Array.from(container.querySelectorAll<HTMLElement>(selector))
-    const hasClosedSubfolder = container.querySelector(CLOSED_SUBFOLDER_SELECTOR) !== null
+    const isMissingFiles = hasClosedSubfolder(container)
 
     for (const node of nodes) {
       await this.addPluginFile(node, folderName, container)
     }
-    if (!hasClosedSubfolder) {
+    if (!isMissingFiles) {
       return
     }
 
@@ -339,7 +343,6 @@ abstract class MoodlePage {
     this.sections = new CourseSections()
     this.unknownLastModified = new Set()
     this.folderArchiveURLByModule.clear()
-    this.pageBeforeScripts = undefined
 
     this.options = options
 
@@ -467,6 +470,13 @@ abstract class MoodlePage {
 
     this.sectionNumbering = await storage.getSectionNumbering()
     this.storage = storage
+    this.pageBeforeScripts = undefined
+    if (hasClosedSubfolder(this.mainHTML)) {
+      // Loaded before the detection, because the popup can ask for the resources at any time
+      // and the detection starts with an empty list
+      this.pageBeforeScripts = this.loadPageBeforeScripts()
+      await this.pageBeforeScripts
+    }
     await this.beforeDetection(storage)
     await this.detectResourcesAndActivities(await storage.getOptions())
     await this.afterDetection(storage)

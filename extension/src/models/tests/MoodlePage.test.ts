@@ -250,6 +250,21 @@ describe("MoodlePage", () => {
       expect(page.resources.map((resource) => resource.name)).toEqual(["handout-b.pdf"])
     })
 
+    it("keeps the list of files complete while a later scan loads the page", async () => {
+      const page = new TestPage(courseLink, courseDocument(closedSubfolder), options)
+      const storage = createMemoryPageStorage({ options })
+      const listedDuringLoad: number[] = []
+      storage.fetchDocument = async () => {
+        listedDuringLoad.push(page.resources.length)
+        return courseDocument(subfolderBeforeScriptsRan)
+      }
+
+      await page.scan(storage)
+      await page.scan(storage)
+
+      expect(listedDuringLoad).toEqual([0, 1])
+    })
+
     it("does not announce the files as new after the student opens the subfolder", async () => {
       const storage = createMemoryPageStorage({
         options,
