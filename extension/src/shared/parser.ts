@@ -488,6 +488,16 @@ export function parseFileIconNameFromNode(node: HTMLElement): string | undefined
   return getFileIconName(node.querySelector(ACTIVITY_ICON)?.getAttribute("src"))
 }
 
+/**
+ * Version 1.59 listed a link to a website as a file, except when it had the icon of Moodle 3 or
+ * none at all.
+ */
+export function wasLinkIgnoredByVersion159(node: HTMLElement): boolean {
+  const iconURL = node.querySelector(ACTIVITY_ICON)?.getAttribute("src") ?? ""
+  const iconName = iconURL.split("/").pop()
+  return iconName === "" || iconName === "icon"
+}
+
 export function getFileIconName(iconURL: string | null | undefined): string | undefined {
   if (!iconURL) return undefined
 

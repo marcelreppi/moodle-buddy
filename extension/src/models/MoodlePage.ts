@@ -56,6 +56,8 @@ abstract class MoodlePage {
   protected sections = new CourseSections()
   sectionNumbering: SectionNumbering
 
+  readonly hrefsIgnoredByVersion159 = new Set<string>()
+
   /** Files whose date could not be looked up in this scan. */
   private unknownLastModified = new Set<string>()
 
@@ -100,11 +102,14 @@ abstract class MoodlePage {
 
   protected getSectionIndex(section: string, node: HTMLElement, href: string): number {
     const moodleNumber = parser.parseSectionNumber(node)
-    this.sections.recordItem(section, moodleNumber, href)
+    // The numbering of version 1.59 does not count a section with nothing but ignored links
+    if (!this.hrefsIgnoredByVersion159.has(href)) {
+      this.sections.recordItem(section, moodleNumber, href)
+    }
 
     const usesCourseNumbering = this.sectionNumbering === SECTION_NUMBERING.COURSE
     if (usesCourseNumbering || moodleNumber === undefined) {
-      return this.sections.getPosition(section)
+      return this.sections.findPosition(section)
     }
     return getSectionIndexOfMoodleNumber(moodleNumber)
   }
@@ -308,6 +313,13 @@ abstract class MoodlePage {
     await this.addFolderFiles(node, name)
   }
 
+  private async addWebsiteLink(node: HTMLElement) {
+    if (parser.wasLinkIgnoredByVersion159(node)) {
+      this.hrefsIgnoredByVersion159.add(parser.parseURLFromNode(node, "activity", this.options))
+    }
+    await this.addActivityNode(node)
+  }
+
   private async addActivityNode(node: HTMLElement) {
     if (!this.isCoursePage) {
       return
@@ -343,6 +355,7 @@ abstract class MoodlePage {
     this.sections = new CourseSections()
     this.unknownLastModified = new Set()
     this.folderArchiveURLByModule.clear()
+    this.hrefsIgnoredByVersion159.clear()
 
     this.options = options
 
@@ -381,7 +394,7 @@ abstract class MoodlePage {
             await this.addFile(node, "url")
           } else if (parser.parseURLFromNode(node, "activity", this.options) !== "") {
             // A link to a website is not a file but still something the course offers
-            await this.addActivityNode(node)
+            await this.addWebsiteLink(node)
           }
         } else {
           await this.addActivityNode(node)

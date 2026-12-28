@@ -12,15 +12,16 @@ export class CourseSections {
   private positionByMoodleNumber: CourseContext["positionByMoodleNumber"] = {}
   private sectionByModuleKey: CourseContext["sectionByModuleKey"] = {}
 
-  getPosition(sectionName: string): number {
-    const knownPosition = this.positionBySectionName.get(sectionName)
-    if (knownPosition !== undefined) {
-      return knownPosition
-    }
-
+  /** The position of a section, or the next free one for a section without recorded items. */
+  findPosition(sectionName: string): number {
     const nextPosition = this.positionBySectionName.size + FIRST_POSITION
-    this.positionBySectionName.set(sectionName, nextPosition)
-    return nextPosition
+    return this.positionBySectionName.get(sectionName) ?? nextPosition
+  }
+
+  getPosition(sectionName: string): number {
+    const position = this.findPosition(sectionName)
+    this.positionBySectionName.set(sectionName, position)
+    return position
   }
 
   recordItem(sectionName: string, moodleNumber: number | undefined, itemHref: string): void {

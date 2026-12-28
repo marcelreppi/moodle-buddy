@@ -2,11 +2,12 @@ import { Activity, CourseData, ExtensionOptions, Resource } from "types"
 
 import { getOriginalHrefsByReplacementHref, getSeenFileKeys } from "./fileHistory"
 import { getMissingHrefs } from "./missingItems"
-import { getHrefsOfUntrackedWebsiteLinks } from "./websiteLinks"
 
 export interface PageItems<R extends Resource = Resource> {
   resources: R[]
   activities: Activity[]
+  /** The links to websites among the activities that version 1.59 did not list at all. */
+  hrefsIgnoredByVersion159?: ReadonlySet<string>
 }
 
 export interface TrackingResult<R extends Resource = Resource> extends PageItems<R> {
@@ -61,7 +62,8 @@ export function applyTracking<R extends Resource>(
   const seenActivityHrefs = new Set(stored?.seenActivities)
   const missingActivityHrefs = new Set(stored?.missingActivities)
   const previouslyReappearedActivityHrefs = new Set(stored?.reappearedActivities)
-  const untrackedWebsiteLinkHrefs = getHrefsOfUntrackedWebsiteLinks(items.activities, stored)
+  // The stored data says nothing about these links, so they must not be shown as new
+  const untrackedHrefs = stored?.tracksWebsiteLinks ? undefined : items.hrefsIgnoredByVersion159
   const activities = items.activities.map((activity) => {
     if (!stored) {
       return { ...activity, isNew: false, isReappeared: false }
@@ -71,7 +73,7 @@ export function applyTracking<R extends Resource>(
     const wasSeenBeforeItWentMissing = missingActivityHrefs.has(activity.href)
     const hasJustReappeared = !wasSeen && wasSeenBeforeItWentMissing
     const isReappeared = hasJustReappeared || previouslyReappearedActivityHrefs.has(activity.href)
-    const isUntracked = untrackedWebsiteLinkHrefs.has(activity.href)
+    const isUntracked = untrackedHrefs?.has(activity.href) === true
     const isNew = !wasSeen && !wasSeenBeforeItWentMissing && !isUntracked
 
     return { ...activity, isNew, isReappeared }

@@ -313,3 +313,61 @@ describe("ActivityPage", () => {
     expect(sections(activity)).toEqual([["brief.pdf", "", 1]])
   })
 })
+
+describe("the first scan after the update from version 1.59", () => {
+  const websiteLink = `${base}/mod/url/view.php?id=1`
+  const ICON_OF_MOODLE_3 = "icon"
+  const ICON_OF_MOODLE_4 = "monologo?filtericon=1"
+
+  function createCourseWithWebsiteLink(icon: string): Document {
+    return createDocument(`
+      <div id="region-main">
+        <li id="section-0" aria-label="General"><ul>
+          <li id="module-1" class="activity url modtype_url">
+            <img class="activityicon" src="${base}/theme/image.php/boost/url/1/${icon}" />
+            <a href="${websiteLink}"><span class="instancename">Course website</span></a>
+          </li>
+        </ul></li>
+        <li id="section-1" aria-label="Week 1"><ul>
+          <li id="module-7" class="activity resource">
+            <a href="${notesLink}"><span class="instancename">Lecture notes</span></a>
+          </li>
+        </ul></li>
+      </div>
+    `)
+  }
+
+  async function scanAfterUpdate(icon: string) {
+    const storage = createMemoryPageStorage({
+      options: defaultExtensionOptions,
+      sectionNumbering: SECTION_NUMBERING.COURSE,
+      courseData: {
+        [courseLink]: {
+          seenResources: [notesLink],
+          newResources: [],
+          seenActivities: [],
+          newActivities: [],
+        },
+      },
+    })
+    const course = new CoursePage(
+      courseLink,
+      createCourseWithWebsiteLink(icon),
+      defaultExtensionOptions
+    )
+    await course.scan(storage)
+    return { link: course.activities[0], file: course.resources[0] }
+  }
+
+  it("treats a website link of Moodle 3 like version 1.59, which ignored it", async () => {
+    const { link, file } = await scanAfterUpdate(ICON_OF_MOODLE_3)
+    expect(link).toMatchObject({ href: websiteLink, isNew: false })
+    expect(file.sectionIndex).toBe(1)
+  })
+
+  it("treats a website link of Moodle 4 like version 1.59, which listed it", async () => {
+    const { link, file } = await scanAfterUpdate(ICON_OF_MOODLE_4)
+    expect(link).toMatchObject({ href: websiteLink, isNew: true })
+    expect(file.sectionIndex).toBe(2)
+  })
+})
