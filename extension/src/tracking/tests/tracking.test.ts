@@ -133,6 +133,16 @@ describe("applyTracking", () => {
     expect(scan("Tue", first.data).resources[0].isUpdated).toBe(true)
   })
 
+  it("does not mark a file as updated when its date is missing, and keeps the known date", () => {
+    const result = applyTracking(
+      { resources: [resource("a.pdf", { lastModified: undefined })], activities: [] },
+      stored({ seenResources: ["a.pdf"], lastModifiedHeaders: { "a.pdf": "Mon" } }),
+      updateDetection
+    )
+    expect(result.resources[0].isUpdated).toBe(false)
+    expect(result.data.lastModifiedHeaders).toEqual({ "a.pdf": "Mon" })
+  })
+
   it("does not mark updates when update detection is disabled", () => {
     const result = applyTracking(
       { resources: [resource("a.pdf", { lastModified: "Tue" })], activities: [] },

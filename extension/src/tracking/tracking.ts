@@ -65,11 +65,10 @@ export function applyTracking<R extends Resource>(
       !isReupload && (hasJustReappeared || previouslyReappearedHrefs.has(resource.href))
     const isNew = !isReupload && !wasSeen && !wasSeenBeforeItWentMissing
     const storedDate = stored.lastModifiedHeaders?.[resource.href]
+    // Moodle does not always send a date, for example while it is being maintained
+    const areDatesKnown = storedDate !== undefined && resource.lastModified !== undefined
     const dateChanged =
-      options.detectFileUpdates &&
-      !isNew &&
-      storedDate !== undefined &&
-      storedDate !== resource.lastModified
+      options.detectFileUpdates && !isNew && areDatesKnown && storedDate !== resource.lastModified
     const isUpdated = isReupload || dateChanged
 
     return { ...resource, isNew, isUpdated, isReappeared }
