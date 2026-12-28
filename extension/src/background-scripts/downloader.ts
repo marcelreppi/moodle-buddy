@@ -51,7 +51,7 @@ const pluginFileURLRegex = /\/pluginfile\.php(\/|\?|$)/i
 // The archive of a folder is also a file that Moodle builds and sends itself
 const folderArchiveURLRegex = /\/mod\/folder\/download_folder\.php(\?|$)/i
 // Files in the description of an activity, which Moodle shows above the file of the activity
-const descriptionFileURLRegex = /\/pluginfile\.php\/\d+\/mod_[a-z]+\/intro\//i
+const descriptionFilePathRegex = /\/pluginfile\.php(\?file=)?\/\d+\/mod_[a-z]+\/intro\//i
 const webPageTypeRegex = /^\s*(text\/html|application\/xhtml\+xml)/i
 const webPageExtensionRegex = /\.x?html?$/i
 
@@ -73,6 +73,11 @@ type DownloadDetails = Partial<
 
 function isWebPageType(contentType: string | null | undefined): boolean {
   return webPageTypeRegex.test(contentType ?? "")
+}
+
+// Some Moodle sites send the path of a file as an encoded parameter: pluginfile.php?file=%2F21%2F
+function isDescriptionFileURL(url: string): boolean {
+  return descriptionFilePathRegex.test(url.replace(/%2F/gi, "/"))
 }
 
 function hasWebPageExtension(url: string): boolean {
@@ -856,8 +861,7 @@ export class Downloader {
     for (const node of Array.from(pluginFileNodes) as Element[]) {
       for (const attr of ["href", "src", "data"]) {
         const value = node.getAttribute(attr) ?? ""
-        const isFileOfActivity =
-          value.includes("/pluginfile.php") && !descriptionFileURLRegex.test(value)
+        const isFileOfActivity = value.includes("/pluginfile.php") && !isDescriptionFileURL(value)
         const url = isFileOfActivity ? toAbsoluteURL(value, pageURL) : undefined
         if (url) return { url, isLinkTarget: false }
       }
@@ -865,14 +869,19 @@ export class Downloader {
 
     // Pluginfile URLs anywhere else in the markup
     const pluginFileURLs = mainRegionHTML.innerHTML.match(getURLRegex("pluginfile")) ?? []
-    const pluginFileURL = pluginFileURLs.find((url) => !descriptionFileURLRegex.test(url))
+    const pluginFileURL = pluginFileURLs.find((url) => !isDescriptionFileURL(url))
     if (pluginFileURL !== undefined) {
       return { url: pluginFileURL, isLinkTarget: false }
     }
 
     // Audio and video elements
     for (const type of ["audio", "video"] as const) {
-      const sourceElement = mainRegionHTML.querySelector(getQuerySelector(type, this.options))
+      const sourceElements: Element[] = Array.from(
+        mainRegionHTML.querySelectorAll(getQuerySelector(type, this.options))
+      )
+      const sourceElement = sourceElements.find(
+        (element) => !isDescriptionFileURL(element.getAttribute("src") ?? "")
+      )
       const url = toAbsoluteURL(sourceElement?.getAttribute("src"), pageURL)
       if (url) return { url, isLinkTarget: false }
     }
