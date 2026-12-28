@@ -17,7 +17,10 @@
         <QuestionMarkCircleIcon class="size-4 mt-0.5" />
       </button>
     </div>
-    <div class="flex flex-col w-full pr-3.5 mt-1 text-sm max-h-56 overflow-y-scroll scrollbar">
+    <div
+      class="flex flex-col w-full pr-3.5 mt-1 text-sm max-h-56 overflow-y-scroll scrollbar"
+      @mousedown="isMousePressedInList = true"
+    >
       <label v-if="filteredResources.length > 0" class="category">
         <span>All</span>
         <div>
@@ -67,7 +70,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue"
+import { computed, onMounted, onUnmounted, ref } from "vue"
 import type { Resource } from "types"
 import { isFile, isFolder, isVideoServiceVideo } from "@shared/resourceHelpers"
 import { getResourceMatcher } from "@shared/resourceSearch"
@@ -82,6 +85,7 @@ const props = defineProps<{ resources: Resource[] }>()
 
 const { openURL, openSearchHelpPage } = useNavigation()
 
+const isMousePressedInList = ref(false)
 const searchInput = ref("")
 const matchesSearch = computed(() => getResourceMatcher(searchInput.value))
 
@@ -120,11 +124,19 @@ function setSelected(resources: Resource[], event: Event) {
 }
 
 function selectWhileDragging(event: MouseEvent, resource: Resource) {
-  const isDragging = event.buttons === PRIMARY_MOUSE_BUTTON
+  const isDragging = isMousePressedInList.value && event.buttons === PRIMARY_MOUSE_BUTTON
   if (isDragging) {
     resource.selected = true
   }
 }
+
+function releaseMouse() {
+  isMousePressedInList.value = false
+}
+
+// The mouse can be released anywhere, also outside of the list
+onMounted(() => window.addEventListener("mouseup", releaseMouse))
+onUnmounted(() => window.removeEventListener("mouseup", releaseMouse))
 </script>
 
 <style scoped>

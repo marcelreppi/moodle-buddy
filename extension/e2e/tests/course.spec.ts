@@ -148,6 +148,21 @@ test.describe("course page", () => {
     ])
   })
 
+  test("selects no file when the search text is marked with the mouse", async ({ extension }) => {
+    const page = await extension.openMoodlePage(COURSE)
+    const popup = await extension.openPopup(page)
+    await popup.waitForScan()
+    await popup.openDetailedSelection()
+    await popup.clickResourceWithUnsteadyHand("Tide table")
+    await popup.searchField.fill("syllabus|diagram|table")
+
+    await popup.markSearchTextUntil("Plankton diagram")
+
+    expect(await popup.isResourceSelected("Course syllabus")).toBe(false)
+    expect(await popup.isResourceSelected("Plankton diagram")).toBe(false)
+    expect(await popup.isResourceSelected("Tide table")).toBe(true)
+  })
+
   test("stores the file type that Moodle shows as an icon with every file", async ({
     extension,
   }) => {
