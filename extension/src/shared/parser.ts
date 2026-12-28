@@ -19,7 +19,8 @@ export function isCourseTilesFormat(document: Document): boolean {
  * Custom selectors are typed in by the user. An invalid selector is treated like one that
  * matches nothing so that it cannot break the scan.
  */
-const UNKNOWN_COURSE_SHORTCUT = "Unknown Shortcut"
+export const UNKNOWN_COURSE_NAME = "Unknown Course"
+export const UNKNOWN_COURSE_SHORTCUT = "Unknown Shortcut"
 const NAVBAR_SELECTOR = "#page-navbar"
 const BREADCRUMB_LINK_SELECTOR = "li a"
 
@@ -50,7 +51,9 @@ export function parseCourseShortcut(document: Document, options: ExtensionOption
     }
   }
 
-  return UNKNOWN_COURSE_SHORTCUT
+  const navbar = document.querySelector(NAVBAR_SELECTOR)
+  const courseBreadcrumb = navbar && findCourseBreadcrumb(navbar)
+  return courseBreadcrumb?.textContent?.trim() || UNKNOWN_COURSE_SHORTCUT
 }
 
 export function parseCourseNameFromCoursePage(
@@ -117,7 +120,7 @@ export function parseCourseNameFromCoursePage(
     return shortcut
   }
 
-  return "Unknown Course"
+  return UNKNOWN_COURSE_NAME
 }
 
 /**
@@ -170,6 +173,19 @@ function hasTitle(link: Element): boolean {
   return Boolean(link.getAttribute("title")?.trim())
 }
 
+/**
+ * The heading of an activity page, if it is the name of the course. That is the case before
+ * Moodle 4.0 and in the Classic theme, where the activity has a heading of its own. Boost shows
+ * the name of the activity there since Moodle 4.0.
+ */
+export function parseCourseHeadingOfActivityPage(document: Document): string | undefined {
+  const heading = document.querySelector(".page-header-headings h1")?.textContent?.trim()
+  const isHeadingOfActivity =
+    document.querySelector(".page-context-header .activityicon") !== null ||
+    heading === parseActivityNameFromPage(document)
+  return isHeadingOfActivity ? undefined : heading || undefined
+}
+
 export function parseCourseNameFromNavBar(document: Document, options: ExtensionOptions): string {
   if (options.customSelectorCourseName) {
     const customSelectorResult = queryCustomSelector(document, options.customSelectorCourseName)
@@ -191,7 +207,7 @@ export function parseCourseNameFromNavBar(document: Document, options: Extension
     }
   }
 
-  return "Unknown Course"
+  return UNKNOWN_COURSE_NAME
 }
 
 export function parseCourseShortcutFromNavBar(

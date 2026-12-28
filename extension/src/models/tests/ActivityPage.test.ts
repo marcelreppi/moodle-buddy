@@ -71,4 +71,46 @@ describe("ActivityPage", () => {
     expect(activity.getNumberOfUpdates()).toBe(0)
     expect(storage.courseData[activityLink].seenResources).toEqual([brief, rubric])
   })
+
+  describe("course name", () => {
+    function createActivityWithBreadcrumb(
+      breadcrumb: string,
+      { heading = "Essay", content = "" } = {}
+    ): ActivityPage {
+      const { document } = parseHTML(`
+        <html>
+          <body>
+            <div id="page-navbar"><ol>${breadcrumb}</ol></div>
+            <div class="page-header-headings"><h1>${heading}</h1></div>
+            <div id="region-main">${content}</div>
+          </body>
+        </html>
+      `)
+      return new ActivityPage(activityLink, document as unknown as Document, {
+        ...defaultExtensionOptions,
+      })
+    }
+
+    it("is the text of the breadcrumb where its link has no title", () => {
+      const activity = createActivityWithBreadcrumb(
+        `<li><a href="https://moodle.example.edu/course/view.php?id=42">PHY1</a></li>`
+      )
+      expect(activity.name).toBe("PHY1")
+    })
+
+    it("is the heading of the page where the activity has a heading of its own", () => {
+      const activity = createActivityWithBreadcrumb(
+        `<li><a href="https://moodle.example.edu/course/view.php?id=42">PHY1</a></li>`,
+        { heading: "Physics 1", content: "<h2>Essay</h2>" }
+      )
+      expect(activity.name).toBe("Physics 1")
+      expect(activity.shortcut).toBe("PHY1")
+    })
+
+    it("is the heading of the page as a last resort", () => {
+      const activity = createActivityWithBreadcrumb("")
+      expect(activity.name).toBe("Essay")
+      expect(activity.shortcut).toBe("Unknown Shortcut")
+    })
+  })
 })

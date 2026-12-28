@@ -245,6 +245,16 @@ describe("course name and short name from the breadcrumb", () => {
     expect(read(document)).toEqual(["Physics 1", "PHY1"])
   })
 
+  it("reads the course page of a theme that shows the course only in the breadcrumb", () => {
+    const document = createDocument(`
+      <li><a href="https://moodle.example.edu/course/index.php?categoryid=2">Science</a></li>
+      <li><a href="https://moodle.example.edu/course/view.php?id=2">PHY1</a></li>
+    `)
+
+    expect(parseCourseNameFromCoursePage(document, defaultExtensionOptions)).toBe("PHY1")
+    expect(parseCourseShortcut(document, defaultExtensionOptions)).toBe("PHY1")
+  })
+
   it("does not take a category for the course", () => {
     const document = createDocument(`
       <li class="breadcrumb-item"><a href="https://moodle.example.edu/my/">Dashboard</a></li>
