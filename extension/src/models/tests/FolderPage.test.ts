@@ -205,6 +205,19 @@ describe("FolderPage", () => {
     ])
   })
 
+  it("lists an image once although Moodle shows a preview of it as its icon", async () => {
+    const image = `${FOLDER_FILES}/diagram.png`
+    const preview = `${image}?preview=tinyicon&amp;oid=1798379410`
+    const { folder } = await scanFolder(
+      `<div class="foldertree">
+        <a href="${image}?forcedownload=1"><img src="${preview}" class="icon" alt="" />diagram.png</a>
+      </div>`,
+      { includeImage: true }
+    )
+
+    expect(folder.resources.map((resource) => resource.href)).toEqual([`${image}?forcedownload=1`])
+  })
+
   it("leaves images out unless the user wants them", async () => {
     const { folder } = await scanFolder(`<img src="${DESCRIPTION_IMAGE}" alt="" />`, {
       includeImage: false,
