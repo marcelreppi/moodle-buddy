@@ -9,8 +9,33 @@ const PAGE = "https://moodle.example.edu/mod/videoservice/view.php/cm/7"
 const TIME_TO_OPEN_A_VIDEO_MILLIS = 3000
 
 const videoPages = [1, 2, 3].map((id) => `${PAGE}/video/${id}/view`)
+const getFileOf = (videoPage: string) =>
+  `https://moodle.example.edu/mod/videoservice/file.php/${videoPages.indexOf(videoPage)}.mp4`
 
-/** The list of videos together with the player, which the real page shows after a click. */
+/** Shows the player after a click on a video. The address changes a moment after going back. */
+function imitateNavigation(document: Document, location: { href: string }) {
+  const player = document.querySelector("video")!
+  const backLink = document.querySelector("a[href$='browse']")!
+  const closePlayer = () => {
+    player.remove()
+    setTimeout(() => {
+      const isPlayerClosed = player.parentNode === null
+      if (isPlayerClosed) location.href = `${PAGE}/browse`
+    }, 10)
+  }
+  for (const link of document.querySelectorAll<HTMLAnchorElement>("a[href$='view']")) {
+    link.addEventListener("click", () => {
+      location.href = link.href
+      // The DOM of the tests does not connect the property with the attribute
+      player.src = getFileOf(link.href)
+      player.setAttribute("src", player.src)
+      backLink.before(player)
+    })
+  }
+  backLink.addEventListener("click", closePlayer)
+  player.remove()
+}
+
 async function openVideoList() {
   const sent: Message[] = []
   let answer!: (message: Partial<Message> & Record<string, unknown>) => Promise<void>
@@ -21,29 +46,29 @@ async function openVideoList() {
     },
     storage: { local: { get: vi.fn(async () => ({ options: defaultExtensionOptions })) } },
   })
-  vi.stubGlobal(
-    "document",
-    parseHTML(`<html><body><div id="region-main">
+  const { document } = parseHTML(`<html><body><div id="region-main">
       ${videoPages.map((href, i) => `<a href="${href}">Video ${i + 1}</a>`).join("")}
-      <video src="${PAGE}/mod/videoservice/file.php/1.mp4"></video>
+      <video></video>
       <a href="${PAGE}/browse">Back</a>
-    </div></body></html>`).document
-  )
-  vi.stubGlobal("location", { href: `${PAGE}/browse` })
+    </div></body></html>`)
+  const location = { href: `${PAGE}/browse` }
+  imitateNavigation(document, location)
+  vi.stubGlobal("document", document)
+  vi.stubGlobal("location", location)
   await import("../videoservicePage")
 
   await answer({ command: COMMANDS.INIT_SCAN })
   const { videoResources } = sent.pop() as VideoScanResultMessage
-  const startDownload = () =>
+  const startDownload = (selectedResources = videoResources) =>
     answer({
       command: COMMANDS.COURSE_CRAWL,
-      selectedResources: videoResources,
+      selectedResources,
       options: defaultExtensionOptions,
     })
   const cancel = () => answer({ command: COMMANDS.CANCEL_DOWNLOAD })
   const messagesOf = <T extends Message>(command: T["command"]) =>
     sent.filter((message) => message.command === command) as T[]
-  return { startDownload, cancel, messagesOf }
+  return { videoResources, startDownload, cancel, messagesOf }
 }
 
 beforeEach(() => {
@@ -90,17 +115,20 @@ describe("Downloading from the list of the video service", () => {
     expect(messagesOf(COMMANDS.DOWNLOAD)).toHaveLength(1)
   })
 
-  it("downloads the videos once when the student starts again right after a cancel", async () => {
-    const { startDownload, cancel, messagesOf } = await openVideoList()
+  it("downloads the selected videos when the student starts again right after a cancel", async () => {
+    const { videoResources, startDownload, cancel, messagesOf } = await openVideoList()
 
     const cancelledCrawl = startDownload()
     await vi.advanceTimersByTimeAsync(TIME_TO_OPEN_A_VIDEO_MILLIS / 2)
     await cancel()
-    const crawl = startDownload()
+    const crawl = startDownload(videoResources.slice(0, 2))
     await vi.advanceTimersByTimeAsync((videoPages.length + 1) * TIME_TO_OPEN_A_VIDEO_MILLIS)
     await Promise.all([cancelledCrawl, crawl])
 
     const downloads = messagesOf<DownloadMessage>(COMMANDS.DOWNLOAD)
-    expect(downloads.map((download) => download.resources.length)).toEqual([videoPages.length])
+    const files = downloads.map(({ resources }) =>
+      resources.map((r) => (r as { src?: string }).src)
+    )
+    expect(files).toEqual([videoPages.slice(0, 2).map(getFileOf)])
   })
 })

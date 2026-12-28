@@ -169,7 +169,8 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
     await openedVideo?.catch(() => {})
     if (run !== currentRun) return
     try {
-      if (location.href.endsWith("view")) {
+      const isListOfVideos = videoNodes.length > 0
+      if (!isListOfVideos) {
         // A single video is being diplayed
         await chrome.runtime.sendMessage({
           command: COMMANDS.DOWNLOAD,
@@ -181,7 +182,7 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
           resources: videoResources,
           options,
         } satisfies DownloadMessage)
-      } else if (location.href.endsWith("browse")) {
+      } else {
         // A list of videos is being displayed
         const downloadVideoResources: VideoServiceResource[] = []
         for (let i = 0; i < selectedResources.length; i++) {
