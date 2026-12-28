@@ -9,8 +9,13 @@ export const TYPE_FILTER_PREFIX = "type:"
 const TYPE_SEPARATOR = ","
 const TYPED_TERM = `[^\\s${TYPE_SEPARATOR}]*`
 // Students also write "type: pdf" and "type:pdf, pptx"
-const TYPE_LIST = `${TYPED_TERM}(?:\\s*${TYPE_SEPARATOR}\\s*${TYPED_TERM})*`
-const TYPE_FILTER = new RegExp(`(?:^|\\s)${TYPE_FILTER_PREFIX}\\s*(${TYPE_LIST})`, "gi")
+// "type:pdf, type:image" holds two lists
+const NEXT_TYPED_TERM = `(?!${TYPE_FILTER_PREFIX})${TYPED_TERM}`
+const TYPE_LIST = `${TYPED_TERM}(?:\\s*${TYPE_SEPARATOR}\\s*${NEXT_TYPED_TERM})*`
+const TYPE_FILTER = new RegExp(
+  `(?:^|[\\s${TYPE_SEPARATOR}])${TYPE_FILTER_PREFIX}\\s*(${TYPE_LIST})`,
+  "gi"
+)
 // Students write a type as "pdf", ".pdf" or "*.pdf"
 const EXTENSION_PREFIX = /^\*?\./
 const CASE_INSENSITIVE = "i"
