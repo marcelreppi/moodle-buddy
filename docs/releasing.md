@@ -13,7 +13,7 @@ npm run release -- 1.60.0 --prepare
 
 1. **Preview**. The first command is a dry run. It prepares a newer version in a temporary checkout or reuses the current version and its notes. Review the output described below.
 2. **Prepare**. Start from a clean `main` matching `origin/main`. The second command creates `release/v1.60.0`, updates the package and lockfile, promotes the draft to `release-notes/v1.60.0.md`, resets the draft to its heading and commits the four files. It pushes only the release branch and opens a PR against `main`. Git push access and an authenticated GitHub CLI are required. The branch stays checked out locally.
-3. **Review**. CI runs its normal checks and a release dry run with a test endpoint and no store credentials. Download the `release-preview` artifact to inspect the proposed packages.
+3. **Review**. CI runs its normal checks, the tests against real Moodle sites and a release dry run with a test endpoint and no store credentials. Download the `release-preview` artifact to inspect the proposed packages.
 4. **Merge to publish**. Merging is the final approval. The Release workflow verifies the exact merged commit, creates the GitHub release and submits to Chrome and Firefox in parallel. Keep the preparation commit intact or use a squash merge so that the merge commit increases the version relative to its first parent.
 
 The standalone `npm run release:prepare -- 1.60.0` remains available to create only a local commit. Use the exact release branch name above if opening the PR by hand.
