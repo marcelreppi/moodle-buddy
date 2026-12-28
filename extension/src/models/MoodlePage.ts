@@ -28,7 +28,7 @@ import {
 
 const MODULE_SELECTOR = "li[id^='module-']"
 
-// Until Moodle 4.2 a script redraws the files of a folder. It leaves out the content of every
+// Until Moodle 5.1 a script redraws the files of a folder. It leaves out the content of every
 // subfolder that is closed. The script is the TreeView of YUI 2, which marks the button that opens
 // a subfolder with ygtvtp, or ygtvlp for the last one in a list (t = top, l = last, p = plus).
 const CLOSED_SUBFOLDER_SELECTOR = "[class*='ygtvtp'], [class*='ygtvlp']"
@@ -55,9 +55,9 @@ abstract class MoodlePage {
   /** Files whose date could not be looked up in this scan. */
   private unknownLastModified = new Set<string>()
 
-  /** The page before its scripts ran. Only set when they left out files of closed subfolders. */
-  private pageWithClosedSubfolders?: Document
-  private readonly hrefsInClosedSubfolders = new Set<string>()
+  /** The page as Moodle sends it. Only loaded when a script left out files of closed subfolders. */
+  private pageBeforeScripts?: Promise<Document | undefined>
+  private storage?: PageStorage
 
   /** The ZIP file of each folder that shows its files on the course page and offers one. */
   private readonly folderArchiveURLByModule = new Map<HTMLElement, string>()
@@ -182,11 +182,20 @@ abstract class MoodlePage {
     type: "pluginfile" | "media" = "pluginfile"
   ): Promise<void> {
     const selector = parser.getQuerySelector(type, this.options)
-    for (const node of Array.from(container.querySelectorAll<HTMLElement>(selector))) {
-      await this.addPluginFile(node, folderName)
+
+    // The script can redraw the folder during the scan, so nothing may happen between these two
+    const nodes = Array.from(container.querySelectorAll<HTMLElement>(selector))
+    const hasClosedSubfolder = container.querySelector(CLOSED_SUBFOLDER_SELECTOR) !== null
+
+    for (const node of nodes) {
+      await this.addPluginFile(node, folderName, container)
+    }
+    if (!hasClosedSubfolder) {
+      return
     }
 
-    const completeContainer = this.pageWithClosedSubfolders?.getElementById(container.id)
+    this.pageBeforeScripts ??= this.loadPageBeforeScripts()
+    const completeContainer = (await this.pageBeforeScripts)?.getElementById(container.id)
     const completeNodes = completeContainer?.querySelectorAll<HTMLElement>(selector) ?? []
     for (const node of Array.from(completeNodes)) {
       await this.addPluginFile(node, folderName, container)
@@ -206,11 +215,6 @@ abstract class MoodlePage {
     const isAlreadyListed = this.resources.some((resource) => resource.href === href)
     if (isAlreadyListed) {
       return
-    }
-
-    const isInClosedSubfolder = placeOnPage !== node
-    if (isInClosedSubfolder) {
-      this.hrefsInClosedSubfolders.add(href)
     }
 
     const subfolders = folderName === undefined ? [] : parseSubfoldersFromFolderFileURL(href)
@@ -335,7 +339,7 @@ abstract class MoodlePage {
     this.sections = new CourseSections()
     this.unknownLastModified = new Set()
     this.folderArchiveURLByModule.clear()
-    this.hrefsInClosedSubfolders.clear()
+    this.pageBeforeScripts = undefined
 
     this.options = options
 
@@ -420,14 +424,9 @@ abstract class MoodlePage {
     }
   }
 
-  private async loadPageWithClosedSubfolders(storage: PageStorage): Promise<Document | undefined> {
-    const hasClosedSubfolder = Boolean(this.mainHTML?.querySelector(CLOSED_SUBFOLDER_SELECTOR))
-    if (!hasClosedSubfolder) {
-      return undefined
-    }
-
+  private async loadPageBeforeScripts(): Promise<Document | undefined> {
     try {
-      return await storage.fetchDocument?.(this.link)
+      return await this.storage?.fetchDocument?.(this.link)
     } catch (error) {
       logger.debug({ error }, `Could not load the closed subfolders of ${this.link}`)
       return undefined
@@ -435,14 +434,15 @@ abstract class MoodlePage {
   }
 
   /**
-   * Version 1.59 listed a folder on the course page as its ZIP file. Files in closed subfolders
-   * were part of that ZIP file, so they are not new for a student who has seen it.
+   * Version 1.59 listed a folder on the course page as its ZIP file. It did not list files in
+   * closed subfolders, but they were part of that ZIP file. So the files in subfolders are not
+   * new for a student who has seen it.
    */
   private addFilesSeenAsFolderArchive(stored: CourseData): CourseData {
     const seenHrefs = new Set(stored.seenResources)
-    const filesSeenAsFolderArchive = this.resources.filter(({ href, folderArchiveURL }) => {
+    const filesSeenAsFolderArchive = this.resources.filter(({ subfolders, folderArchiveURL }) => {
       const wasFolderArchiveSeen = folderArchiveURL !== undefined && seenHrefs.has(folderArchiveURL)
-      return wasFolderArchiveSeen && this.hrefsInClosedSubfolders.has(href)
+      return wasFolderArchiveSeen && subfolders !== undefined
     })
     if (filesSeenAsFolderArchive.length === 0) {
       return stored
@@ -466,7 +466,7 @@ abstract class MoodlePage {
     }
 
     this.sectionNumbering = await storage.getSectionNumbering()
-    this.pageWithClosedSubfolders = await this.loadPageWithClosedSubfolders(storage)
+    this.storage = storage
     await this.beforeDetection(storage)
     await this.detectResourcesAndActivities(await storage.getOptions())
     await this.afterDetection(storage)

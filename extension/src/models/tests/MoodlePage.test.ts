@@ -234,6 +234,22 @@ describe("MoodlePage", () => {
       ])
     })
 
+    it("lists all files when Moodle draws the folder during the scan", async () => {
+      const document = courseDocument(subfolderBeforeScriptsRan)
+      const documents = { [courseLink]: courseDocument(subfolderBeforeScriptsRan) }
+      const storage = createMemoryPageStorage({ options, documents })
+      storage.getOptions = async () => {
+        const folder = document.querySelector(".filemanager")
+        if (folder) folder.innerHTML = closedSubfolder
+        return options
+      }
+
+      const page = new TestPage(courseLink, document, options)
+      await page.scan(storage)
+
+      expect(page.resources.map((resource) => resource.name)).toEqual(["handout-b.pdf"])
+    })
+
     it("does not announce the files as new after the student opens the subfolder", async () => {
       const storage = createMemoryPageStorage({
         options,

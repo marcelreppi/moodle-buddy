@@ -10,7 +10,7 @@ import { courseFolder, seededBytes } from "../support/seeded"
 const FOLDER_TREE = ".filemanager"
 const FILE_IN_FOLDER = `${FOLDER_TREE} a[href*="/mod_folder/content/"]`
 const TREE_ENTRY = ".ygtvitem"
-const FIRST_VERSION_WITHOUT_TREE_SCRIPT = 403
+const FIRST_VERSION_WITHOUT_TREE_SCRIPT = 502
 
 /**
  * The seeded folders open all of their subfolders. This draws them again with Moodle's own
@@ -22,10 +22,23 @@ async function closeSubfolders(page: Page): Promise<void> {
   await page.evaluate(async (folderTree) => {
     const response = await fetch(location.href)
     const pageAsSent = new DOMParser().parseFromString(await response.text(), "text/html")
-    const { M, Y } = window as any
+    const { M, Y, require } = window as any
+    const drawTree = (id: string) =>
+      new Promise<void>((resolve) => {
+        // Moodle 4.3 moved the script into a module
+        if (M.mod_folder) {
+          M.mod_folder.init_tree(Y, id, false)
+          resolve()
+        } else {
+          require(["mod_folder/folder"], (folder: any) => {
+            folder.initTree(id, "")
+            resolve()
+          })
+        }
+      })
     for (const tree of Array.from(document.querySelectorAll(folderTree))) {
       tree.innerHTML = pageAsSent.getElementById(tree.id)?.innerHTML ?? ""
-      M.mod_folder.init_tree(Y, tree.id, false)
+      await drawTree(tree.id)
     }
   }, FOLDER_TREE)
 }
