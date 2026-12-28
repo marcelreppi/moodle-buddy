@@ -6,8 +6,16 @@ type ResourceMatcher = (resource: SearchableResource) => boolean
 
 export const TYPE_FILTER_PREFIX = "type:"
 
-const TYPE_FILTER = new RegExp(`(?:^|\\s)${TYPE_FILTER_PREFIX}(\\S*)`, "gi")
 const TYPE_SEPARATOR = ","
+const TYPED_TERM = `[^\\s${TYPE_SEPARATOR}]*`
+// Students also write "type: pdf" and "type:pdf, pptx"
+// "type:pdf, type:image" holds two lists
+const NEXT_TYPED_TERM = `(?!${TYPE_FILTER_PREFIX})${TYPED_TERM}`
+const TYPE_LIST = `${TYPED_TERM}(?:\\s*${TYPE_SEPARATOR}\\s*${NEXT_TYPED_TERM})*`
+const TYPE_FILTER = new RegExp(
+  `(?:^|[\\s${TYPE_SEPARATOR}])${TYPE_FILTER_PREFIX}\\s*(${TYPE_LIST})`,
+  "gi"
+)
 // Students write a type as "pdf", ".pdf" or "*.pdf"
 const EXTENSION_PREFIX = /^\*?\./
 const CASE_INSENSITIVE = "i"
@@ -31,7 +39,7 @@ function getNameMatcher(nameSearch: string): (name: string) => boolean {
 function getTypedSearchTerms(searchText: string): string[] {
   return [...searchText.matchAll(TYPE_FILTER)]
     .flatMap(([, typeList]) => typeList.split(TYPE_SEPARATOR))
-    .map((typedTerm) => typedTerm.toLowerCase().replace(EXTENSION_PREFIX, ""))
+    .map((typedTerm) => typedTerm.trim().toLowerCase().replace(EXTENSION_PREFIX, ""))
     .filter((typedTerm) => typedTerm !== "")
 }
 

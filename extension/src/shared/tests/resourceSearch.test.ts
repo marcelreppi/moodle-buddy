@@ -46,6 +46,29 @@ describe("matchesSearch", () => {
       expect(matchesSearch("Notes", "type:pdf,", "PDF")).toBe(true)
     })
 
+    it("allows spaces after the prefix and around the commas", () => {
+      expect(matchesSearch("Notes", "type: pdf", "PDF")).toBe(true)
+      expect(matchesSearch("Grades", "type: pdf", "SPREADSHEET")).toBe(false)
+      expect(matchesSearch("Notes", "type:pdf, pptx", "PDF")).toBe(true)
+      expect(matchesSearch("Slides", "type:pdf , pptx", "PRESENTATION")).toBe(true)
+      expect(matchesSearch("Grades", "type:pdf, pptx", "SPREADSHEET")).toBe(false)
+      expect(matchesSearch("Lecture 1", "type:pdf, pptx lecture", "PDF")).toBe(true)
+      expect(matchesSearch("Exercise 1", "type:pdf, pptx lecture", "PDF")).toBe(false)
+      expect(matchesSearch("Lecture 1, part 2", "type:pdf lecture 1, part", "PDF")).toBe(true)
+    })
+
+    it("allows a comma between two type filters", () => {
+      for (const search of [
+        "type:pdf, type:image",
+        "type:pdf, type: image",
+        "type:pdf,type:image",
+      ]) {
+        expect(matchesSearch("Notes", search, "PDF")).toBe(true)
+        expect(matchesSearch("Diagram", search, "IMAGE")).toBe(true)
+        expect(matchesSearch("Grades", search, "SPREADSHEET")).toBe(false)
+      }
+    })
+
     it("only matches a whole type", () => {
       expect(matchesSearch("Notes", "type:p", "PDF")).toBe(false)
       expect(matchesSearch("Notes", "type:pd", "PDF")).toBe(false)
