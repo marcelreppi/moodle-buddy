@@ -29,7 +29,8 @@ import {
 const MODULE_SELECTOR = "li[id^='module-']"
 
 // Until Moodle 4.2 a script redraws the files of a folder. It leaves out the content of every
-// subfolder that is closed. These are the cells with the button that opens such a subfolder.
+// subfolder that is closed. The script is the TreeView of YUI 2, which marks the button that opens
+// a subfolder with ygtvtp, or ygtvlp for the last one in a list (t = top, l = last, p = plus).
 const CLOSED_SUBFOLDER_SELECTOR = "[class*='ygtvtp'], [class*='ygtvlp']"
 
 const courseURLRegex = getURLRegex("course")
