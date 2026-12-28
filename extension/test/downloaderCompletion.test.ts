@@ -302,6 +302,27 @@ describe("Downloader completion", () => {
     await expectDone({ completed: 0, errors: 0 })
   })
 
+  it("counts a file that was saved while the student cancelled", async () => {
+    let tellDetails!: (details: chrome.downloads.DownloadItem[]) => void
+    vi.mocked(chrome.downloads.search).mockImplementationOnce(
+      () => new Promise((resolve) => (tellDetails = resolve))
+    )
+    const downloader = startDownload([pluginFile()])
+    await waitForDownloads(1)
+    await settle()
+
+    const completion = downloader.onCompleted(1)
+    await downloader.cancel()
+    tellDetails([{ fileSize: 5 } as chrome.downloads.DownloadItem])
+    await completion
+
+    await expectDone({ completed: 1, errors: 0 })
+    expect(sendDownloadData).toHaveBeenCalledTimes(1)
+    expect(sendDownloadData).toHaveBeenCalledWith(
+      expect.objectContaining({ fileCount: 1, byteCount: 5, removeCount: 0 })
+    )
+  })
+
   it("cancels the other downloads when the browser refuses to cancel one of them", async () => {
     const downloader = startDownload([pluginFile(), pluginFile()])
     await waitForDownloads(2)

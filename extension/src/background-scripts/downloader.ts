@@ -348,9 +348,10 @@ export class Downloader {
     const file = this.inProgress.get(id)
     // Not a download of this downloader
     if (!file) return
-    this.inProgress.delete(id)
 
     const details = await this.getDownloadDetails(id)
+    // Not earlier, or cancelling in the meantime would write the file off as never started
+    this.inProgress.delete(id)
     const wrongContent = getWrongContentReason(file.url, details)
     if (wrongContent !== undefined) {
       await this.onWrongContent(id, file, wrongContent)
