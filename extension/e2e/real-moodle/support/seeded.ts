@@ -14,6 +14,7 @@ import {
   seededModule,
   visibleSectionKeys,
   type ExpectedContent,
+  type ExpectedItem,
   type SeedCourse,
 } from "../../../test/moodle-matrix/seed"
 import type { RealMoodle } from "./realMoodle"
@@ -76,6 +77,17 @@ export interface SeededPage extends ExpectedContent {
   uploadOf: (key: string) => string
   /** Files of a folder activity, by the key of the activity */
   filesOf: (key: string) => SeededFolderFile[]
+}
+
+/** The path and the content a file activity is saved with under the default options. */
+export function savedFile(
+  seeded: SeededPage,
+  courseKey: CourseKey,
+  file: ExpectedItem
+): [path: string, content: Buffer] {
+  const upload = seeded.uploadOf(file.key)
+  const fileName = `${onDisk(file.name)}${path.extname(upload)}`
+  return [`${courseFolder(courseKey)}/${fileName}`, seededBytes(upload)]
 }
 
 /**
