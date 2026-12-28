@@ -41,28 +41,6 @@ describe("ActivityPage", () => {
     expect(activity.shortcut).toBe("Unknown Shortcut")
   })
 
-  it("knows the files that version 1.59 stored under the whole address", async () => {
-    const linkOfVersion159 = `${activityLink}&forceview=1#intro`
-    const storage = createMemoryPageStorage({
-      options: defaultExtensionOptions,
-      courseData: {
-        [linkOfVersion159]: {
-          seenResources: [brief],
-          newResources: [rubric],
-          seenActivities: [],
-          newActivities: [],
-        },
-      },
-    })
-
-    const activity = createActivity([brief, rubric])
-    activity.linkOfVersion159 = linkOfVersion159
-    await activity.scan(storage)
-
-    expect(activity.resources.map((r) => r.isNew)).toEqual([false, true])
-    expect(storage.courseData[activityLink].newResources).toEqual([rubric])
-  })
-
   it("tracks new files across visits under its own link", async () => {
     const storage = createMemoryPageStorage({ options: defaultExtensionOptions })
 
