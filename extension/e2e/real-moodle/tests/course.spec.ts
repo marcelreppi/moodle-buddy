@@ -3,7 +3,13 @@ import path from "node:path"
 import type { Resource } from "../../../src/types"
 import { downloadReport, expectSaved, type ExpectedDownloads } from "../support/downloads"
 import { expect, test } from "../support/realMoodle"
-import { courseFolder, onDisk, seededBytes, seededPage } from "../support/seeded"
+import {
+  courseFolder,
+  filesLinkedOutsideFolders,
+  onDisk,
+  seededBytes,
+  seededPage,
+} from "../support/seeded"
 
 const withoutQuery = (href: string) => href.split("?")[0]
 const sorted = (values: string[]) => [...values].sort()
@@ -67,15 +73,8 @@ test("saves every file under the name of its activity, with the bytes that were 
     expected[`${folder}/${onDisk(file.name)}${path.extname(upload)}`] = seededBytes(upload)
   }
   // All files of a folder that is shown on the course page are saved as its ZIP file
-  const namesOfInlineFolderFiles = new Set(
-    seeded.folders
-      .filter((seededFolder) => seededFolder.isInline)
-      .flatMap((seededFolder) => seeded.filesOf(seededFolder.key).map((file) => file.name))
-  )
-  for (const file of seeded.embedded) {
-    if (!namesOfInlineFolderFiles.has(file.name)) {
-      expected[`${folder}/${file.name}`] = seededBytes(file.name)
-    }
+  for (const file of filesLinkedOutsideFolders(seeded)) {
+    expected[`${folder}/${file.name}`] = seededBytes(file.name)
   }
   for (const seededFolder of seeded.folders) {
     const files = seeded.filesOf(seededFolder.key)
@@ -118,13 +117,13 @@ test("saves every file under the name it was uploaded with when Moodle's names a
     const upload = seeded.uploadOf(file.key)
     expected[onDisk(upload)] = seededBytes(upload)
   }
-  for (const file of seeded.embedded) {
+  for (const file of filesLinkedOutsideFolders(seeded)) {
     expected[file.name] = seededBytes(file.name)
   }
-  // The files of a folder are fetched one by one and end up in one directory
+  // The files of a folder are fetched one by one and keep their subfolders
   for (const seededFolder of seeded.folders) {
     for (const file of seeded.filesOf(seededFolder.key)) {
-      expected[`${seededFolder.name}/${file.name}`] = seededBytes(file.name)
+      expected[`${seededFolder.name}${file.path}${file.name}`] = seededBytes(file.name)
     }
   }
 
@@ -157,15 +156,8 @@ test("offers and saves only the files of one section on a section page", async (
     expected[`${folder}/${onDisk(file.name)}${path.extname(upload)}`] = seededBytes(upload)
   }
   // All files of a folder that is shown on the course page are saved as its ZIP file
-  const namesOfInlineFolderFiles = new Set(
-    seeded.folders
-      .filter((seededFolder) => seededFolder.isInline)
-      .flatMap((seededFolder) => seeded.filesOf(seededFolder.key).map((file) => file.name))
-  )
-  for (const file of seeded.embedded) {
-    if (!namesOfInlineFolderFiles.has(file.name)) {
-      expected[`${folder}/${file.name}`] = seededBytes(file.name)
-    }
+  for (const file of filesLinkedOutsideFolders(seeded)) {
+    expected[`${folder}/${file.name}`] = seededBytes(file.name)
   }
 
   const popup = await extension.openPopup(page)
