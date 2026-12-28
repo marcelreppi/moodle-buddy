@@ -56,11 +56,10 @@
           provide it, and the Moodle URL from your options
         </li>
         <li>
-          <strong>Structure of Moodle pages:</strong>
-          the HTML of a few Moodle pages and of pages with errors, so that the Extension keeps
-          working with different Moodle versions and themes. All words, file names and long ID
-          numbers are replaced with placeholders before it is sent. The address of your Moodle and
-          technical names stay
+          <strong>Sanitized skeleton of Moodle pages:</strong>
+          the layout of a few Moodle pages and of pages with errors, together with the address of
+          your Moodle. All texts and file names are replaced with placeholders before anything is
+          sent. This helps us to support different Moodle versions
         </li>
       </ul>
 
