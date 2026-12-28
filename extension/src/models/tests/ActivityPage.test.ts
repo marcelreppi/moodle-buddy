@@ -107,7 +107,7 @@ describe("ActivityPage", () => {
       expect(activity.shortcut).toBe("PHY1")
     })
 
-    it("is the heading of the page as a last resort, like in version 1.59", () => {
+    it("is the heading of the page as a last resort", () => {
       const activity = createActivityWithBreadcrumb("")
       expect(activity.name).toBe("Essay")
       expect(activity.shortcut).toBe("Unknown Shortcut")
