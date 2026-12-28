@@ -13,7 +13,7 @@ const getFileOf = (videoPage: string) =>
   `https://moodle.example.edu/mod/videoservice/file.php/${videoPages.indexOf(videoPage)}.mp4`
 
 /** Shows the player after a click on a video. The address changes a moment after going back. */
-function imitateNavigation(document: Document, location: { href: string }) {
+function imitateNavigation(document: Document, location: { href: string }, brokenVideo?: string) {
   const player = document.querySelector("video")!
   const backLink = document.querySelector("a[href$='browse']")!
   const closePlayer = () => {
@@ -26,6 +26,7 @@ function imitateNavigation(document: Document, location: { href: string }) {
   for (const link of document.querySelectorAll<HTMLAnchorElement>("a[href$='view']")) {
     link.addEventListener("click", () => {
       location.href = link.href
+      if (link.href === brokenVideo) return
       // The DOM of the tests does not connect the property with the attribute
       player.src = getFileOf(link.href)
       player.setAttribute("src", player.src)
@@ -36,7 +37,7 @@ function imitateNavigation(document: Document, location: { href: string }) {
   player.remove()
 }
 
-async function openVideoList() {
+async function openVideoList(brokenVideo?: string) {
   const sent: Message[] = []
   let answer!: (message: Partial<Message> & Record<string, unknown>) => Promise<void>
   vi.stubGlobal("chrome", {
@@ -52,7 +53,7 @@ async function openVideoList() {
       <a href="${PAGE}/browse">Back</a>
     </div></body></html>`)
   const location = { href: `${PAGE}/browse` }
-  imitateNavigation(document, location)
+  imitateNavigation(document, location, brokenVideo)
   vi.stubGlobal("document", document)
   vi.stubGlobal("location", location)
   await import("../videoservicePage")
@@ -130,5 +131,21 @@ describe("Downloading from the list of the video service", () => {
       resources.map((r) => (r as { src?: string }).src)
     )
     expect(files).toEqual([videoPages.slice(0, 2).map(getFileOf)])
+  })
+
+  it("downloads another video after a cancel when the player of the first never appeared", async () => {
+    const { videoResources, startDownload, cancel, messagesOf } = await openVideoList(videoPages[0])
+
+    const cancelledCrawl = startDownload()
+    await vi.advanceTimersByTimeAsync(2 * TIME_TO_OPEN_A_VIDEO_MILLIS)
+    await cancel()
+    const crawl = startDownload([videoResources[1]])
+    await vi.advanceTimersByTimeAsync(2 * TIME_TO_OPEN_A_VIDEO_MILLIS)
+    await Promise.all([cancelledCrawl, crawl])
+
+    const downloads = messagesOf<DownloadMessage>(COMMANDS.DOWNLOAD)
+    expect(downloads.map(({ resources }) => resources.map((r) => r.href))).toEqual([
+      [videoPages[1]],
+    ])
   })
 })

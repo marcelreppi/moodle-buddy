@@ -109,7 +109,8 @@ async function scanForVideos(options: ExtensionOptions) {
 
 async function getVideoResourceSrc(
   videoResource: VideoServiceResource,
-  options: ExtensionOptions
+  options: ExtensionOptions,
+  isCancelled: () => boolean
 ): Promise<string> {
   return new Promise<string>((resolve, reject) => {
     const videoNode = videoNodes.find((n) => n.href === videoResource.href)
@@ -121,13 +122,14 @@ async function getVideoResourceSrc(
         const videoElement = document.querySelector<HTMLVideoElement>(videoURLSelector)
         const backButton = document.querySelector<HTMLAnchorElement>("a[href$='browse']")
 
-        if (videoElement === null || backButton === null) {
+        const isLoading = videoElement === null || backButton === null
+        if (isLoading && !isCancelled()) {
           setTimeout(attemptSrcParsing, 2000)
           return
         }
 
         backButton?.click()
-        resolve(videoElement.src)
+        resolve(videoElement?.src ?? "")
       }
 
       setTimeout(attemptSrcParsing, 3000)
@@ -189,7 +191,11 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
           const selectedResource = selectedResources[i]
           const videoResource = videoResources.find((r) => r.href === selectedResource.href)
           if (videoResource) {
-            openedVideo = getVideoResourceSrc(videoResource, options as ExtensionOptions)
+            openedVideo = getVideoResourceSrc(
+              videoResource,
+              options as ExtensionOptions,
+              () => run !== currentRun
+            )
             videoResource.src = await openedVideo
             if (run !== currentRun) return
 
