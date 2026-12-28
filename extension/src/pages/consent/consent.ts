@@ -4,6 +4,7 @@ import {
   hasFirefoxDataPermissions,
   saveUsageDataChoice,
 } from "@shared/firefoxDataConsent"
+import { sendEvent } from "../../background-scripts/tracker"
 
 const SAVED_CHOICE_TEXTS: Record<UsageDataChoice, string> = {
   [USAGE_DATA_CHOICE.WITH_BROWSER_ID]: "Moodle Buddy sends anonymized usage data. Thank you!",
@@ -24,7 +25,11 @@ async function init(): Promise<void> {
   document.querySelectorAll<HTMLButtonElement>("[data-choice]").forEach((button) => {
     button.addEventListener("click", async () => {
       const choice = button.dataset.choice as UsageDataChoice
-      showSavedChoice(await saveUsageDataChoice(choice, canFirefoxAsk))
+      const savedChoice = await saveUsageDataChoice(choice, canFirefoxAsk)
+      showSavedChoice(savedChoice)
+      if (savedChoice !== USAGE_DATA_CHOICE.NOTHING) {
+        await sendEvent("allow-tracking", false)
+      }
     })
   })
 }
