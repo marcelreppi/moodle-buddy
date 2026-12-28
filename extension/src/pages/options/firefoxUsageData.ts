@@ -31,10 +31,11 @@ export async function showFirefoxUsageData(): Promise<void> {
   const radios = document.querySelectorAll<HTMLInputElement>(
     `input[name="${FIREFOX_CHOICE_INPUT_NAME}"]`
   )
+  let currentChoice: UsageDataChoice
   const showCurrentChoice = async () => {
-    const choice = await getUsageDataChoice()
+    currentChoice = await getUsageDataChoice()
     radios.forEach((radio) => {
-      radio.checked = radio.value === choice
+      radio.checked = radio.value === currentChoice
     })
   }
 
@@ -47,7 +48,12 @@ export async function showFirefoxUsageData(): Promise<void> {
         if (choice === USAGE_DATA_CHOICE.NOTHING) {
           await reportDisabledTracking()
         }
-        await saveUsageDataChoice(choice, canFirefoxAsk)
+        const savedChoice = await saveUsageDataChoice(choice, canFirefoxAsk)
+        const isTrackingReenabled =
+          currentChoice === USAGE_DATA_CHOICE.NOTHING && savedChoice !== USAGE_DATA_CHOICE.NOTHING
+        if (isTrackingReenabled) {
+          await sendEvent("enable-tracking", false)
+        }
       } finally {
         await showCurrentChoice()
       }

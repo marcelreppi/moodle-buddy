@@ -13,16 +13,17 @@ afterEach(() => {
   vi.mocked(sendEvent).mockReset()
 })
 
-async function openOptionsPage() {
+async function openOptionsPage({ isAllowed = true, isAccepted = true } = {}) {
   const radios = Object.values(USAGE_DATA_CHOICE).map(
     (choice) => `<input type="radio" name="${FIREFOX_CHOICE_INPUT_NAME}" value="${choice}">`
   )
   const { document, Event } = parseHTML(
     `<html><body><div id="usageData"></div><div id="firefoxUsageData">${radios.join("")}</div></body></html>`
   )
+  const dataPermissions = isAllowed ? ["technicalAndInteraction"] : []
   const permissions = {
-    getAll: vi.fn(async () => ({ data_collection: ["technicalAndInteraction"] })),
-    request: vi.fn(async () => true),
+    getAll: vi.fn(async () => ({ data_collection: dataPermissions })),
+    request: vi.fn(async () => isAccepted),
     remove: vi.fn(async () => true),
   }
   vi.stubGlobal("document", document)
@@ -55,6 +56,30 @@ describe("usage data in the options of Firefox", () => {
     choose(USAGE_DATA_CHOICE.NOTHING)
 
     await vi.waitFor(() => expect(permissions.remove).toHaveBeenCalledOnce())
+  })
+
+  it.each([USAGE_DATA_CHOICE.WITH_BROWSER_ID, USAGE_DATA_CHOICE.WITHOUT_BROWSER_ID])(
+    "reports that tracking was enabled again after the choice is saved: %s",
+    async (choice) => {
+      const { choose } = await openOptionsPage({ isAllowed: false })
+
+      choose(choice)
+
+      await vi.waitFor(() => expect(sendEvent).toHaveBeenCalledWith("enable-tracking", false))
+      const [savedAt] = vi.mocked(chrome.storage.local.set).mock.invocationCallOrder
+      const [sentAt] = vi.mocked(sendEvent).mock.invocationCallOrder
+      expect(savedAt).toBeLessThan(sentAt)
+    }
+  )
+
+  it("reports nothing when the user declines in the dialog of Firefox", async () => {
+    const { choose } = await openOptionsPage({ isAllowed: false, isAccepted: false })
+
+    choose(USAGE_DATA_CHOICE.WITH_BROWSER_ID)
+
+    await vi.waitFor(() => expect(chrome.storage.local.set).toHaveBeenCalledOnce())
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(sendEvent).not.toHaveBeenCalled()
   })
 
   it("reports nothing when the user only leaves out the browser ID", async () => {
