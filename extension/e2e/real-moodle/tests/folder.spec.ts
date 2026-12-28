@@ -9,7 +9,7 @@ const COURSE = "topics"
 const FOLDER_WITH_OWN_PAGE = "folder-page"
 const FOLDER_ON_COURSE_PAGE = "folder-inline"
 const FILE_WITH_OWN_PAGE = "file-pdf"
-const FOLDER_DOWNLOAD_FORM = /<form[^>]*\/mod\/folder\/download_folder\.php[\s\S]*?<\/form>/
+const FOLDER_DOWNLOAD_FORM = 'form[action$="/mod/folder/download_folder.php"]'
 
 function seededFolder(moodle: RealMoodle, key: string) {
   const { def, module } = seededModule(moodle.manifest, COURSE, key)
@@ -38,15 +38,13 @@ async function selectFiles(popup: PopupPage, files: SeededFolderFile[]): Promise
   }
 }
 
-/** Has to be called before the page is opened, because the extension scans it right away. */
-async function hideFolderDownloadForm(extension: Extension, folderPage: string): Promise<void> {
-  await extension.context.route(`**${folderPage}`, async (route) => {
-    const response = await route.fetch()
-    const html = await response.text()
-    const htmlWithoutForm = html.replace(FOLDER_DOWNLOAD_FORM, "")
-    expect(htmlWithoutForm, "page without the form").not.toBe(html)
-    await route.fulfill({ response, body: htmlWithoutForm })
-  })
+/** Has to be called before the page is opened, because the extension scans it once it is loaded. */
+async function hideFolderDownloadForm(extension: Extension): Promise<void> {
+  await extension.context.addInitScript((form) => {
+    document.addEventListener("DOMContentLoaded", () => {
+      document.querySelectorAll(form).forEach((element) => element.remove())
+    })
+  }, FOLDER_DOWNLOAD_FORM)
 }
 
 /** Makes the extension forget one file, as if the teacher had added it after the last visit. */
@@ -85,7 +83,7 @@ test("saves the files of a folder page one by one when Moodle offers no ZIP file
 }) => {
   const folder = seededFolder(realMoodle, FOLDER_WITH_OWN_PAGE)
 
-  await hideFolderDownloadForm(extension, folder.page)
+  await hideFolderDownloadForm(extension)
   const page = await student.open(folder.page)
   const popup = await extension.openPopup(page)
   expect(await popup.waitForScan()).toBe(folder.files.length)
