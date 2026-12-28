@@ -41,6 +41,37 @@ describe("ActivityPage", () => {
     expect(activity.shortcut).toBe("Unknown Shortcut")
   })
 
+  it("tracks new files across visits under its own link", async () => {
+    const storage = createMemoryPageStorage({ options: defaultExtensionOptions })
+
+    const firstVisit = createActivity([brief])
+    await firstVisit.scan(storage)
+    expect(firstVisit.resources.map((r) => r.isNew)).toEqual([false])
+
+    const secondVisit = createActivity([brief, rubric])
+    await secondVisit.scan(storage)
+    expect(secondVisit.isFirstScan).toBe(false)
+    expect(secondVisit.resources.map((r) => [r.href, r.isNew])).toEqual([
+      [brief, false],
+      [rubric, true],
+    ])
+    expect(secondVisit.getNumberOfUpdates()).toBe(1)
+    expect(Object.keys(storage.courseData)).toEqual([activityLink])
+  })
+
+  it("marks downloaded files as seen", async () => {
+    const storage = createMemoryPageStorage({ options: defaultExtensionOptions })
+    await createActivity([brief]).scan(storage)
+
+    const activity = createActivity([brief, rubric])
+    await activity.scan(storage)
+    await activity.updateStoredResources([activity.resources[1]], storage)
+    await activity.scan(storage)
+
+    expect(activity.getNumberOfUpdates()).toBe(0)
+    expect(storage.courseData[activityLink].seenResources).toEqual([brief, rubric])
+  })
+
   describe("course name", () => {
     function createActivityWithBreadcrumb(
       breadcrumb: string,
@@ -81,36 +112,5 @@ describe("ActivityPage", () => {
       expect(activity.name).toBe("Essay")
       expect(activity.shortcut).toBe("Unknown Shortcut")
     })
-  })
-
-  it("tracks new files across visits under its own link", async () => {
-    const storage = createMemoryPageStorage({ options: defaultExtensionOptions })
-
-    const firstVisit = createActivity([brief])
-    await firstVisit.scan(storage)
-    expect(firstVisit.resources.map((r) => r.isNew)).toEqual([false])
-
-    const secondVisit = createActivity([brief, rubric])
-    await secondVisit.scan(storage)
-    expect(secondVisit.isFirstScan).toBe(false)
-    expect(secondVisit.resources.map((r) => [r.href, r.isNew])).toEqual([
-      [brief, false],
-      [rubric, true],
-    ])
-    expect(secondVisit.getNumberOfUpdates()).toBe(1)
-    expect(Object.keys(storage.courseData)).toEqual([activityLink])
-  })
-
-  it("marks downloaded files as seen", async () => {
-    const storage = createMemoryPageStorage({ options: defaultExtensionOptions })
-    await createActivity([brief]).scan(storage)
-
-    const activity = createActivity([brief, rubric])
-    await activity.scan(storage)
-    await activity.updateStoredResources([activity.resources[1]], storage)
-    await activity.scan(storage)
-
-    expect(activity.getNumberOfUpdates()).toBe(0)
-    expect(storage.courseData[activityLink].seenResources).toEqual([brief, rubric])
   })
 })

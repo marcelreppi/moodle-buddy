@@ -173,6 +173,19 @@ function hasTitle(link: Element): boolean {
   return Boolean(link.getAttribute("title")?.trim())
 }
 
+/**
+ * The heading of an activity page, if it is the name of the course. That is the case before
+ * Moodle 4.0 and in the Classic theme, where the activity has a heading of its own. Boost shows
+ * the name of the activity there since Moodle 4.0.
+ */
+export function parseCourseHeadingOfActivityPage(document: Document): string | undefined {
+  const heading = document.querySelector(".page-header-headings h1")?.textContent?.trim()
+  const isHeadingOfActivity =
+    document.querySelector(".page-context-header .activityicon") !== null ||
+    heading === parseActivityNameFromPage(document)
+  return isHeadingOfActivity ? undefined : heading || undefined
+}
+
 export function parseCourseNameFromNavBar(document: Document, options: ExtensionOptions): string {
   if (options.customSelectorCourseName) {
     const customSelectorResult = queryCustomSelector(document, options.customSelectorCourseName)
@@ -249,19 +262,6 @@ export function parseActivityNameFromPage(document: Document): string {
   }
 
   return ""
-}
-
-/**
- * The heading of an activity page, if it is the name of the course. That is the case before
- * Moodle 4.0 and in the Classic theme, where the activity has a heading of its own. Boost shows
- * the name of the activity there since Moodle 4.0.
- */
-export function parseCourseHeadingOfActivityPage(document: Document): string | undefined {
-  const heading = document.querySelector(".page-header-headings h1")?.textContent?.trim()
-  const isHeadingOfActivity =
-    document.querySelector(".page-context-header .activityicon") !== null ||
-    heading === parseActivityNameFromPage(document)
-  return isHeadingOfActivity ? undefined : heading || undefined
 }
 
 const pageLinkParams = ["id", "section", "sectionid"]
