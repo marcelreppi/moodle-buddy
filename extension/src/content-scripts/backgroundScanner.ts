@@ -1,22 +1,24 @@
-import { BackgroundCourseScanMessage, BackgroundCourseScanResultMessage, Message } from "@types"
+import { BackgroundCourseScanMessage, BackgroundCourseScanResultMessage } from "@types"
 import CoursePage from "../models/CoursePage"
 import { COMMANDS } from "@shared/constants"
 import { loadOptions } from "@shared/options"
 
-chrome.runtime.onMessage.addListener(async (message: Message) => {
-  const { command } = message
+chrome.runtime.onConnect.addListener((port) => {
+  if (port.name !== COMMANDS.BG_COURSE_SCAN) return
 
-  if (command === COMMANDS.BG_COURSE_SCAN) {
-    const { href, html } = message as BackgroundCourseScanMessage
-    const document = new DOMParser().parseFromString(html, "text/html")
-    const options = await loadOptions()
-    const course = new CoursePage(href, document, options)
-    await course.scan()
+  port.onMessage.addListener(async ({ href, html }: BackgroundCourseScanMessage) => {
+    try {
+      const document = new DOMParser().parseFromString(html, "text/html")
+      const options = await loadOptions()
+      const course = new CoursePage(href, document, options)
+      await course.scan()
 
-    chrome.runtime.sendMessage({
-      command: COMMANDS.BG_COURSE_SCAN_RESULT,
-      href,
-      nUpdates: course.getNumberOfUpdates(),
-    } satisfies BackgroundCourseScanResultMessage)
-  }
+      port.postMessage({
+        command: COMMANDS.BG_COURSE_SCAN_RESULT,
+        nUpdates: course.getNumberOfUpdates(),
+      } satisfies BackgroundCourseScanResultMessage)
+    } finally {
+      port.disconnect()
+    }
+  })
 })
