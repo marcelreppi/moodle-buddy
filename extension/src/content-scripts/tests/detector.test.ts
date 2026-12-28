@@ -69,6 +69,10 @@ describe("getSupportedPage", () => {
       undefined
     )
     expect(getSupportedPage(`${site}/user/view.php?id=3&course=7`, courseType)).toBeUndefined()
+    const participantsWithReturnURL = `${site}/user/index.php?id=7&returnurl=/course/view.php?id=7`
+    expect(getSupportedPage(participantsWithReturnURL, courseType)).toBeUndefined()
+    const participantsOfMyMoodle = "https://example.edu/mymoodle/user/index.php?id=7"
+    expect(getSupportedPage(participantsOfMyMoodle, courseType)).toBeUndefined()
     expect(getSupportedPage(`${site}/report/view.php?courseid=7`, courseType)).toBeUndefined()
     expect(getSupportedPage(`${site}/course/modedit.php?update=9`, "page-mod-quiz-mod")).toBe(
       undefined

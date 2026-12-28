@@ -104,8 +104,8 @@ const dashboardPathRegex = /\/my(\/|\/index\.php|\/courses\.php)?$/i
 export function getSupportedPage(href = location.href, bodyId = ""): SupportedPage | undefined {
   const addressWithoutQuery = href.split(/[?#]/)[0]
   const declaredPage = getPageFromBodyId(bodyId)
-  if (declaredPage !== undefined && !isScriptOfOtherPage(declaredPage, addressWithoutQuery)) {
-    return declaredPage
+  if (declaredPage !== undefined) {
+    return isScriptOfOtherPage(declaredPage, addressWithoutQuery) ? undefined : declaredPage
   }
 
   // The dashboard pattern matches "/my" anywhere in the address
