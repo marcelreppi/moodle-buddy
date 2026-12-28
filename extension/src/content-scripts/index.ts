@@ -1,5 +1,5 @@
 import { COMMANDS } from "@shared/constants"
-import { isDev, sendEvent, sendPageData } from "@shared/helpers"
+import { isDev, sendEvent, sendPageSample } from "@shared/helpers"
 import logger from "@shared/logger"
 import { isLoggedOutPage } from "@shared/loginPage"
 import { CheckBackgroundScanMessage, ExtensionStorage, Message, StateMessage } from "@types"
@@ -66,7 +66,7 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
     if (page === undefined) return
 
     sendEvent(`view-${page}-page`, true)
-    sendPageData(page)
+    sendPageSample(page)
   }
 
   if (command === COMMANDS.RATE_CLICK) {

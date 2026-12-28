@@ -37,16 +37,32 @@
             <b>Anonymized</b>
             click interaction data is collected.
           </p>
-          <div>The following data is collected:</div>
+          <p class="firefox-only" hidden>
+            In Firefox usage data and error reports are only sent if you allow it. They then contain
+            no addresses or file names. You can change your choice in the options.
+          </p>
+          <div>
+            The collected data includes the following. The
+            <a href="https://moodlebuddy.com/privacy" target="_blank">Privacy Statement</a>
+            has the full list.
+          </div>
           <ul>
             <li>Event name</li>
             <li>Date</li>
             <li>Time</li>
             <li>Random browser ID</li>
             <li>Browser type</li>
-            <li>Moodle URL</li>
+            <li class="not-in-firefox">Moodle URL</li>
+            <li>Number and size of downloaded files</li>
+            <li>Error reports</li>
+            <li>Messages you send with the contact form</li>
           </ul>
-          <p>The click data is only used to measure the usage and improve the features.</p>
+          <p>
+            The data is only used to measure the usage, fix errors and improve the features.
+            <span class="not-in-firefox">
+              You can turn off usage monitoring in the options. Error reports are still sent.
+            </span>
+          </p>
         </div>
       </div>
 
@@ -61,5 +77,7 @@
         </div>
       </div>
     </div>
+
+    <script src="legal.js"></script>
   </body>
 </html>

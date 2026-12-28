@@ -1,5 +1,8 @@
 import { COMMANDS } from "@shared/constants"
+import { isBrowserIdAllowed } from "@shared/firefoxDataConsent"
 import { ExtensionOptions, ExtensionStorage, FeedbackMessage } from "types"
+
+const NOT_SENT = "not sent"
 
 document.querySelector("#form-button")?.addEventListener("click", async () => {
   const email = document.querySelector<HTMLInputElement>("#form-email")?.value
@@ -11,10 +14,12 @@ document.querySelector("#form-button")?.addEventListener("click", async () => {
     const { options, browserId } = (await chrome.storage.local.get()) as ExtensionStorage
     const { defaultMoodleURL }: ExtensionOptions = options
 
+    const sentBrowserId = (await isBrowserIdAllowed()) ? browserId : NOT_SENT
+
     const message = [
       `E-Mail: ${email}`,
       `Moodle platform: ${platform}`,
-      `Browser ID: ${browserId}`,
+      `Browser ID: ${sentBrowserId}`,
       `Moodle URL: ${defaultMoodleURL}`,
       content,
     ].join("\n\n")

@@ -1,7 +1,10 @@
 import { ExtensionOptions, EventMessage, Message, ExtensionStorage } from "types"
 import { validURLRegex } from "@shared/regexHelpers"
 import { COMMANDS } from "@shared/constants"
+import { isFirefoxExtension } from "@shared/firefoxDataConsent"
+import { FIREFOX_CHOICE_INPUT_NAME, showFirefoxUsageData } from "./firefoxUsageData"
 
+const OPTION_INPUTS_SELECTOR = `input:not([name="${FIREFOX_CHOICE_INPUT_NAME}"])`
 const REPORT_DELAY_MILLIS = 500
 
 let lastReportedOptions: ExtensionOptions
@@ -10,7 +13,7 @@ async function restore() {
   chrome.storage.local.get("options").then((storage) => {
     const options = storage.options as ExtensionOptions & Record<string, unknown>
     lastReportedOptions = options
-    const inputs = document.querySelectorAll("input")
+    const inputs = document.querySelectorAll<HTMLInputElement>(OPTION_INPUTS_SELECTOR)
     inputs.forEach((input) => {
       switch (input.type) {
         case "checkbox":
@@ -63,7 +66,7 @@ async function save(e: Event) {
   e.preventDefault()
 
   const updatedOptions = {} as ExtensionOptions
-  const inputs = document.querySelectorAll("input")
+  const inputs = document.querySelectorAll<HTMLInputElement>(OPTION_INPUTS_SELECTOR)
   inputs.forEach((input) => {
     switch (input.type) {
       case "checkbox":
@@ -86,7 +89,7 @@ async function save(e: Event) {
   clearTimeout(timeout)
   timeout = setTimeout(() => reportChangedOptions(updatedOptions), REPORT_DELAY_MILLIS)
 
-  if (updatedOptions.disableInteractionTracking) {
+  if (updatedOptions.disableInteractionTracking && !isFirefoxExtension()) {
     await chrome.runtime.sendMessage({
       command: COMMANDS.EVENT,
       event: "disable-tracking",
@@ -123,6 +126,9 @@ async function clearCourseData(e: Event) {
 }
 
 document.addEventListener("DOMContentLoaded", restore)
+if (isFirefoxExtension()) {
+  document.addEventListener("DOMContentLoaded", showFirefoxUsageData)
+}
 document.addEventListener("input", save)
 document.getElementById("defaultMoodleURL")?.addEventListener("input", checkURL)
 document.getElementById("clear-button")?.addEventListener("click", clearCourseData)

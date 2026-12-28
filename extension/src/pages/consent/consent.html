@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="stylesheet" href="./consent.css" />
+    <link rel="shortcut icon" type="image/png" href="../../icons/48.png" />
+    <title>Moodle Buddy</title>
+  </head>
+
+  <body>
+    <main class="container">
+      <div class="title">
+        Moodle Buddy
+        <img class="title-icon" src="../../icons/48.png" alt="" />
+      </div>
+
+      <section id="question">
+        <h1>May Moodle Buddy send anonymized usage data?</h1>
+        <p>
+          The data helps me to find errors and improve the features. Moodle Buddy works the same
+          whatever you choose.
+        </p>
+
+        <p>If you allow it, Moodle Buddy sends:</p>
+        <ul>
+          <li>Which features you use and which options you change</li>
+          <li>The number and size of downloaded files</li>
+          <li>Error messages with an estimated Moodle version and the course format</li>
+          <li>Browser, operating system and version of Moodle Buddy</li>
+          <li>
+            A random browser ID. It does not contain your name, but it shows which data comes from
+            the same browser. You can leave it out
+          </li>
+        </ul>
+        <p>The addresses of the pages you visit and the names of your files are not sent.</p>
+
+        <div class="choices">
+          <button type="button" data-choice="WITH_BROWSER_ID">Send usage data</button>
+          <button type="button" data-choice="WITHOUT_BROWSER_ID">Send without browser ID</button>
+          <button type="button" data-choice="NOTHING">Do not send</button>
+        </div>
+
+        <p class="note">
+          Firefox may ask you to confirm your choice. You can change it at any time in the options.
+          Read the
+          <a href="https://moodlebuddy.com/privacy" target="_blank">Privacy Statement</a>
+          for details.
+        </p>
+      </section>
+
+      <section id="saved" role="status" hidden>
+        <h1>Your choice is saved</h1>
+        <p id="savedChoice"></p>
+        <p>You can change it at any time in the options. You can close this page now.</p>
+      </section>
+    </main>
+
+    <script src="consent.js"></script>
+  </body>
+</html>
