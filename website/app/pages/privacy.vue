@@ -37,7 +37,7 @@
         <li>
           <strong>Usage events:</strong>
           the name of the event (e.g., installation or a click on "Download"), the date and time,
-          and for some events the address of the page you have open
+          for some events the address of the page you have open, and the options you change
         </li>
         <li>
           <strong>Download statistics:</strong>
@@ -73,10 +73,11 @@
       </p>
       <p>
         If you allow it, the Extension sends usage events, download statistics, changed options and
-        error reports with an estimated Moodle version range and the course format. It does not send
-        the addresses of the pages you visit, file names or the name of the Moodle theme. Messages
-        are sent when you submit the contact form, and the pages that open after you install or
-        uninstall the Extension receive your browser ID, regardless of this choice.
+        error reports with technical information about your browser and operating system, an
+        estimated Moodle version range and the course format. It does not send the addresses of the
+        pages you visit, file names or the name of the Moodle theme. Messages are sent when you
+        submit the contact form, and the pages that open after you install or uninstall the
+        Extension receive your browser ID, regardless of this choice.
       </p>
 
       <h3>Website</h3>
