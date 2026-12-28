@@ -1,5 +1,4 @@
 import {
-  CancelDownloadMessage,
   DownloadProgressMessage,
   ExtensionOptions,
   CourseCrawlMessage,
@@ -162,6 +161,7 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
     const { options, selectedResources } = message as CourseCrawlMessage
 
     const id = Date.now().toString()
+    cancel = false
     try {
       if (location.href.endsWith("view")) {
         // A single video is being diplayed
@@ -175,16 +175,6 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
           resources: videoResources,
           options,
         } satisfies DownloadMessage)
-        await chrome.runtime.sendMessage({
-          command: COMMANDS.DOWNLOAD_PROGRESS,
-          id,
-          courseLink: "",
-          courseName,
-          completed: videoResources.length,
-          total: selectedResources.length,
-          errors: 0,
-          isDone: true,
-        } satisfies DownloadProgressMessage)
       } else if (location.href.endsWith("browse")) {
         // A list of videos is being displayed
         const downloadVideoResources: VideoServiceResource[] = []
@@ -196,22 +186,22 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
               videoResource,
               options as ExtensionOptions
             )
-            const completed = i + 1
-            chrome.runtime.sendMessage({
-              command: COMMANDS.DOWNLOAD_PROGRESS,
-              id,
-              courseLink: "",
-              courseName,
-              completed,
-              total: selectedResources.length,
-              errors: 0,
-              isDone: completed === selectedResources.length,
-            } satisfies DownloadProgressMessage)
-            downloadVideoResources.push(videoResource)
+            if (cancel) return
 
-            if (cancel) {
-              cancel = false
-              return
+            downloadVideoResources.push(videoResource)
+            const completed = i + 1
+            // Nothing is saved yet, so the popup must not say that everything is done
+            if (completed < selectedResources.length) {
+              chrome.runtime.sendMessage({
+                command: COMMANDS.DOWNLOAD_PROGRESS,
+                id,
+                courseLink: "",
+                courseName,
+                completed,
+                total: selectedResources.length,
+                errors: 0,
+                isDone: false,
+              } satisfies DownloadProgressMessage)
             }
           }
         }
@@ -238,10 +228,6 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
   }
 
   if (command === COMMANDS.CANCEL_DOWNLOAD) {
-    chrome.runtime.sendMessage({
-      command: COMMANDS.CANCEL_DOWNLOAD,
-      courseLink: "",
-    } satisfies CancelDownloadMessage)
     cancel = true
   }
 })

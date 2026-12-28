@@ -363,6 +363,13 @@ const onDownloadCancel = () => {
     command: COMMANDS.CANCEL_DOWNLOAD,
     courseLink: props.courseLink,
   } satisfies CancelDownloadMessage)
+  if (props.view === "videoservice" && activeTab.value?.id) {
+    // The page opens one video after the other before the download starts
+    chrome.tabs.sendMessage(activeTab.value.id, {
+      command: COMMANDS.CANCEL_DOWNLOAD,
+      courseLink: props.courseLink,
+    } satisfies CancelDownloadMessage)
+  }
   downloadInProgress.value = false
   sendEvent(COMMANDS.CANCEL_DOWNLOAD, true)
 }

@@ -29,6 +29,7 @@
 - The popup no longer loads forever on pages where extensions cannot work, such as a new tab.
 - Characters such as `(` or `c++` in the search of the detailed selection no longer break the popup.
 - Fixed wrong section names on Moodle 4.4 pages that show a single section. Files and activities were listed and saved under the course name instead of the title of their section. ([#71](https://github.com/marcelreppi/moodle-buddy/issues/71))
+- "Cancel" now also works while the videos of a video service page are being downloaded, and the popup no longer says "Done!" before they are saved.
 - When you start a download while another course is still downloading, the popup now shows only the progress of the course you are looking at. "Cancel" stops only the download of that course.
 - Turning on "Detect updates for previously scanned files" no longer marks every file of your known courses as updated. Only files that change afterwards are shown as updated.
 - Fixed downloads in Firefox from Moodle sites that do not use HTTPS. Most files of a course failed there.
