@@ -17,7 +17,7 @@ afterEach(() => {
   vi.resetModules()
 })
 
-async function loadExtension(protocol: string) {
+async function loadExtension(protocol: string, dataPermissions?: string[]) {
   vi.stubEnv("NODE_ENV", "production")
   const createTab = vi.fn(async (_tab: { url: string }) => undefined)
   const setUninstallURL = vi.fn((_url: string) => undefined)
@@ -25,6 +25,7 @@ async function loadExtension(protocol: string) {
   const event = { addListener: vi.fn() }
   vi.stubGlobal("chrome", {
     ...originalChrome,
+    permissions: { getAll: async () => ({ data_collection: dataPermissions }) },
     alarms: { onAlarm: event, create: vi.fn() },
     runtime: {
       ...originalChrome.runtime,
@@ -67,7 +68,7 @@ describe("pages after an update", () => {
   })
 
   it("asks for no consent after an installation in Firefox", async () => {
-    const { install, getOpenedUrls, setUninstallURL } = await loadExtension(FIREFOX)
+    const { install, getOpenedUrls, setUninstallURL } = await loadExtension(FIREFOX, [])
 
     await install({ reason: "install" })
 
@@ -75,6 +76,24 @@ describe("pages after an update", () => {
       expect.stringMatching(/^https:\/\/moodlebuddy\.com\/install\?.*browserId=.*informationUrl=/),
     ])
     expect(setUninstallURL).toHaveBeenCalledWith(expect.stringContaining("browserId=test"))
+  })
+})
+
+describe("pages after an installation", () => {
+  it("asks for consent in a Firefox that does not ask itself", async () => {
+    const { install, getOpenedUrls } = await loadExtension(FIREFOX)
+
+    await install({ reason: "install" })
+
+    expect(getOpenedUrls()).toEqual([expect.stringContaining("/install?"), CONSENT_PAGE])
+  })
+
+  it("does not ask for consent in Chrome", async () => {
+    const { install, getOpenedUrls } = await loadExtension(CHROME)
+
+    await install({ reason: "install" })
+
+    expect(getOpenedUrls()).toEqual([expect.stringContaining("/install?")])
   })
 })
 

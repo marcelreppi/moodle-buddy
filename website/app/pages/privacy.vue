@@ -68,11 +68,9 @@
       <h3 id="firefox">Firefox</h3>
       <p>
         Since version 1.60, the Extension for Firefox only sends usage data and error reports if you
-        allow it. Firefox asks you during the installation. If you update from an earlier version,
-        the Extension asks you. You can change your choice at any time in the options page of the
-        Extension, where you can also leave out the browser ID. Firefox before version 140 does not
-        ask during the installation. There the Extension sends no usage data until you allow it in
-        the options.
+        allow it. Firefox asks you during the installation. If you update from an earlier version or
+        use Firefox before version 140, the Extension asks you. You can change your choice at any
+        time in the options page of the Extension, where you can also leave out the browser ID.
       </p>
       <p>
         If you allow it, the Extension sends usage events, download statistics, changed options and

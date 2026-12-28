@@ -14,7 +14,7 @@ import {
 import { removeLoginWarning, stopBackgroundScanning } from "./backgroundScanner"
 import { clearCourseContexts } from "../tracking/pageStorage"
 import defaultExtensionOptions from "@shared/defaultExtensionOptions"
-import { isFirefoxExtension } from "@shared/firefoxDataConsent"
+import { hasFirefoxDataPermissions, isFirefoxExtension } from "@shared/firefoxDataConsent"
 import { isDev } from "@shared/helpers"
 import { isVersionLowerThan } from "@shared/versions"
 import {
@@ -75,18 +75,26 @@ function getWebsiteUninstallUrl(browserId: string): string {
   return `${WEBSITE_UNINSTALL_PAGE_URL}?${queryParams.toString()}`
 }
 
+// Newer versions of Firefox ask in their installation dialog
+async function needsFirefoxConsentAfterInstallation(): Promise<boolean> {
+  return isFirefoxExtension() && !(await hasFirefoxDataPermissions())
+}
+
 async function onInstall() {
   await chrome.storage.local.set({
     ...initialStorage,
   } satisfies ExtensionStorage)
 
   const url = isDev ? LOCAL_INSTALL_PAGE_URL : getWebsiteInstallUrl()
-  chrome.tabs.create({ url })
+  await chrome.tabs.create({ url })
+  if (await needsFirefoxConsentAfterInstallation()) {
+    await chrome.tabs.create({ url: CONSENT_PAGE_URL, active: true })
+  }
 
   sendEvent("install", false)
 }
 
-function needsFirefoxConsent(previousVersion: string): boolean {
+function needsFirefoxConsentAfterUpdate(previousVersion: string): boolean {
   return (
     isFirefoxExtension() && isVersionLowerThan(previousVersion, FIRST_VERSION_WITH_FIREFOX_CONSENT)
   )
@@ -94,7 +102,7 @@ function needsFirefoxConsent(previousVersion: string): boolean {
 
 async function openUpdatePages(previousVersion: string) {
   await chrome.tabs.create({ url: UPDATE_PAGE_URL })
-  if (needsFirefoxConsent(previousVersion)) {
+  if (needsFirefoxConsentAfterUpdate(previousVersion)) {
     await chrome.tabs.create({ url: CONSENT_PAGE_URL, active: true })
   }
 }
