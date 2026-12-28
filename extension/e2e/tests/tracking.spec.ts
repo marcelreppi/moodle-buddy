@@ -63,7 +63,15 @@ test("sends usage data to the backend of the test build only", async ({ extensio
 
   // Opening the popup sends one page report
   const pageReport = moodle.backendCalls.find((c) => c.path === "/page")?.payload
-  expect(pageReport).toMatchObject({ page: "course", url: `${MOODLE_ORIGIN}${COURSE}`, dev: false })
+  expect(pageReport).toMatchObject({
+    page: "course",
+    url: `${MOODLE_ORIGIN}/course/view.php?id=100001`,
+    dev: false,
+  })
+  // It shows how the page is built, but not what it says
+  expect(pageReport?.content).toContain('id="region-main"')
+  expect(pageReport?.content).toContain(`${MOODLE_ORIGIN}/mod/resource/view.php?id=`)
+  expect(pageReport?.content).not.toMatch(/marine|biology|syllabus|lecture|plankton|reef/i)
 
   const download = moodle.backendCalls.find((c) => c.path === "/download")?.payload
   expect(download).toMatchObject({ fileCount: 8, errorCount: 0, interruptCount: 0 })
@@ -72,6 +80,31 @@ test("sends usage data to the backend of the test build only", async ({ extensio
   expect(moodle.requests.filter((r) => r.method === "POST").map((r) => r.host)).toEqual(
     moodle.backendCalls.map(() => BACKEND_HOST)
   )
+})
+
+test("reports every change of an option once", async ({ extension, moodle }) => {
+  const reportedChanges = () =>
+    moodle.backendCalls
+      .filter((call) => call.payload.event === "modify-options")
+      .map((call) => call.payload.eventData)
+  const videoSwitchedOff = { includeVideo: { old: true, new: false } }
+  const videoSwitchedOn = { includeVideo: { old: false, new: true } }
+  const imagesSwitchedOn = { includeImage: { old: false, new: true } }
+
+  const options = await extension.openOptionsPage()
+  await options.locator("#includeVideo").uncheck()
+  await expect.poll(reportedChanges).toEqual([videoSwitchedOff])
+
+  await options.locator("#includeVideo").check()
+  await expect.poll(reportedChanges).toEqual([videoSwitchedOff, videoSwitchedOn])
+
+  // Changes in quick succession that cancel each other out are not reported
+  await options.locator("#includeAudio").uncheck()
+  await options.locator("#includeAudio").check()
+  await options.waitForTimeout(1000)
+
+  await options.locator("#includeImage").check()
+  await expect.poll(reportedChanges).toEqual([videoSwitchedOff, videoSwitchedOn, imagesSwitchedOn])
 })
 
 test("sends nothing once usage monitoring is switched off", async ({ extension, moodle }) => {

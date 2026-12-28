@@ -74,6 +74,17 @@ export class Extension {
     } satisfies Message)
   }
 
+  /** Ends the service worker like the browser does while an answer takes too long. */
+  async stopServiceWorker(): Promise<void> {
+    const cdp = await this.context.newCDPSession(this.controlPage)
+    const { targetInfos } = await cdp.send("Target.getTargets")
+    const serviceWorker = targetInfos.find((target) => target.type === "service_worker")
+    if (!serviceWorker) throw new Error("The service worker is not running")
+
+    await cdp.send("Target.closeTarget", { targetId: serviceWorker.targetId })
+    await cdp.detach()
+  }
+
   // --- Tabs
 
   /** Opens a page of the fake Moodle, e.g. `/course/view.php?id=101`. */

@@ -271,21 +271,68 @@
 
       <div class="form-section">Anonymized usage data</div>
 
-      <div>
+      <div id="usageData">
         <p>
           A few interactions are tracked when the plugin is used such as when the plugin is
           installed or the "Download" button is clicked.
         </p>
         <p>
-          The following data is collected: event name, date, time, browser type, random browser ID,
-          Moodle URL.
+          The collected data includes: event name, date, time, browser type, random browser ID,
+          Moodle URL, the number and size of downloaded files. The
+          <a href="https://moodlebuddy.com/privacy" target="_blank">Privacy Statement</a>
+          has the full list.
         </p>
+        <p>Error reports are always sent, even if you turn off usage monitoring.</p>
         <p>I use this data to monitor the usage, detect errors and improve the features.</p>
         <p>I would really appreciate it if you don't disable it! It really helps me a lot!</p>
         <p>If you still wish to turn it off you can do it here:</p>
         <div>
           <input type="checkbox" id="disableInteractionTracking" />
           <label for="disableInteractionTracking">Disable anonymized usage monitoring</label>
+        </div>
+      </div>
+
+      <div id="firefoxUsageData" hidden>
+        <p>
+          Moodle Buddy only sends usage data and error reports if you allow it. They help me to find
+          errors and improve the features.
+        </p>
+        <p>
+          The collected data includes: event name, date, time, browser type, random browser ID, the
+          number and size of downloaded files. The
+          <a href="https://moodlebuddy.com/privacy" target="_blank">Privacy Statement</a>
+          has the full list.
+        </p>
+        <div>
+          <div>
+            <input
+              type="radio"
+              id="usageDataWithId"
+              name="firefoxUsageDataChoice"
+              value="WITH_BROWSER_ID"
+            />
+            <label for="usageDataWithId">Send anonymized usage data</label>
+          </div>
+          <div>
+            <input
+              type="radio"
+              id="usageDataWithoutId"
+              name="firefoxUsageDataChoice"
+              value="WITHOUT_BROWSER_ID"
+            />
+            <label for="usageDataWithoutId">
+              Send anonymized usage data without the browser ID
+            </label>
+          </div>
+          <div>
+            <input
+              type="radio"
+              id="usageDataNothing"
+              name="firefoxUsageDataChoice"
+              value="NOTHING"
+            />
+            <label for="usageDataNothing">Do not send usage data</label>
+          </div>
         </div>
       </div>
     </div>

@@ -1,14 +1,19 @@
 import { ExtensionOptions, EventMessage, Message, ExtensionStorage } from "types"
 import { validURLRegex } from "@shared/regexHelpers"
 import { COMMANDS } from "@shared/constants"
+import { isFirefoxExtension } from "@shared/firefoxDataConsent"
+import { FIREFOX_CHOICE_INPUT_NAME, showFirefoxUsageData } from "./firefoxUsageData"
 
-let restoredOptions: ExtensionOptions
+const OPTION_INPUTS_SELECTOR = `input:not([name="${FIREFOX_CHOICE_INPUT_NAME}"])`
+const REPORT_DELAY_MILLIS = 500
+
+let lastReportedOptions: ExtensionOptions
 
 async function restore() {
   chrome.storage.local.get("options").then((storage) => {
     const options = storage.options as ExtensionOptions & Record<string, unknown>
-    restoredOptions = options
-    const inputs = document.querySelectorAll("input")
+    lastReportedOptions = options
+    const inputs = document.querySelectorAll<HTMLInputElement>(OPTION_INPUTS_SELECTOR)
     inputs.forEach((input) => {
       switch (input.type) {
         case "checkbox":
@@ -28,13 +33,40 @@ async function restore() {
   })
 }
 
+function getChangedOptions(
+  oldOptions: ExtensionOptions,
+  newOptions: ExtensionOptions
+): Record<string, unknown> {
+  const changedOptions: Record<string, unknown> = {}
+  for (const option of Object.keys(newOptions)) {
+    if (!Object.is(newOptions[option], oldOptions[option])) {
+      changedOptions[option] = { old: oldOptions[option], new: newOptions[option] }
+    }
+  }
+  return changedOptions
+}
+
+async function reportChangedOptions(updatedOptions: ExtensionOptions) {
+  const changedOptions = getChangedOptions(lastReportedOptions, updatedOptions)
+  const hasChanges = Object.keys(changedOptions).length > 0
+  if (!hasChanges) return
+
+  lastReportedOptions = updatedOptions
+  await chrome.runtime.sendMessage({
+    command: COMMANDS.EVENT,
+    event: "modify-options",
+    saveURL: false,
+    eventData: changedOptions,
+  } satisfies EventMessage)
+}
+
 let timeout: ReturnType<typeof setTimeout>
 
 async function save(e: Event) {
   e.preventDefault()
 
   const updatedOptions = {} as ExtensionOptions
-  const inputs = document.querySelectorAll("input")
+  const inputs = document.querySelectorAll<HTMLInputElement>(OPTION_INPUTS_SELECTOR)
   inputs.forEach((input) => {
     switch (input.type) {
       case "checkbox":
@@ -54,27 +86,10 @@ async function save(e: Event) {
     }
   })
 
-  const changedOptions = {} as ExtensionOptions
-  for (const option of Object.keys(updatedOptions)) {
-    if (updatedOptions[option] !== restoredOptions[option]) {
-      changedOptions[option] = {
-        old: restoredOptions[option],
-        new: updatedOptions[option],
-      }
-    }
-  }
-
   clearTimeout(timeout)
-  timeout = setTimeout(async () => {
-    await chrome.runtime.sendMessage({
-      command: COMMANDS.EVENT,
-      event: "modify-options",
-      saveURL: false,
-      eventData: changedOptions,
-    } satisfies EventMessage)
-  }, 500)
+  timeout = setTimeout(() => reportChangedOptions(updatedOptions), REPORT_DELAY_MILLIS)
 
-  if (updatedOptions.disableInteractionTracking) {
+  if (updatedOptions.disableInteractionTracking && !isFirefoxExtension()) {
     await chrome.runtime.sendMessage({
       command: COMMANDS.EVENT,
       event: "disable-tracking",
@@ -111,6 +126,9 @@ async function clearCourseData(e: Event) {
 }
 
 document.addEventListener("DOMContentLoaded", restore)
+if (isFirefoxExtension()) {
+  document.addEventListener("DOMContentLoaded", showFirefoxUsageData)
+}
 document.addEventListener("input", save)
 document.getElementById("defaultMoodleURL")?.addEventListener("input", checkURL)
 document.getElementById("clear-button")?.addEventListener("click", clearCourseData)

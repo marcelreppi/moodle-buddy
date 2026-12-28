@@ -15,6 +15,12 @@ const STATUS_DISPLAY = {
   [STEP_STATUS.NOT_PRESENT]: { icon: "⏭️", label: LABEL_SKIPPED },
 }
 const LABEL_WIDTH = 7
+const INDENTATION = "   "
+
+/** @param {string} text */
+function indent(text) {
+  return text.replace(/^/gm, INDENTATION)
+}
 
 /**
  * @param {string} name
@@ -49,9 +55,12 @@ function printSummary(results, hasVerifyPassed, includeFailures = true) {
     }
   }
   console.log("\n=== Verify summary ===")
-  for (const { name, status, note } of results) {
+  for (const { name, status, note, openWarnings = [] } of results) {
     const { icon, label } = STATUS_DISPLAY[status]
     console.log(`${icon} ${label.padEnd(LABEL_WIDTH)} ${name} (${note})`)
+    for (const warning of openWarnings) {
+      console.log(indent(`⚠️ ${warning}`))
+    }
   }
 
   if (hasVerifyPassed) {
@@ -74,7 +83,11 @@ function writeGitHubStepSummary(results, summaryFile) {
     return `| ${icon} ${label} | ${name} | ${note} |`
   })
   const table = ["| Result | Step | Note |", "| --- | --- | --- |", ...rows]
-  fs.appendFileSync(summaryFile, ["", "### Verify", "", ...table, ""].join("\n"))
+  const openWarnings = results.flatMap((result) => result.openWarnings ?? [])
+  const warningSection =
+    openWarnings.length > 0 ? ["", "#### Open warnings", "", "```text", ...openWarnings, "```"] : []
+  const summary = ["", "### Verify", "", ...table, ...warningSection, ""]
+  fs.appendFileSync(summaryFile, summary.join("\n"))
 }
 
 module.exports = {

@@ -1,3 +1,4 @@
+import type { UsageDataChoice } from "@shared/firefoxDataConsent"
 import type { SectionNumbering } from "@shared/sectionNumbering"
 import { CourseContext, CourseData } from "./course.types"
 
@@ -63,6 +64,10 @@ export interface ExtensionStorage {
   lastBackgroundScanMillis: number
   // Missing until the first background scan of a version that knows the login warning
   backgroundScanNeedsLogin?: boolean
+  // Only in Firefox, missing until the user makes a choice in Moodle Buddy
+  firefoxUsageDataChoice?: UsageDataChoice
+  // How many page structures were sent, missing until the first one
+  pageSampleCounts?: Record<string, number>
 }
 
 export type SupportedPage = "course" | "activity" | "folder" | "dashboard" | "videoservice"
