@@ -80,7 +80,8 @@ async function getWebPageTabIds(): Promise<number[]> {
  */
 function scanCourseInTab(
   tabId: number,
-  message: BackgroundCourseScanMessage
+  message: BackgroundCourseScanMessage,
+  signal: AbortSignal
 ): Promise<BackgroundCourseScanResultMessage | undefined> {
   return new Promise((resolve) => {
     const port = chrome.tabs.connect(tabId, { name: COMMANDS.BG_COURSE_SCAN })
@@ -88,6 +89,10 @@ function scanCourseInTab(
     port.onDisconnect.addListener(() => {
       // The browser reports an error that nobody has read
       void chrome.runtime.lastError
+      resolve(undefined)
+    })
+    signal.addEventListener("abort", () => {
+      port.disconnect()
       resolve(undefined)
     })
     port.postMessage(message)
@@ -103,7 +108,7 @@ async function scanCourse(
   const message: BackgroundCourseScanMessage = { command: COMMANDS.BG_COURSE_SCAN, href, html }
   for (const tabId of await getWebPageTabIds()) {
     if (signal.aborted) return
-    const result = await scanCourseInTab(tabId, message)
+    const result = await scanCourseInTab(tabId, message, signal)
     if (result) {
       updateCounts[href] = result.nUpdates
       void addDevLogEntry(`${getShortLink(href)}: scanned, updates: ${result.nUpdates}`)
@@ -111,15 +116,15 @@ async function scanCourse(
     }
   }
 
+  if (signal.aborted) return
   void addDevLogEntry(`${getShortLink(href)}: skipped, no open web page could read it`)
 }
 
 /** A tab that the browser has frozen neither answers nor ends the connection. */
-async function waitForScans(scans: Promise<void>[], signal: AbortSignal): Promise<void> {
+async function waitForScans(scans: Promise<void>[]): Promise<void> {
   let timeout: ReturnType<typeof setTimeout> | undefined
   const end = new Promise<void>((resolve) => {
     timeout = setTimeout(resolve, MAX_WAIT_FOR_SCANS_MS)
-    signal.addEventListener("abort", () => resolve())
   })
   await Promise.race([Promise.all(scans), end])
   clearTimeout(timeout)
@@ -161,7 +166,7 @@ async function scanOverviewCourses(links: string[], signal: AbortSignal): Promis
     }
   }
 
-  await waitForScans(scans, signal)
+  await waitForScans(scans)
   if (signal.aborted) return
   if (Object.keys(updateCounts).length === 0) {
     void addDevLogEntry("Scan finished without a course that could be read")
@@ -231,6 +236,8 @@ async function startBackgroundScan(trigger: ScanTrigger): Promise<void> {
       void addDevLogEntry(`Scan failed: ${error}`)
     }
   } finally {
+    // A tab that has not answered yet must not read an outdated page later
+    activeScan.abort()
     activeScan = undefined
   }
 }

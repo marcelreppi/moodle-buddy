@@ -33,6 +33,16 @@ async function openWebsite(extension: Extension): Promise<Page> {
   return website
 }
 
+/** Until it is closed, the page can receive messages but not handle them. */
+async function keepBusy(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    setTimeout(() => {
+      const end = Date.now() + 60_000
+      while (Date.now() < end);
+    })
+  })
+}
+
 test("announces updates found by the background scan on any page", async ({
   extension,
   moodle,
@@ -115,11 +125,7 @@ test("reads the courses in another tab when the first one is closed meanwhile", 
   // The tab gets the courses but is closed before it can read them
   const courseRequests = moodle.requestsTo(COURSE_PATH).length
   const { overviewCourseLinks } = await extension.storage()
-  const isBusy = busyWebsite.evaluate(() => {
-    const end = Date.now() + 60_000
-    while (Date.now() < end);
-  })
-  isBusy.catch(() => {})
+  await keepBusy(busyWebsite)
   await extension.triggerBackgroundScan()
   await expect
     .poll(() => moodle.requestsTo(COURSE_PATH).length)
@@ -128,6 +134,27 @@ test("reads the courses in another tab when the first one is closed meanwhile", 
   await busyWebsite.close()
 
   await expect.poll(() => extension.badgeText(), { timeout: SCAN_TIMEOUT_MS }).toBe("1")
+})
+
+test("does not read a course in another tab after the scan has ended", async ({
+  extension,
+  moodle,
+}) => {
+  await watchDashboardCourses(extension)
+  moodle.override(`${COURSE_PATH}?id=102`, { file: "course-102.update.html" })
+  moodle.override(`${COURSE_PATH}?id=103`, { redirect: `${MOODLE_ORIGIN}${LOGIN_PATH}` })
+  const website = await openWebsite(extension)
+  const busyWebsite = await openWebsite(extension)
+  await busyWebsite.bringToFront()
+  const { courseData } = await extension.storage()
+
+  await keepBusy(busyWebsite)
+  await extension.triggerBackgroundScan()
+  await expect.poll(() => extension.badgeText()).toBe(LOGIN_REQUIRED_BADGE)
+  await busyWebsite.close()
+  await website.waitForTimeout(TIME_FOR_A_REQUEST_MS)
+
+  expect((await extension.storage()).courseData).toEqual(courseData)
 })
 
 test("stops requesting courses when scanning is disabled mid-scan", async ({
