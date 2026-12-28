@@ -138,6 +138,10 @@
       @apply mt-11 text-2xl leading-[1.2] font-extrabold tracking-[-0.02em];
     }
 
+    h3 {
+      @apply font-display mt-8 text-lg leading-tight font-extrabold;
+    }
+
     p,
     ul,
     ol {
