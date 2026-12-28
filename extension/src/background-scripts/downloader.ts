@@ -977,14 +977,6 @@ export class Downloader {
   }
 }
 
-function hasDownloaders(): boolean {
-  return Object.keys(downloaders).length > 0
-}
-
-function isOwnDownload(id: number): boolean {
-  return Object.values(downloaders).some((downloader) => downloader.isDownloading(id))
-}
-
 async function onCancel() {
   for (const downloader of Object.values(downloaders)) {
     await downloader.cancel()
@@ -1018,6 +1010,14 @@ async function onDownload(message: DownloadMessage) {
   )
   downloaders[downloader.id] = downloader
   keepAliveDuringDownloads(hasDownloaders, isOwnDownload)
+}
+
+function hasDownloaders(): boolean {
+  return Object.keys(downloaders).length > 0
+}
+
+function isOwnDownload(id: number): boolean {
+  return Object.values(downloaders).some((downloader) => downloader.isDownloading(id))
 }
 
 chrome.downloads.onChanged.addListener(async (downloadDelta) => {
