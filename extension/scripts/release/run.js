@@ -91,14 +91,40 @@ function release(config, root) {
   }
   const firefoxEnv = { WEB_EXT_API_KEY: env.AMO_JWT_ISSUER, WEB_EXT_API_SECRET: env.AMO_JWT_SECRET }
 
+  function checkStores() {
+    const failedStores = []
+    const checkStore = (name, args, storeEnv) => {
+      console.log(`Checking the connection to ${name}`)
+      try {
+        run("node", args, storeEnv)
+      } catch {
+        failedStores.push(name)
+      }
+    }
+    if (chrome) {
+      checkStore("Chrome Web Store", ["scripts/release/chrome-web-store.js", "check"], chromeEnv)
+    }
+    if (firefox) {
+      checkStore("addons.mozilla.org", ["scripts/release/amo-check.js"], firefoxEnv)
+    }
+    if (failedStores.length === 0) return
+
+    const failure = `Store check failed for ${failedStores.join(" and ")}.`
+    if (publish) throw new Error(`${failure} See the errors above.`)
+    const warning = `${failure} Publishing would fail.`
+    console.warn(`⚠ ${warning}`)
+    if (process.env.GITHUB_ACTIONS === "true") {
+      console.log(`::warning title=Store check::${warning}`)
+    }
+  }
+
   function preflight() {
     if (git("status", "--porcelain")) throw new Error("Release requires a clean working tree")
     if (!publish) commit = prepareIfNeeded(root, version, base, stage)
     run("node", ["scripts/release/preflight.js", version, ...(publish ? [] : ["--dry-run"])])
     if (publish) checkPublication(commit, version, githubEnv)
-    if (chrome) run("node", ["scripts/release/chrome-web-store.js", "check"], chromeEnv)
-    if (firefox) run("node", ["scripts/release/amo-check.js"], firefoxEnv)
     if (stage) {
+      checkStores()
       fs.appendFileSync(
         process.env.GITHUB_OUTPUT,
         `publish=${publish}\nchrome=${chrome}\nfirefox=${firefox}\n`
@@ -131,6 +157,7 @@ function release(config, root) {
       if (git("rev-parse", "HEAD") !== commit) throw new Error("HEAD changed during build")
       run("node", ["scripts/release/package.js"], buildEnv)
     })
+    if (!stage) checkStores()
   }
 
   function githubRelease() {

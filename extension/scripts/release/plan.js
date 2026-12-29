@@ -10,6 +10,7 @@ function options(args, env) {
       chrome: { type: "boolean" },
       firefox: { type: "boolean" },
       rollout: { type: "string" },
+      "skip-store-check": { type: "boolean" },
     },
   })
   if (env.GITHUB_ACTIONS === "true" && env.RELEASE_STAGE) {
@@ -26,7 +27,7 @@ function options(args, env) {
   }
   if (positionals.length !== 1) {
     throw new Error(
-      "Usage: npm run release -- X.Y.Z [--prepare | --publish] [--chrome] [--rollout N] [--firefox]"
+      "Usage: npm run release -- X.Y.Z [--prepare | --publish] [--chrome] [--rollout N] [--firefox] [--skip-store-check]"
     )
   }
   return { ...values, version: positionals[0] }
@@ -38,7 +39,12 @@ function releasePlan(args, env) {
   if (prepare && (publish || config.chrome || config.firefox || rollout)) {
     throw new Error("--prepare cannot be combined with publishing or store flags")
   }
-  const bothStores = publish && !config.chrome && !config.firefox
+  const skipStoreCheck = config["skip-store-check"]
+  const hasSelectedStore = config.chrome || config.firefox
+  if (skipStoreCheck && (prepare || publish || hasSelectedStore)) {
+    throw new Error("--skip-store-check only works for a dry run without store flags")
+  }
+  const bothStores = !hasSelectedStore && !skipStoreCheck
   const chrome = bothStores || config.chrome
   const firefox = bothStores || config.firefox
   if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error("Expected version X.Y.Z")

@@ -29,6 +29,28 @@ describe("extension release", () => {
     ])
   })
 
+  it("checks both stores in a dry run unless one is selected", () => {
+    expect(releasePlan([version], {})).toMatchObject({ chrome: true, firefox: true })
+    const chromeOnly = releasePlan([version, "--chrome"], {})
+    expect(chromeOnly.chrome).toBe(true)
+    expect(chromeOnly.firefox).toBeFalsy()
+    const firefoxOnly = releasePlan([version, "--firefox"], {})
+    expect(firefoxOnly.chrome).toBeFalsy()
+    expect(firefoxOnly.firefox).toBe(true)
+  })
+
+  it("skips the store check only in a dry run without store flags", () => {
+    const skipped = releasePlan([version, "--skip-store-check"], {})
+    expect(skipped.chrome).toBeFalsy()
+    expect(skipped.firefox).toBeFalsy()
+    expect(skipped.steps).toEqual(["preflight", "build"])
+    for (const flag of ["--prepare", "--publish", "--chrome", "--firefox"]) {
+      expect(() => releasePlan([version, "--skip-store-check", flag], {})).toThrow(
+        /skip-store-check/
+      )
+    }
+  })
+
   it("only creates a PR with an explicit prepare flag", () => {
     expect(releasePlan([version], {}).steps).toEqual(["preflight", "build"])
     expect(releasePlan([version, "--prepare"], {}).steps).toEqual(["prepare"])
@@ -71,7 +93,8 @@ describe("extension release", () => {
   })
 
   it.each([
-    ["--rollout", "20"],
+    ["--firefox", "--rollout", "20"],
+    ["--skip-store-check", "--rollout", "20"],
     ["--chrome", "--rollout", "101"],
     ["--chrome", "--rollout", "0"],
   ])("rejects invalid rollout options %s %s", (...args) => {

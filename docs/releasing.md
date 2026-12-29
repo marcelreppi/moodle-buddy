@@ -44,7 +44,7 @@ A dry run snapshots tracked files and non-ignored untracked files into a tempora
 - Load `chrome/` or `firefox/` to test the unpacked extension.
 - Find the promoted Markdown at `release/release-notes.md`, alongside the ZIPs and Firefox metadata.
 
-Add `--chrome` or `--firefox` to check credentials without uploading. Both dry runs and publishing require a nonblank value for every key in `.env.example`.
+After the build and tests, the release command signs in to both stores with the credentials from `.env.release` and reads the status of the extension. The check itself uploads and changes nothing. If it fails, a dry run only prints a warning, while publishing stops before creating the GitHub release. In Actions the check runs in the preflight job, which holds the store credentials. Pass only `--chrome` or `--firefox` to check a single store, or `--skip-store-check` to preview without store credentials. Both dry runs and publishing require a nonblank value for every key in `.env.example`.
 
 ## Adding an extension environment variable
 
@@ -71,7 +71,7 @@ Publishing defaults to both stores. To select a single store manually, pass only
 
 Open **Actions → Release → Run workflow** on `main`, enter the target version and choose a mode.
 
-- `dry-run` is the default. It checks selected credentials and keeps packages for 30 days. Extract a browser ZIP to open `pages/update/update.html`.
+- `dry-run` is the default. It checks the credentials of the selected stores, or of both stores if none is selected, and keeps packages for 30 days. Extract a browser ZIP to open `pages/update/update.html`.
 - `prepare` opens the release PR. Configure `RELEASE_PR_TOKEN` in the release environment for this mode only. Use a fine-grained token scoped to this repository with read and write access to contents and pull requests so the PR triggers CI. Local PR creation and automatic publication do not require this secret.
 - `publish` runs the manual recovery flow above. Leaving both store selections blank publishes to both.
 
@@ -103,7 +103,7 @@ For each public setting in `.env.example`, pass the corresponding `EXTENSION_<NA
 | `CWS_CLIENT_ID`, `CWS_CLIENT_SECRET`, `CWS_REFRESH_TOKEN` | Chrome Web Store, way B | OAuth client and refresh token                              |
 | `AMO_JWT_ISSUER`, `AMO_JWT_SECRET`                        | addons.mozilla.org      | From <https://addons.mozilla.org/developers/addon/api/key/> |
 
-Store credentials are required only for selected stores, including during dry runs.
+Store credentials are required for both stores unless you select a single one, including during dry runs. Only a local dry run with `--skip-store-check` needs none.
 
 ### Chrome Web Store
 

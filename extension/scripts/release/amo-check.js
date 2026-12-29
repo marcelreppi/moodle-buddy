@@ -1,5 +1,6 @@
 /**
- * Checks the addons.mozilla.org API credentials without changing anything.
+ * Checks the addons.mozilla.org API credentials and their access to the add-on
+ * without changing anything.
  * https://mozilla.github.io/addons-server/topics/api/auth.html
  *
  * Usage: node scripts/release/amo-check.js
@@ -39,7 +40,12 @@ function createJwt(issuer, secret) {
 async function main() {
   const issuer = process.env.WEB_EXT_API_KEY
   const secret = process.env.WEB_EXT_API_SECRET
-  if (!issuer || !secret) fail("WEB_EXT_API_KEY and WEB_EXT_API_SECRET have to be set")
+  if (!issuer || !secret) {
+    fail(
+      "WEB_EXT_API_KEY and WEB_EXT_API_SECRET have to be set. " +
+        "npm run release reads them from AMO_JWT_ISSUER and AMO_JWT_SECRET."
+    )
+  }
 
   const profile = await fetch(new URL("accounts/profile/", BASE_URL), {
     headers: { Authorization: `JWT ${createJwt(issuer, secret)}` },
@@ -49,7 +55,21 @@ async function main() {
       `addons.mozilla.org rejected the credentials with HTTP ${profile.status}: ${(await profile.text()).slice(0, 500)}`
     )
   }
-  const lines = ["Credentials are valid, nothing was changed"]
+
+  // Only authors of the add-on may list its unlisted versions
+  const authorOnlyVersions = await fetch(
+    new URL(
+      `addons/addon/${encodeURIComponent(ADDON_ID)}/versions/?filter=all_with_unlisted&page_size=1`,
+      BASE_URL
+    ),
+    { headers: { Authorization: `JWT ${createJwt(issuer, secret)}` } }
+  )
+  if (!authorOnlyVersions.ok) {
+    fail(
+      `The credentials are valid, but reading the add-on as its author failed with HTTP ${authorOnlyVersions.status}: ${(await authorOnlyVersions.text()).slice(0, 500)}`
+    )
+  }
+  const lines = ["Credentials are valid and have access to the add-on, nothing was changed"]
 
   // Informational only: the version that is currently listed
   try {
