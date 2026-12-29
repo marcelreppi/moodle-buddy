@@ -17,7 +17,7 @@ on:
         options: [dry-run, prepare, publish]
         default: dry-run
       publish_chrome:
-        description: Select Chrome (publishing defaults to both stores)
+        description: Select Chrome (defaults to both stores)
         type: boolean
         default: false
       chrome_rollout_percentage:
@@ -25,7 +25,7 @@ on:
         type: string
         default: ""
       publish_firefox:
-        description: Select Firefox (publishing defaults to both stores)
+        description: Select Firefox (defaults to both stores)
         type: boolean
         default: false
 
