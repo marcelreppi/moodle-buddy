@@ -15,8 +15,6 @@ import { MOODLE_ORIGIN } from "./site"
 
 /** Lists all files below a directory as sorted paths relative to it. */
 export function listFiles(dir: string): string[] {
-  if (!fs.existsSync(dir)) return []
-
   return (fs.readdirSync(dir, { recursive: true, withFileTypes: true }) as fs.Dirent[])
     .filter((entry) => entry.isFile())
     .map((entry) => path.relative(dir, path.join(entry.parentPath, entry.name)))
