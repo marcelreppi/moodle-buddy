@@ -34,6 +34,8 @@ function getBuildDirectory() {
 
 const BUILD_DIR = join(__dirname, getBuildDirectory())
 
+const SCREENSHOTS_SHOWN_ON_EXTENSION_PAGES = ["coursepage.png", "dashboardpage.png"]
+
 console.log(`Webpack is in ${process.env.NODE_ENV || "development"} mode`)
 
 const entries = {
@@ -132,7 +134,10 @@ module.exports = {
           transform: (content) => renderUpdatePage(content.toString()),
         },
         { from: "./src/icons", to: "./icons" },
-        { from: "../screenshots", to: "./screenshots" },
+        ...SCREENSHOTS_SHOWN_ON_EXTENSION_PAGES.map((screenshot) => ({
+          from: `../screenshots/${screenshot}`,
+          to: `./screenshots/${screenshot}`,
+        })),
       ],
     }),
     new Dotenv({
