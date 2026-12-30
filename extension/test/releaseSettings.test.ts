@@ -25,8 +25,8 @@ for (const name of settings) {
     expect(preview?.env?.[name]).toBe(testValues[name])
   })
 
-  it.each(["preflight", "build"])(`maps the ${name} GitHub secret in release %s`, (stage) => {
+  it.each(["preflight", "build"])(`maps the ${name} GitHub variable in release %s`, (stage) => {
     const step = workflowSteps("release", stage).find((step) => step.env?.RELEASE_STAGE === stage)
-    expect(step?.env?.[name]).toBe(`\${{ secrets.${name} }}`)
+    expect(step?.env?.[name]).toBe(`\${{ vars.${name} }}`)
   })
 }

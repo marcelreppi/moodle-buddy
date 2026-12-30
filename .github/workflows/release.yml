@@ -115,7 +115,7 @@ jobs:
           GIT_CONFIG_VALUE_0: github-actions[bot]
           GIT_CONFIG_KEY_1: user.email
           GIT_CONFIG_VALUE_1: 41898282+github-actions[bot]@users.noreply.github.com
-          API_URL: ${{ secrets.API_URL }}
+          API_URL: ${{ vars.API_URL }}
           CWS_PUBLISHER_ID: ${{ secrets.CWS_PUBLISHER_ID }}
           CWS_SERVICE_ACCOUNT_KEY: ${{ secrets.CWS_SERVICE_ACCOUNT_KEY }}
           CWS_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
@@ -162,7 +162,7 @@ jobs:
         env:
           RELEASE_STAGE: build
           PREPARED_COMMIT: ${{ needs.preflight.outputs.prepared_commit }}
-          API_URL: ${{ secrets.API_URL }}
+          API_URL: ${{ vars.API_URL }}
         run: npm run release
 
       - name: Upload packages
