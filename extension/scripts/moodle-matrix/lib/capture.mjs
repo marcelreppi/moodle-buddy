@@ -61,7 +61,7 @@ export function planPages(manifest) {
  * Logs in as the seeded student and saves every planned page below `outDir`.
  * Returns what was captured: fixture name -> requested path, final path and HTTP status.
  */
-export async function capturePages({ port, outDir, manifest, credentials, log }) {
+export async function capturePages({ port, outDir, manifest, credentials }) {
   const capturedAt = Math.floor(Date.now() / 1000)
   const session = new Session(port)
   const sesskey = await login(session, credentials.username, credentials.password)
@@ -78,7 +78,7 @@ export async function capturePages({ port, outDir, manifest, credentials, log })
       if (!page.optional) {
         throw new Error(`${page.path} answered HTTP ${response.status}`)
       }
-      log(`  ${page.key}: not available (HTTP ${response.status})`)
+      console.log(`  ${page.key}: not available (HTTP ${response.status})`)
       captured[page.key] = entry
       continue
     }
@@ -88,7 +88,7 @@ export async function capturePages({ port, outDir, manifest, credentials, log })
 
     await writeFile(path.join(outDir, `${page.key}.html`), normalizePage(response.body, context))
     captured[page.key] = entry
-    log(`  ${page.key}: ${response.path}`)
+    console.log(`  ${page.key}: ${response.path}`)
   }
 
   return { captured, session, context }

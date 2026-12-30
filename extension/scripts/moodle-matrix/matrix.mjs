@@ -27,10 +27,6 @@ const ADMIN_PASSWORD = "Matrix-Admin-1!"
 const { versions } = JSON.parse(await readFile(path.join(here, "versions.json"), "utf8"))
 const content = JSON.parse(await readFile(path.join(here, "seed/content.json"), "utf8"))
 
-function log(message) {
-  console.log(message)
-}
-
 /** Runs a command, streams nothing, and returns its stdout. Throws with the output on failure. */
 function run(command, args, { env, cwd, input } = {}) {
   return new Promise((resolve, reject) => {
@@ -63,7 +59,7 @@ function run(command, args, { env, cwd, input } = {}) {
 
 async function timed(label, timings, action) {
   const start = Date.now()
-  log(`- ${label}`)
+  console.log(`- ${label}`)
   const result = await action()
   timings[label] = Math.round((Date.now() - start) / 1000)
   return result
@@ -143,7 +139,7 @@ async function installSite(version, { port, update, keep, wwwroot }, timings) {
   const { compose, php } = composeFor(version, source.dir, port, wwwroot)
   const remove = async () => {
     if (keep) {
-      log(`Site left running on http://127.0.0.1:${port} (send "Host: moodle.example.edu")`)
+      console.log(`Site left running on http://127.0.0.1:${port} (send "Host: moodle.example.edu")`)
     } else {
       await compose("down", "--volumes", "--remove-orphans")
     }
@@ -187,7 +183,7 @@ async function installSite(version, { port, update, keep, wwwroot }, timings) {
 async function captureVersion(version, { outDir, port, update, keep }) {
   const timings = {}
   const started = Date.now()
-  log(`\n== Moodle ${version.id} (${version.branch}, PHP ${version.php}, ${version.db}) ==`)
+  console.log(`\n== Moodle ${version.id} (${version.branch}, PHP ${version.php}, ${version.db}) ==`)
 
   const site = await installSite(version, { port, update, keep }, timings)
   const { source, php, manifest } = site
@@ -211,7 +207,6 @@ async function captureVersion(version, { outDir, port, update, keep }) {
           outDir: path.join(outDir, theme),
           manifest,
           credentials: content.users.student,
-          log,
         })
         pages[theme] = result.captured
         if (theme === themes[0]) {
@@ -236,8 +231,8 @@ async function captureVersion(version, { outDir, port, update, keep }) {
     await writeJson(path.join(outDir, "source.json"), { ...moodle, commit: source.commit })
 
     timings.total = Math.round((Date.now() - started) / 1000)
-    log(`Moodle ${version.id}: ${moodle.release}, done in ${timings.total}s`)
-    log(`Captured as: ${version.id}`)
+    console.log(`Moodle ${version.id}: ${moodle.release}, done in ${timings.total}s`)
+    console.log(`Captured as: ${version.id}`)
     return { timings, release: moodle.release }
   } finally {
     await site.remove()
@@ -253,7 +248,7 @@ const BROWSER_ORIGIN = "http://moodle.example.edu"
  */
 async function runBrowserTests(version, { port, update, keep }, playwrightArgs) {
   const timings = {}
-  log(`\n== Moodle ${version.id} (${version.branch}, PHP ${version.php}, ${version.db}) ==`)
+  console.log(`\n== Moodle ${version.id} (${version.branch}, PHP ${version.php}, ${version.db}) ==`)
 
   const site = await installSite(version, { port, update, keep, wwwroot: BROWSER_ORIGIN }, timings)
   const siteFile = path.join(cacheDir, `site-${port}.json`)
@@ -266,7 +261,7 @@ async function runBrowserTests(version, { port, update, keep }, playwrightArgs) 
       users: content.users,
       manifest: { version: version.id, branch: version.branch, ...site.manifest, pages: {} },
     })
-    log(`- browser tests (site description: ${siteFile})`)
+    console.log(`- browser tests (site description: ${siteFile})`)
     return await new Promise((resolve, reject) => {
       const child = spawn(
         "npx",
@@ -414,7 +409,7 @@ async function writeDocs() {
     }
     await writeFile(docsFile, updated)
     await run("npx", ["prettier", "--write", docsFile], { cwd: extensionDir })
-    log(`Updated ${path.relative(process.cwd(), docsFile)}`)
+    console.log(`Updated ${path.relative(process.cwd(), docsFile)}`)
   } finally {
     await rm(tmp, { recursive: true, force: true })
   }
@@ -478,7 +473,7 @@ async function main() {
         const notes = [v.lts ? "LTS" : "", v.development ? "development" : ""]
           .filter(Boolean)
           .join(", ")
-        log(`${v.id.padEnd(5)} ${v.branch.padEnd(18)} PHP ${v.php}  ${v.db}  ${notes}`)
+        console.log(`${v.id.padEnd(5)} ${v.branch.padEnd(18)} PHP ${v.php}  ${v.db}  ${notes}`)
       }
       break
 
@@ -512,9 +507,11 @@ async function main() {
           )
           if (diff) {
             failed = true
-            log(`Moodle ${version.id}: capture differs from the committed fixtures\n${diff}`)
+            console.log(
+              `Moodle ${version.id}: capture differs from the committed fixtures\n${diff}`
+            )
           } else {
-            log(`Moodle ${version.id}: capture is identical to the committed fixtures`)
+            console.log(`Moodle ${version.id}: capture is identical to the committed fixtures`)
           }
         } finally {
           await rm(tmp, { recursive: true, force: true })
@@ -544,7 +541,7 @@ async function main() {
     case "latest-stable": {
       const branch = await latestStableBranch()
       const known = versions.find((v) => v.branch === branch)
-      log(JSON.stringify({ branch, id: known?.id ?? null, known: Boolean(known) }))
+      console.log(JSON.stringify({ branch, id: known?.id ?? null, known: Boolean(known) }))
       break
     }
 
@@ -553,7 +550,7 @@ async function main() {
       break
 
     default:
-      log(usage)
+      console.log(usage)
       if (command !== undefined && command !== "help" && command !== "--help") process.exitCode = 1
   }
 }

@@ -305,8 +305,6 @@ function matrix_pin_time(string $table, array $fields): void {
     }
 }
 
-// ---------------------------------------------------------------------------------------
-
 $content = json_decode(file_get_contents(__DIR__ . '/content.json'), true);
 if (!$content) {
     cli_error('content.json could not be read');

@@ -48,9 +48,8 @@ function listTags() {
   return [...tags]
 }
 
-const parse = (v) => v.split(".").map(Number)
 function compareVersions(a, b) {
-  const [partsA, partsB] = [parse(a), parse(b)]
+  const [partsA, partsB] = [a, b].map((dottedVersion) => dottedVersion.split(".").map(Number))
   for (let i = 0; i < Math.max(partsA.length, partsB.length); i++) {
     const diff = (partsA[i] ?? 0) - (partsB[i] ?? 0)
     if (diff !== 0) return diff
@@ -116,7 +115,7 @@ if (errors.length > 0) {
 }
 
 if (process.env.GITHUB_OUTPUT) {
-  fs.appendFileSync(process.env.GITHUB_OUTPUT, `version=${version}\ntag=${tag}\n`)
+  fs.appendFileSync(process.env.GITHUB_OUTPUT, `tag=${tag}\n`)
 }
 
 console.log(
