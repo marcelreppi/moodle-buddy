@@ -27,9 +27,8 @@ for (const { title, moduleKey, kinds } of ACTIVITIES_WITH_FILES) {
       expected[`${courseFolder("topics")}/${file.name}`] = seededBytes(file.name)
     }
 
-    const page = await student.open(
-      `/mod/${moduleKey}/view.php?id=${manifest.courses.topics.modules[moduleKey].cmid}`
-    )
+    const { def, module } = seededModule(manifest, "topics", moduleKey)
+    const page = await student.open(`/mod/${def.type}/view.php?id=${module.cmid}`)
     const popup = await extension.openPopup(page)
     await popup.waitForScan()
     await popup.download()
