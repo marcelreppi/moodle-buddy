@@ -17,11 +17,11 @@ interface Fixtures {
   moodle: FakeMoodle
   /** Directory of the extension to install. A test that changes the extension needs its own copy. */
   extensionDir: string
+  /** Where the browser of this test saves downloads */
+  downloadsDir: string
   /** Chromium with the extension installed */
   context: BrowserContext
   extension: Extension
-  /** Fails the test when a popup threw an error. Tests that provoke errors can switch it off. */
-  failOnPopupErrors: boolean
   /**
    * Hosts that do not lead to the fake server, as rules for Chromium's host resolver,
    * e.g. `MAP moodle.example.edu 127.0.0.1:18080`.
@@ -75,13 +75,15 @@ export const test = base.extend<Fixtures>({
     await use(EXTENSION_DIR)
   },
 
+  downloadsDir: async ({}, use, testInfo) => {
+    await use(testInfo.outputPath("downloads"))
+  },
+
   context: async (
-    { moodle, headless, hostRules, deviceScaleFactor, extensionDir },
-    use,
-    testInfo
+    { moodle, headless, hostRules, deviceScaleFactor, extensionDir, downloadsDir },
+    use
   ) => {
     const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "moodle-buddy-e2e-"))
-    const downloadsDir = testInfo.outputPath("downloads")
     fs.mkdirSync(downloadsDir, { recursive: true })
 
     // Let Chrome save downloads like it does for a user: without a prompt, into one directory,
@@ -122,9 +124,7 @@ export const test = base.extend<Fixtures>({
     fs.rmSync(userDataDir, { recursive: true, force: true })
   },
 
-  failOnPopupErrors: [true, { option: true }],
-
-  extension: async ({ context, failOnPopupErrors }, use, testInfo) => {
+  extension: async ({ context, downloadsDir }, use) => {
     const serviceWorker =
       context.serviceWorkers()[0] ?? (await context.waitForEvent("serviceworker"))
     const extensionId = new URL(serviceWorker.url()).host
@@ -137,18 +137,10 @@ export const test = base.extend<Fixtures>({
       .toHaveProperty("options")
     const installPageUrl = await closeInstallPage(controlPage)
 
-    const extension = new Extension(
-      context,
-      extensionId,
-      controlPage,
-      testInfo.outputPath("downloads"),
-      installPageUrl
-    )
+    const extension = new Extension(context, extensionId, controlPage, downloadsDir, installPageUrl)
     await use(extension)
 
-    if (failOnPopupErrors) {
-      expect(extension.popupErrors, "errors thrown in the popup").toEqual([])
-    }
+    expect(extension.popupErrors, "errors thrown in the popup").toEqual([])
   },
 })
 
