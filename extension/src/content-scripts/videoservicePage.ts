@@ -19,6 +19,7 @@ import { loadOptions } from "@shared/options"
 
 const MAX_WAIT_FOR_CANCELLED_VIDEO_MS = 30_000
 const PAGE_TYPE = "videoservice" satisfies SupportedPage
+const UNKNOWN_VIDEO_NAME = "Unknown Video"
 
 let videoNodes: HTMLAnchorElement[] = []
 let videoResources: VideoServiceResource[] = []
@@ -26,6 +27,44 @@ let videoResources: VideoServiceResource[] = []
 let currentRun = 0
 let openedVideo: Promise<string> | undefined
 let error = false
+
+function createVideoResource(
+  href: string,
+  src: string,
+  name: string,
+  resourceIndex: number
+): VideoServiceResource {
+  return {
+    href,
+    src,
+    name,
+    section: "",
+    isNew: false,
+    isUpdated: false,
+    type: "videoservice",
+    fileType: FILE_TYPES.VIDEO,
+    resourceIndex,
+    sectionIndex: 1,
+  }
+}
+
+function createDownloadMessage(
+  id: string,
+  courseName: string,
+  resources: VideoServiceResource[],
+  options: DownloadMessage["options"]
+): DownloadMessage {
+  return {
+    command: COMMANDS.DOWNLOAD,
+    diagnostics: getMoodleDiagnostics(document),
+    id,
+    courseLink: "",
+    courseName,
+    courseShortcut: "",
+    resources,
+    options,
+  }
+}
 
 async function scanForVideos(options: ExtensionOptions) {
   try {
@@ -51,19 +90,7 @@ async function scanForVideos(options: ExtensionOptions) {
       }
 
       if (videoElement !== null && fileName !== "") {
-        const videoResource: VideoServiceResource = {
-          href: videoElement.src,
-          src: videoElement.src,
-          name: fileName,
-          section: "",
-          isNew: false,
-          isUpdated: false,
-          type: "videoservice",
-          fileType: FILE_TYPES.VIDEO,
-          resourceIndex: 1,
-          sectionIndex: 1,
-        }
-        videoResources.push(videoResource)
+        videoResources.push(createVideoResource(videoElement.src, videoElement.src, fileName, 1))
         return
       }
     }
@@ -86,19 +113,8 @@ async function scanForVideos(options: ExtensionOptions) {
         }, [] as HTMLAnchorElement[])
 
       videoNodes.forEach((n, i) => {
-        const videoResource: VideoServiceResource = {
-          href: n.href,
-          src: "",
-          name: n.textContent ? n.textContent.trim() : "Unknown Video",
-          section: "",
-          isNew: false,
-          isUpdated: false,
-          type: "videoservice",
-          fileType: FILE_TYPES.VIDEO,
-          resourceIndex: i + 1,
-          sectionIndex: 1,
-        }
-        videoResources.push(videoResource)
+        const name = n.textContent ? n.textContent.trim() : UNKNOWN_VIDEO_NAME
+        videoResources.push(createVideoResource(n.href, "", name, i + 1))
       })
     }
   } catch (err) {
@@ -116,7 +132,7 @@ async function getVideoResourceSrc(
   return new Promise<string>((resolve, reject) => {
     const videoNode = videoNodes.find((n) => n.href === videoResource.href)
     if (videoNode) {
-      videoNode?.click()
+      videoNode.click()
       const openedAt = Date.now()
 
       function attemptSrcParsing() {
@@ -178,16 +194,9 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
       const isListOfVideos = videoNodes.length > 0
       if (!isListOfVideos) {
         // A single video is being diplayed
-        await chrome.runtime.sendMessage({
-          command: COMMANDS.DOWNLOAD,
-          diagnostics: getMoodleDiagnostics(document),
-          id,
-          courseLink: "",
-          courseName,
-          courseShortcut: "",
-          resources: videoResources,
-          options,
-        } satisfies DownloadMessage)
+        await chrome.runtime.sendMessage(
+          createDownloadMessage(id, courseName, videoResources, options)
+        )
       } else {
         // A list of videos is being displayed
         const downloadVideoResources: VideoServiceResource[] = []
@@ -221,16 +230,9 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
           }
         }
 
-        chrome.runtime.sendMessage({
-          command: COMMANDS.DOWNLOAD,
-          diagnostics: getMoodleDiagnostics(document),
-          id,
-          courseLink: "",
-          courseName,
-          courseShortcut: "",
-          resources: downloadVideoResources,
-          options,
-        } satisfies DownloadMessage)
+        chrome.runtime.sendMessage(
+          createDownloadMessage(id, courseName, downloadVideoResources, options)
+        )
       }
     } catch (err) {
       logger.error(err)

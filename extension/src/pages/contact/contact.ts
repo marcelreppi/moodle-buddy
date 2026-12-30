@@ -1,6 +1,7 @@
 import { COMMANDS } from "@shared/constants"
 import { isBrowserIdAllowed } from "@shared/firefoxDataConsent"
 import { ExtensionOptions, ExtensionStorage, FeedbackMessage } from "types"
+import { showExtensionVersion } from "../extensionVersion"
 
 const NOT_SENT = "not sent"
 
@@ -40,7 +41,4 @@ document.querySelector("#form-button")?.addEventListener("click", async () => {
   }
 })
 
-const versionSpan = document.querySelector<HTMLSpanElement>("#version")
-if (versionSpan) {
-  versionSpan.textContent = `(v. ${chrome.runtime.getManifest().version})`
-}
+showExtensionVersion()

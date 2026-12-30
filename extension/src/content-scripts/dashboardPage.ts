@@ -7,9 +7,9 @@ import {
   SupportedPage,
   ScanInProgressMessage,
   ExtensionStorage,
-  DownloadProgressMessage,
   DashboardUpdateCourseMessage,
   DashboardCourseData,
+  Resource,
 } from "types"
 import { checkForMoodle, parseCourseLink } from "@shared/parser"
 import {
@@ -35,7 +35,6 @@ let scanTotal = 0
 let scanCompleted = 0
 let courses: CoursePage[] = []
 let lastOverviewSettings = ""
-let downloadState: Record<string, DownloadProgressMessage> = {}
 
 function getSerializedOverviewSettings(): string {
   const settingsDiv: HTMLElement | null = document.querySelector("[data-region='courses-view']")
@@ -47,7 +46,7 @@ function getSerializedOverviewSettings(): string {
 }
 
 function hasHiddenParent(element: HTMLElement): boolean {
-  if (element === null || element.tagName === "HTML") return false
+  if (element.tagName === "HTML") return false
   if (getComputedStyle(element).display === "none" || element.hidden) return true
   return element.parentElement !== null && hasHiddenParent(element.parentElement)
 }
@@ -217,6 +216,13 @@ function getCourseByLink(link: string): CoursePage {
   return course
 }
 
+async function markAsSeenAndRescan(course: CoursePage, downloadedResources?: Resource[]) {
+  await course.updateStoredResources(downloadedResources)
+  await course.updateStoredActivities()
+  await course.scan()
+  updateIconFromCourses(courses)
+}
+
 chrome.runtime.onMessage.addListener(async (message: Message) => {
   const { command } = message
   if (command === COMMANDS.INIT_SCAN) {
@@ -230,13 +236,6 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
     if (scanInProgress) {
       sendScanProgress()
     } else {
-      if (error) {
-        chrome.runtime.sendMessage({
-          command: COMMANDS.ERROR_VIEW,
-        } satisfies Message)
-        return
-      }
-
       const currentOverviewSettings = getSerializedOverviewSettings()
 
       if (currentOverviewSettings !== lastOverviewSettings) {
@@ -264,11 +263,7 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
       return
     }
 
-    // Update course
-    await course.updateStoredResources()
-    await course.updateStoredActivities()
-    await course.scan()
-    updateIconFromCourses(courses)
+    await markAsSeenAndRescan(course)
   }
 
   if (command === COMMANDS.DASHBOARD_DOWNLOAD_NEW) {
@@ -290,11 +285,7 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
       options,
     } satisfies DownloadMessage)
 
-    // Update course
-    await course.updateStoredResources(downloadNodes)
-    await course.updateStoredActivities()
-    await course.scan()
-    updateIconFromCourses(courses)
+    await markAsSeenAndRescan(course, downloadNodes)
 
     sendCourseUpdate(course)
   }
@@ -321,10 +312,7 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
       options,
     } satisfies DownloadMessage)
 
-    await course.updateStoredResources(course.resources)
-    await course.updateStoredActivities()
-    await course.scan()
-    updateIconFromCourses(courses)
+    await markAsSeenAndRescan(course, course.resources)
 
     // The downloaded files are not new any more. The card of the course has to learn that too.
     sendCourseUpdate(course)

@@ -5,8 +5,6 @@ import CoursePage from "../models/CoursePage"
 import SectionPage from "../models/SectionPage"
 import { initMoodlePage } from "./shared"
 
-// chrome.storage.local.clear()
-
 async function initCoursePage() {
   const options = await loadOptions()
   const url = new URL(location.href)

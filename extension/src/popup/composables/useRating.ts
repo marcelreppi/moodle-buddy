@@ -35,7 +35,7 @@ export default function useRating(): UseRatingComposable {
   })
 
   const { openRatingPage } = useNavigation()
-  const onRateClick = async () => {
+  const onRateClick = () => {
     if (!activeTab.value?.id) return
 
     chrome.tabs.sendMessage(activeTab.value.id, {
@@ -44,7 +44,7 @@ export default function useRating(): UseRatingComposable {
     openRatingPage()
   }
 
-  const onAvoidRateClick = async () => {
+  const onAvoidRateClick = () => {
     if (!activeTab.value?.id) return
 
     chrome.tabs.sendMessage(activeTab.value.id, {

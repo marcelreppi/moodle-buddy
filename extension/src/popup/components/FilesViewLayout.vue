@@ -26,7 +26,6 @@
         <hr />
       </div>
 
-      <!-- Resource/Activity Overview -->
       <div class="flex flex-col items-center pt-3 text-center">
         <span>
           There
@@ -104,7 +103,6 @@
         </div>
       </div>
 
-      <!-- Resource Selection -->
       <selection-tab class="w-5/6" :tabs="selectionTabs">
         <template #simple>
           <div class="flex flex-col items-center">
@@ -223,7 +221,7 @@ import {
   Message,
   Resource,
 } from "@types"
-import { activeTab, options, onlyNewResources } from "../state"
+import { options, onlyNewResources, sendToActiveTab } from "../state"
 import { toMessagePayload } from "../messagePayload"
 import { replaceFilesWithFolderArchives } from "@shared/folderArchive"
 import { COMMANDS } from "@shared/constants"
@@ -249,7 +247,6 @@ const emit = defineEmits<{
 
 const loading = ref(true)
 
-// Options
 const showDownloadOptions = options.value?.showDownloadOptions
 const useMoodleFileName = options.value?.useMoodleFileName
 const prependCourseNameToFileName = ref(options.value?.prependCourseNameToFileName)
@@ -259,7 +256,6 @@ const prependSectionIndexToFileName = ref(options.value?.prependSectionIndexToFi
 const prependSectionIndexToFolderName = ref(options.value?.prependSectionIndexToFolderName)
 const prependFileIndexToFileName = ref(options.value?.prependFileIndexToFileName)
 
-// Resource data
 const resources = computed(() =>
   props.resources.filter((r) => isFile(r) || isFolder(r) || isVideoServiceVideo(r))
 )
@@ -295,25 +291,20 @@ const showResourceChanges = computed(
   () => showNewOrUpdatedResourceInfo.value || showReappearedResourceInfo.value
 )
 
-// Activity data
 const newActivities = computed(() => props.activities?.filter((n) => n.isNew) ?? [])
 const showNewActivityInfo = computed(() => newActivities.value.length > 0)
 const reappearedActivities = computed(() => props.activities?.filter((a) => a.isReappeared) ?? [])
 const showReappearedActivityInfo = computed(() => reappearedActivities.value.length > 0)
 
-// Mark as seen
 const onMarkAsSeenClick = () => {
   onlyNewResources.value = false
   emit("mark-as-seen")
 
-  if (activeTab.value?.id) {
-    chrome.tabs.sendMessage(activeTab.value.id, {
-      command: COMMANDS.MARK_AS_SEEN,
-    } satisfies Message)
-  }
+  sendToActiveTab({
+    command: COMMANDS.MARK_AS_SEEN,
+  } satisfies Message)
 }
 
-// Selection Tab
 const selectionTabs = [
   {
     id: "simple",
@@ -325,7 +316,6 @@ const selectionTabs = [
   },
 ]
 
-// Detail overlay
 const showDetails = ref(false)
 const showDetailResources = ref<Resource[]>([])
 
@@ -347,7 +337,6 @@ const toggleDetails = (onlyNew = false) => {
   }
 }
 
-// Download functionality
 const downloadInProgress = ref(false)
 // Stays after the download has ended, because the progress is only shown for a moment
 const loginRequired = ref(false)
@@ -363,9 +352,9 @@ const onDownloadCancel = () => {
     command: COMMANDS.CANCEL_DOWNLOAD,
     courseLink: props.courseLink,
   } satisfies CancelDownloadMessage)
-  if (props.view === "videoservice" && activeTab.value?.id) {
+  if (props.view === "videoservice") {
     // The page opens one video after the other before the download starts
-    chrome.tabs.sendMessage(activeTab.value.id, {
+    sendToActiveTab({
       command: COMMANDS.CANCEL_DOWNLOAD,
       courseLink: props.courseLink,
     } satisfies CancelDownloadMessage)
@@ -393,30 +382,28 @@ const onDownload = () => {
 
   emit("download", selectedResources.value)
 
-  if (activeTab.value?.id) {
-    chrome.tabs.sendMessage(activeTab.value.id, {
-      command: COMMANDS.COURSE_CRAWL,
-      selectedResources: toMessagePayload(selectedResources.value),
-      options: {
-        useMoodleFileName: useMoodleFileName ?? defaultExtensionOptions.useMoodleFileName,
-        prependCourseNameToFileName:
-          prependCourseNameToFileName.value ?? defaultExtensionOptions.prependCourseNameToFileName,
-        prependCourseShortcutToFileName:
-          prependCourseShortcutToFileName.value ??
-          defaultExtensionOptions.prependCourseShortcutToFileName,
-        prependSectionToFileName:
-          prependSectionToFileName.value ?? defaultExtensionOptions.prependSectionToFileName,
-        prependSectionIndexToFileName:
-          prependSectionIndexToFileName.value ??
-          defaultExtensionOptions.prependSectionIndexToFileName,
-        prependSectionIndexToFolderName:
-          prependSectionIndexToFolderName.value ??
-          defaultExtensionOptions.prependSectionIndexToFolderName,
-        prependFileIndexToFileName:
-          prependFileIndexToFileName.value ?? defaultExtensionOptions.prependFileIndexToFileName,
-      },
-    } satisfies CourseCrawlMessage)
-  }
+  sendToActiveTab({
+    command: COMMANDS.COURSE_CRAWL,
+    selectedResources: toMessagePayload(selectedResources.value),
+    options: {
+      useMoodleFileName: useMoodleFileName ?? defaultExtensionOptions.useMoodleFileName,
+      prependCourseNameToFileName:
+        prependCourseNameToFileName.value ?? defaultExtensionOptions.prependCourseNameToFileName,
+      prependCourseShortcutToFileName:
+        prependCourseShortcutToFileName.value ??
+        defaultExtensionOptions.prependCourseShortcutToFileName,
+      prependSectionToFileName:
+        prependSectionToFileName.value ?? defaultExtensionOptions.prependSectionToFileName,
+      prependSectionIndexToFileName:
+        prependSectionIndexToFileName.value ??
+        defaultExtensionOptions.prependSectionIndexToFileName,
+      prependSectionIndexToFolderName:
+        prependSectionIndexToFolderName.value ??
+        defaultExtensionOptions.prependSectionIndexToFolderName,
+      prependFileIndexToFileName:
+        prependFileIndexToFileName.value ?? defaultExtensionOptions.prependFileIndexToFileName,
+    },
+  } satisfies CourseCrawlMessage)
 }
 
 chrome.runtime.onMessage.addListener(async (message: Message, sender) => {
@@ -455,13 +442,3 @@ watch(progressBar, (mountedProgressBar) => {
   mountedProgressBar?.setProgress(resourcesToDownload.value.length)
 })
 </script>
-
-<style scoped>
-.tab {
-  @apply flex justify-center items-center border-b-[3px] border-gray-300 hover:cursor-pointer text-sm text-gray-600 pb-1.5;
-}
-
-.active-tab {
-  @apply border-mb-red text-black;
-}
-</style>

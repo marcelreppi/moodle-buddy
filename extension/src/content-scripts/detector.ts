@@ -101,7 +101,7 @@ const dashboardPathRegex = /\/my(\/|\/index\.php|\/courses\.php)?$/i
  * one. The address is only used for pages without such an id and for pages that are not part
  * of Moodle itself, such as the course overview of a plugin under /local/mycourses.
  */
-export function getSupportedPage(href = location.href, bodyId = ""): SupportedPage | undefined {
+export function getSupportedPage(href: string, bodyId = ""): SupportedPage | undefined {
   const addressWithoutQuery = href.split(/[?#]/)[0]
   const declaredPage = getPageFromBodyId(bodyId)
   if (declaredPage !== undefined) {

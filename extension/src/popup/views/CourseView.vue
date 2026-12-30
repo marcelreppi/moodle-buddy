@@ -10,15 +10,11 @@
     <template #simple-selection>
       <label>
         <input v-model="downloadFiles" type="checkbox" :disabled="disableFilesCb" />
-        <span class="ml-1">
-          {{ onlyNewResources ? nNewFiles + nUpdatedFiles : nFiles }} file(s) (PDF, etc.)
-        </span>
+        <span class="ml-1">{{ nSelectableFiles }} file(s) (PDF, etc.)</span>
       </label>
       <label>
         <input v-model="downloadFolders" type="checkbox" :disabled="disableFoldersCb" />
-        <span class="ml-1">
-          {{ onlyNewResources ? nNewFolders + nUpdatedFolders : nFolders }} folder(s)
-        </span>
+        <span class="ml-1">{{ nSelectableFolders }} folder(s)</span>
       </label>
     </template>
 
@@ -35,7 +31,7 @@ import { isFile, isFolder } from "@shared/resourceHelpers"
 import { Resource, Activity, Message, PageScanResultMessage } from "@types"
 import FilesViewLayout from "../components/FilesViewLayout.vue"
 import DetailedResourceSelection from "../components/DetailedResourceSelection.vue"
-import { options, activeTab, currentSelectionTab, onlyNewResources } from "../state"
+import { options, currentSelectionTab, onlyNewResources, sendToActiveTab } from "../state"
 import { COMMANDS } from "@shared/constants"
 import { isFromOtherTab } from "../messageSender"
 
@@ -61,44 +57,34 @@ const nNewOrReappearedActivities = computed(
 // Checkboxes
 const downloadFiles = ref(false)
 const downloadFolders = ref(false)
-const disableFilesCb = computed(() => {
+const nSelectableFiles = computed(() => {
   if (onlyNewResources.value) {
-    return nNewFiles.value + nUpdatedFiles.value === 0
+    return nNewFiles.value + nUpdatedFiles.value
   }
-  return nFiles.value === 0
+  return nFiles.value
 })
-const disableFoldersCb = computed(() => {
+const nSelectableFolders = computed(() => {
   if (onlyNewResources.value) {
-    return nNewFolders.value + nUpdatedFolders.value === 0
+    return nNewFolders.value + nUpdatedFolders.value
   }
-  return nFolders.value === 0
+  return nFolders.value
 })
+const disableFilesCb = computed(() => nSelectableFiles.value === 0)
+const disableFoldersCb = computed(() => nSelectableFolders.value === 0)
 const setCheckboxState = () => {
-  if (onlyNewResources.value) {
-    downloadFiles.value = nNewFiles.value + nUpdatedFiles.value !== 0
-    downloadFolders.value = nNewFolders.value + nUpdatedFolders.value !== 0
-  } else {
-    downloadFiles.value = nFiles.value !== 0
-    downloadFolders.value = nFolders.value !== 0
-  }
+  downloadFiles.value = !disableFilesCb.value
+  downloadFolders.value = !disableFoldersCb.value
 }
-const setFilesSelected = () =>
-  resources.value.filter(isFile).forEach((r) => {
+const setSelected = (isOfType: (resource: Resource) => boolean, isChecked: boolean) =>
+  resources.value.filter(isOfType).forEach((r) => {
     if (onlyNewResources.value) {
-      r.selected = downloadFiles.value && (r.isNew || r.isUpdated)
+      r.selected = isChecked && (r.isNew || r.isUpdated)
     } else {
-      r.selected = downloadFiles.value
+      r.selected = isChecked
     }
   })
-
-const setFoldersSelected = () =>
-  resources.value.filter(isFolder).forEach((r) => {
-    if (onlyNewResources.value) {
-      r.selected = downloadFolders.value && (r.isNew || r.isUpdated)
-    } else {
-      r.selected = downloadFolders.value
-    }
-  })
+const setFilesSelected = () => setSelected(isFile, downloadFiles.value)
+const setFoldersSelected = () => setSelected(isFolder, downloadFolders.value)
 // The filter only hides resources in the detailed selection. What stays listed stays selected.
 const deselectHiddenResources = () => {
   if (!onlyNewResources.value) return
@@ -168,11 +154,9 @@ chrome.runtime.onMessage.addListener(async (message: Message, sender) => {
     }
 
     if (nNewOrReappearedActivities.value > 0) {
-      if (activeTab.value?.id) {
-        chrome.tabs.sendMessage(activeTab.value.id, {
-          command: COMMANDS.UPDATE_ACTIVITIES,
-        } satisfies Message)
-      }
+      sendToActiveTab({
+        command: COMMANDS.UPDATE_ACTIVITIES,
+      } satisfies Message)
     }
 
     setCheckboxState()
@@ -181,9 +165,7 @@ chrome.runtime.onMessage.addListener(async (message: Message, sender) => {
   }
 })
 
-if (activeTab.value?.id) {
-  chrome.tabs.sendMessage(activeTab.value.id, {
-    command: COMMANDS.INIT_SCAN,
-  } satisfies Message)
-}
+sendToActiveTab({
+  command: COMMANDS.INIT_SCAN,
+} satisfies Message)
 </script>

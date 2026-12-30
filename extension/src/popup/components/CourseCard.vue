@@ -3,9 +3,7 @@
     <div class="flex items-start justify-between">
       <div>
         {{ course.name }}
-        <div v-if="hasUpdates" class="inline-block w-1.5 h-1.5 mb-2 rounded-full bg-mb-red">
-          <!-- Dot -->
-        </div>
+        <div v-if="hasUpdates" class="inline-block w-1.5 h-1.5 mb-2 rounded-full bg-mb-red" />
         <button
           ref="downloadCourseButton"
           v-if="!isDownloadInProgress"
@@ -68,7 +66,6 @@
         </div>
         <div class="flex items-center ml-1 mt-0.5" @click="onDetailClick">
           <div
-            ref="arrow"
             class="transition-all mr-1.5 -ml-1 w-1.5 h-1.5 border-t-2 border-black border-r-2 transform"
             :class="showDetails ? 'rotate-[135deg] -mt-0.5' : 'rotate-45'"
           />
@@ -116,14 +113,12 @@ import {
 import { sendEvent } from "@shared/helpers"
 import { isFile, isFolder, isActivity } from "@shared/resourceHelpers"
 import useNavigation from "../composables/useNavigation"
-import { activeTab, options } from "../state"
-import ArrowTopRightOnSquareIcon from "@heroicons/vue/24/outline/ArrowTopRightOnSquareIcon"
-import CheckIcon from "@heroicons/vue/24/outline/CheckIcon"
+import { options, sendToActiveTab } from "../state"
 import type { DownloadFailure } from "@shared/downloadFailure"
 import DownloadFailures from "./DownloadFailures.vue"
 import ProgressBar from "./ProgressBar.vue"
 import { COMMANDS } from "@shared/constants"
-import { ArrowDownTrayIcon } from "@heroicons/vue/24/outline"
+import { ArrowDownTrayIcon, ArrowTopRightOnSquareIcon, CheckIcon } from "@heroicons/vue/24/outline"
 
 const downloadCourseButton = ref()
 useTippy(downloadCourseButton, { content: "Download course" })
@@ -218,24 +213,20 @@ function onDownloadCourse() {
   sendEvent("dashboard-download-course-full", true, {
     numberOfFiles: props.course.resources.length,
   })
-  if (activeTab.value?.id) {
-    chrome.tabs.sendMessage(activeTab.value.id, {
-      command: COMMANDS.DASHBOARD_DOWNLOAD_COURSE,
-      link: props.course.link,
-    } satisfies DashboardDownloadCourseMessage)
-  }
+  sendToActiveTab({
+    command: COMMANDS.DASHBOARD_DOWNLOAD_COURSE,
+    link: props.course.link,
+  } satisfies DashboardDownloadCourseMessage)
 }
 
 const onDownloadNewClick = (e: Event) => {
   sendEvent("download-dashboard-page", true, { numberOfFiles: downloadCount.value })
   const target = e.target as HTMLButtonElement
   target.disabled = true
-  if (activeTab.value?.id) {
-    chrome.tabs.sendMessage(activeTab.value.id, {
-      command: COMMANDS.DASHBOARD_DOWNLOAD_NEW,
-      link: props.course.link,
-    } satisfies DashboardDownloadCourseMessage)
-  }
+  sendToActiveTab({
+    command: COMMANDS.DASHBOARD_DOWNLOAD_NEW,
+    link: props.course.link,
+  } satisfies DashboardDownloadCourseMessage)
 }
 
 const onMarkAsSeenClick = () => {
@@ -251,12 +242,10 @@ const onMarkAsSeenClick = () => {
     activity.isReappeared = false
   })
 
-  if (activeTab.value?.id) {
-    chrome.tabs.sendMessage(activeTab.value.id, {
-      command: COMMANDS.MARK_AS_SEEN,
-      link: props.course.link,
-    } satisfies MarkAsSeenMessage)
-  }
+  sendToActiveTab({
+    command: COMMANDS.MARK_AS_SEEN,
+    link: props.course.link,
+  } satisfies MarkAsSeenMessage)
 
   emit("mark-as-seen")
 }
@@ -277,5 +266,3 @@ onMounted(() => {
   }
 })
 </script>
-
-<style></style>
