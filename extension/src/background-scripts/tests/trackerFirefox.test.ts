@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import defaultExtensionOptions from "@shared/defaultExtensionOptions"
 import { USAGE_DATA_CHOICE, UsageDataChoice } from "@shared/firefoxDataConsent"
 import { ExtensionOptions } from "types"
+import { settle } from "../../../test/settle"
 
 // Development builds never send pages, so the tracker has to be loaded as in production
 vi.stubEnv("NODE_ENV", "production")
@@ -57,12 +58,6 @@ async function sendEverything() {
   await sendFeedback({ subject: "Hello", content: "E-Mail: student@example.edu" })
   await sendLog({ errorMessage: "Invalid filename", url: pageUrl })
   await settle()
-}
-
-async function settle() {
-  for (let i = 0; i < 5; i++) {
-    await new Promise((resolve) => setTimeout(resolve, 0))
-  }
 }
 
 function sentRequests() {

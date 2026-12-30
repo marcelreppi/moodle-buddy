@@ -194,9 +194,4 @@ export async function expectFileNames(
   expect(downloadedFileNames()).toEqual(expected)
 }
 
-/** Resolves once every queued microtask and timer-free continuation has run. */
-export async function settle() {
-  for (let i = 0; i < 20; i++) {
-    await new Promise((resolve) => setTimeout(resolve, 0))
-  }
-}
+export { settle } from "./settle"

@@ -1,15 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import defaultExtensionOptions from "@shared/defaultExtensionOptions"
+import { settle } from "../../../test/settle"
 
 // The shared test setup replaces the tracker, here the real one is tested
 const { sendLog } = await vi.importActual<typeof import("../tracker")>("../tracker")
-
-async function settle() {
-  for (let i = 0; i < 5; i++) {
-    await new Promise((resolve) => setTimeout(resolve, 0))
-  }
-}
 
 describe("sendLog", () => {
   beforeEach(() => {
