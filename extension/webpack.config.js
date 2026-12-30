@@ -1,16 +1,13 @@
-/* eslint-disable @typescript-eslint/no-var-requires */
-const { join } = require("path")
+const { join, resolve } = require("path")
 const webpack = require("webpack")
 const CopyPlugin = require("copy-webpack-plugin")
 const { VueLoaderPlugin } = require("vue-loader")
-const TerserPlugin = require("terser-webpack-plugin")
 const Dotenv = require("dotenv-webpack")
 const CreateFileWebpack = require("create-file-webpack")
 
 const { renderUpdatePage, UPDATE_PAGE } = require("./scripts/release/update-page")
 const { IS_PROD } = require("./scripts/utils")
 const getManifest = require("./src/manifest")
-const path = require("path")
 
 // The end-to-end test build is a production build written to its own directory. It reads
 // .env.e2e instead of .env, so it cannot pick up the real backend URL; tracking goes to a host
@@ -37,6 +34,8 @@ function getBuildDirectory() {
 
 const BUILD_DIR = join(__dirname, getBuildDirectory())
 
+const SCREENSHOTS_SHOWN_ON_EXTENSION_PAGES = ["coursepage.png", "dashboardpage.png"]
+
 console.log(`Webpack is in ${process.env.NODE_ENV || "development"} mode`)
 
 const entries = {
@@ -59,9 +58,6 @@ addExtensionEntry("content-scripts/folderPage.ts")
 addExtensionEntry("content-scripts/dashboardPage.ts")
 addExtensionEntry("content-scripts/videoservicePage.ts")
 
-// addExtensionEntry("background-scripts/downloader.ts")
-// addExtensionEntry("background-scripts/extensionListener.ts")
-// addExtensionEntry("background-scripts/backgroundScanner.ts")
 addExtensionEntry("background-scripts/index.ts", "background")
 
 addExtensionEntry("pages/consent/consent.ts")
@@ -116,9 +112,9 @@ module.exports = {
       vue: "@vue/runtime-dom",
       canvas: "./canvas-shim.cjs",
       perf_hooks: false,
-      "@shared": path.resolve(__dirname, "src", "shared"),
-      "@types": path.resolve(__dirname, "src", "types"),
-      "@": path.resolve(__dirname, "src"),
+      "@shared": resolve(__dirname, "src", "shared"),
+      "@types": resolve(__dirname, "src", "types"),
+      "@": resolve(__dirname, "src"),
     },
     extensions: [".js", ".ts", ".vue", ".json"],
   },
@@ -138,7 +134,10 @@ module.exports = {
           transform: (content) => renderUpdatePage(content.toString()),
         },
         { from: "./src/icons", to: "./icons" },
-        { from: "../screenshots", to: "./screenshots" },
+        ...SCREENSHOTS_SHOWN_ON_EXTENSION_PAGES.map((screenshot) => ({
+          from: `../screenshots/${screenshot}`,
+          to: `./screenshots/${screenshot}`,
+        })),
       ],
     }),
     new Dotenv({
@@ -160,6 +159,5 @@ module.exports = {
   performance: { hints: false },
   optimization: {
     minimize: false,
-    minimizer: [new TerserPlugin()],
   },
 }

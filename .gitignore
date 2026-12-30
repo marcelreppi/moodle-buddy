@@ -1,16 +1,11 @@
 node_modules
 .cache
 build
-text
 .vscode
 .idea
 .npmrc
-mariadb
 /.agents
 .DS_Store
-
-test/**
-!test/index.js
 
 *.rest
 *.zip
