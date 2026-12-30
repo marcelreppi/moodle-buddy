@@ -137,9 +137,6 @@ interface RunningDownload {
 }
 
 const HTTP_REASON_PREFIX = "HTTP "
-type HttpStatusReason = `${typeof HTTP_REASON_PREFIX}${number}`
-type UnresolvedFileReason = NoFileReason | HttpStatusReason
-
 const HTTP_STATUS = {
   UNAUTHORIZED: 401,
   FORBIDDEN: 403,
@@ -148,17 +145,6 @@ const HTTP_STATUS = {
 } as const
 const NOT_FOUND_STATUSES: number[] = [HTTP_STATUS.NOT_FOUND, HTTP_STATUS.GONE]
 const ACCESS_DENIED_STATUSES: number[] = [HTTP_STATUS.UNAUTHORIZED, HTTP_STATUS.FORBIDDEN]
-
-function getHttpStatusReason(status: number): HttpStatusReason {
-  return `${HTTP_REASON_PREFIX}${status}`
-}
-
-function getHttpStatus(reason: UnresolvedFileReason): number | undefined {
-  if (!reason.startsWith(HTTP_REASON_PREFIX)) {
-    return undefined
-  }
-  return Number(reason.slice(HTTP_REASON_PREFIX.length))
-}
 
 function getHttpFailureReason(status: number): DownloadFailureReason {
   if (NOT_FOUND_STATUSES.includes(status)) {
@@ -172,19 +158,11 @@ function getHttpFailureReason(status: number): DownloadFailureReason {
 
 // A file or folder of Moodle only leads to a page of another website when the student has to log
 // in there (single sign-on)
-const LOGIN_REASONS: UnresolvedFileReason[] = [
-  NO_FILE_REASON.LOGIN_PAGE,
-  NO_FILE_REASON.EXTERNAL_PAGE,
-]
+const LOGIN_REASONS: NoFileReason[] = [NO_FILE_REASON.LOGIN_PAGE, NO_FILE_REASON.EXTERNAL_PAGE]
 
-function getResolutionFailureReason(reason: UnresolvedFileReason): DownloadFailureReason {
+function getResolutionFailureReason(reason: NoFileReason): DownloadFailureReason {
   if (LOGIN_REASONS.includes(reason)) {
     return DOWNLOAD_FAILURE.LOGIN_REQUIRED
-  }
-
-  const httpStatus = getHttpStatus(reason)
-  if (httpStatus !== undefined) {
-    return getHttpFailureReason(httpStatus)
   }
 
   return DOWNLOAD_FAILURE.WEB_PAGE
@@ -211,12 +189,20 @@ interface ResolvedFile {
 
 // A file request did not lead to a file
 class UnresolvedFileError extends Error {
-  readonly reason: UnresolvedFileReason
+  readonly failureReason: DownloadFailureReason
 
-  constructor(reason: UnresolvedFileReason) {
-    super(`Could not resolve file: ${reason}`)
-    this.reason = reason
+  constructor(failureReason: DownloadFailureReason, description: string) {
+    super(`Could not resolve file: ${description}`)
+    this.failureReason = failureReason
   }
+}
+
+function createNoFileError(reason: NoFileReason): UnresolvedFileError {
+  return new UnresolvedFileError(getResolutionFailureReason(reason), reason)
+}
+
+function createHttpStatusError(status: number): UnresolvedFileError {
+  return new UnresolvedFileError(getHttpFailureReason(status), `${HTTP_REASON_PREFIX}${status}`)
 }
 
 // The browsers do not accept the same file names
@@ -455,7 +441,7 @@ export class Downloader {
 
   private getFailureReason(err: unknown, fileName?: string): DownloadFailureReason {
     if (err instanceof UnresolvedFileError) {
-      return getResolutionFailureReason(err.reason)
+      return err.failureReason
     }
 
     const hasFileName = fileName !== undefined && fileName !== ""
@@ -791,14 +777,14 @@ export class Downloader {
     }
 
     if (!res.ok) {
-      throw new UnresolvedFileError(getHttpStatusReason(res.status))
+      throw createHttpStatusError(res.status)
     }
 
     // Sometimes (e.g. for images) Moodle returns HTML with the file embedded
     const link = this.findFileOnPage(await res.text(), url, resource)
     if (link === undefined) {
       if (resource.type === "url") return undefined
-      throw new UnresolvedFileError(NO_FILE_REASON.MOODLE_PAGE_WITHOUT_FILE)
+      throw createNoFileError(NO_FILE_REASON.MOODLE_PAGE_WITHOUT_FILE)
     }
 
     if (!link.isLinkTarget) {
@@ -819,7 +805,7 @@ export class Downloader {
     res.body?.cancel().catch(() => {})
 
     if (!res.ok) {
-      throw new UnresolvedFileError(getHttpStatusReason(res.status))
+      throw createHttpStatusError(res.status)
     }
 
     const header = res.headers.get(LAST_MODIFIED_HEADER)
@@ -837,7 +823,7 @@ export class Downloader {
       if (isLinkToWebPage) {
         return undefined
       }
-      throw new UnresolvedFileError(webPage)
+      throw createNoFileError(webPage)
     }
 
     // A file outside of Moodle, where the URL often does not contain the file name
@@ -915,13 +901,13 @@ export class Downloader {
     if (this.isCancelled) return
     // Any other page would pass as an empty folder or as a folder with files of something else
     if (!res.ok) {
-      throw new UnresolvedFileError(getHttpStatusReason(res.status))
+      throw createHttpStatusError(res.status)
     }
     const pageURL = res.url || href
     // Only the path, because a login page often holds the address of the folder as a parameter
     const isFolderPage = folderPagePathRegex.test(parseURL(pageURL)?.pathname ?? "")
     if (!isFolderPage) {
-      throw new UnresolvedFileError(getWebPageKind(pageURL, href))
+      throw createNoFileError(getWebPageKind(pageURL, href))
     }
     const { document } = parseHTML(body)
 
