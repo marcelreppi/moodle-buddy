@@ -69,12 +69,3 @@ body {
   color: #8f8f8f;
   margin-bottom: 10px;
 }
-
-.footer-right-section {
-  display: flex;
-  align-items: center;
-}
-
-.version {
-  margin-right: 5px;
-}

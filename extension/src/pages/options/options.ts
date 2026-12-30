@@ -136,8 +136,7 @@ async function save(e: Event) {
 function checkURL(e: Event) {
   const target = e.target as HTMLInputElement
   const inputURL = target.value
-  const invalidURLHint: HTMLDivElement | null =
-    document.querySelector<HTMLDivElement>("#invalid-url")
+  const invalidURLHint = document.querySelector<HTMLDivElement>("#invalid-url")
   if (invalidURLHint) {
     if (inputURL !== "" && !inputURL.match(validURLRegex)) {
       invalidURLHint.style.display = "block"
