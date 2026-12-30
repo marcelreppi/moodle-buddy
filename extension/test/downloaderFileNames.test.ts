@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { sendLog } from "../src/background-scripts/tracker"
-import type { ExtensionOptions, Resource } from "../src/types"
 import {
   MOODLE,
   chromeDownloadMock,
   downloadedFileNames,
+  expectFileNames,
   fileResource,
   folderResource,
   htmlPage,
@@ -28,17 +28,6 @@ function useBrowser(userAgent: string) {
 afterEach(() => {
   vi.stubGlobal("navigator", { userAgent: "Vitest" })
 })
-
-async function expectFileNames(
-  resources: Resource[],
-  options: Partial<ExtensionOptions>,
-  expected: string[],
-  course: { name?: string; shortcut?: string } = {}
-) {
-  startDownload(resources, options, course)
-  await waitForDownloads(expected.length)
-  expect(downloadedFileNames()).toEqual(expected)
-}
 
 describe("File names that the browser rejects", () => {
   const cases: [string, string, string][] = [
@@ -129,7 +118,7 @@ describe("Names that are too long", () => {
 
   it("keeps the extension of a long file name", async () => {
     await expectFileNames([pluginFile({ name: `${longName}.pdf` })], {}, [
-      `Physics/${`${longName}`.slice(0, 251)}.pdf`,
+      `Physics/${longName.slice(0, 251)}.pdf`,
     ])
   })
 

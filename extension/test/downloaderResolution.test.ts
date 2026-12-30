@@ -354,18 +354,15 @@ describe("Finding the file behind a Moodle file page", () => {
   })
 
   it("ignores a media element without a source address", async () => {
-    mockFetch({
-      [fileResource().href]: {
-        body: htmlPage(`<audio controls><source src="" /></audio>`),
+    await expectNoDownload(
+      fileResource(),
+      {
+        [fileResource().href]: {
+          body: htmlPage(`<audio controls><source src="" /></audio>`),
+        },
       },
-    })
-
-    startDownload([fileResource()])
-
-    await vi.waitFor(() => {
-      expect(lastProgress()).toMatchObject({ isDone: true, total: 0, errors: 1 })
-    })
-    expect(chromeDownloadMock).not.toHaveBeenCalled()
+      { errors: 1, reason: NO_FILE_REASON.MOODLE_PAGE_WITHOUT_FILE }
+    )
   })
 })
 
