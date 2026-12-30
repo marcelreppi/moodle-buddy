@@ -1,12 +1,6 @@
 name: Real Moodle E2E
 
-# Installs real Moodle sites, seeds them and runs the built extension against them in Chromium,
-# see "Against a real Moodle" in extension/e2e/README.md. It takes too long for every pull
-# request, so it runs once a week, on demand and for every release pull request.
-
 on:
-  schedule:
-    - cron: "47 4 * * 1"
   workflow_call:
   workflow_dispatch:
     inputs:
