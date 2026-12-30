@@ -12,6 +12,15 @@ function expectedGeneration(version: string) {
   return "5.0+"
 }
 
+const PAGES_OUTSIDE_A_COURSE = ["dashboard", "my-courses"]
+const WEEKS_COURSE_PAGE = "course-weeks"
+
+function expectedCourseFormat(pageName: string) {
+  if (PAGES_OUTSIDE_A_COURSE.includes(pageName)) return undefined
+  if (pageName === WEEKS_COURSE_PAGE) return "weeks"
+  return "topics"
+}
+
 for (const { id } of capturedVersions()) {
   for (const [theme, pages] of Object.entries(loadManifest(id).pages)) {
     for (const [name, page] of Object.entries(pages)) {
@@ -21,9 +30,7 @@ for (const { id } of capturedVersions()) {
         const diagnostics = getMoodleDiagnostics(document)
         expect(diagnostics.moodleGeneration).toBe(expectedGeneration(id))
         expect(diagnostics.moodleTheme).toBe(theme)
-        if (name.startsWith("course-")) {
-          expect(diagnostics.courseFormat).toBe(name === "course-weeks" ? "weeks" : "topics")
-        }
+        expect(diagnostics.courseFormat).toBe(expectedCourseFormat(name))
       })
     }
   }

@@ -46,12 +46,6 @@ export interface KnownIssue {
   fix: string
 }
 
-/** Version as a number that can be compared: "4.5" -> 405, "3.11" -> 311, "main" -> Infinity. */
-export function versionNumber(version: string): number {
-  const match = version.match(/^(\d+)\.(\d+)$/)
-  return match ? Number(match[1]) * 100 + Number(match[2]) : Infinity
-}
-
 export const knownIssues: KnownIssue[] = [
   {
     id: "file-type-generic-icon",

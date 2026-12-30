@@ -18,8 +18,6 @@ export const SITE_ORIGIN = "https://moodle.example.edu"
 const matrixDir = path.resolve(__dirname, "../../scripts/moodle-matrix")
 export const fixturesDir = path.join(__dirname, "fixtures")
 
-// --- Seed definition -----------------------------------------------------------------
-
 type Access = "hidden" | "restricted-shown" | "restricted-hidden" | "restriction-met"
 
 interface SeedFile {
@@ -69,8 +67,6 @@ interface SeedContent {
 export const content: SeedContent = JSON.parse(
   readFileSync(path.join(matrixDir, "seed/content.json"), "utf8")
 )
-
-// --- Manifest written by the seeder for one version ----------------------------------
 
 interface ManifestSection {
   key: string
@@ -147,8 +143,6 @@ export function loadPage(version: string, theme: string, page: string): string {
 export function loadEnrolledCourses(version: string): Array<Record<string, unknown>> {
   return JSON.parse(readFileSync(path.join(fixturesDir, version, "enrolled-courses.json"), "utf8"))
 }
-
-// --- Expected page content -------------------------------------------------------------
 
 export interface ExpectedItem {
   /** Key of the seeded module or file, for readable failure messages. */
@@ -359,7 +353,7 @@ export function expectedContent(
   return expected
 }
 
-/** Keys of the sections a student sees, optionally with the subsections nested in them. */
+/** Keys of the sections a student sees, with the subsections of every section that is shown. */
 export function visibleSectionKeys(manifest: Manifest, courseKey: SeedCourse["key"]): string[] {
   const hidden = content.sections.filter((s) => s.visible === false).map((s) => s.key)
   return manifest.courses[courseKey].sections
