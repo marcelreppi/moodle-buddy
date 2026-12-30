@@ -4,6 +4,7 @@ import { Downloader } from "../src/background-scripts/downloader"
 import defaultExtensionOptions from "../src/shared/defaultExtensionOptions"
 import { COMMANDS } from "../src/shared/constants"
 import type {
+  DownloadMessage,
   DownloadProgressMessage,
   ExtensionOptions,
   FileResource,
@@ -135,6 +136,29 @@ export function startDownload(
   )
 }
 
+// Registered once when the downloader module is loaded, before recorded calls are cleared
+export const onDownloadChanged = vi.mocked(chrome.downloads.onChanged.addListener).mock.calls[0][0]
+export const onMessage = vi.mocked(chrome.runtime.onMessage.addListener).mock
+  .calls[0][0] as unknown as (message: unknown) => Promise<void>
+
+type DownloadMessageOverrides = Pick<DownloadMessage, "id"> &
+  Partial<Pick<DownloadMessage, "courseLink" | "diagnostics">>
+
+export async function sendDownloadMessage(
+  resources: Resource[],
+  overrides: DownloadMessageOverrides
+) {
+  await onMessage({
+    command: COMMANDS.DOWNLOAD,
+    courseLink: COURSE_LINK,
+    courseName: "Physics",
+    courseShortcut: "PHY",
+    resources,
+    options: defaultExtensionOptions,
+    ...overrides,
+  } satisfies DownloadMessage)
+}
+
 export const chromeDownloadMock = vi.mocked(chrome.downloads.download)
 
 /** The file names handed to the browser, in call order. */
@@ -160,9 +184,15 @@ export async function waitForDownloads(n: number) {
   })
 }
 
-/** Resolves once every queued microtask and timer-free continuation has run. */
-export async function settle() {
-  for (let i = 0; i < 20; i++) {
-    await new Promise((resolve) => setTimeout(resolve, 0))
-  }
+export async function expectFileNames(
+  resources: Resource[],
+  options: Partial<ExtensionOptions>,
+  expected: string[],
+  course: { name?: string; shortcut?: string } = {}
+) {
+  startDownload(resources, options, course)
+  await waitForDownloads(expected.length)
+  expect(downloadedFileNames()).toEqual(expected)
 }
+
+export { settle } from "./settle"

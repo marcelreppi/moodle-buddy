@@ -1,10 +1,10 @@
-import { parseHTML } from "linkedom"
 import { describe, expect, it } from "vitest"
 
 import defaultExtensionOptions from "@shared/defaultExtensionOptions"
 import { ExtensionOptions } from "types"
 import FolderPage from "../FolderPage"
 import { createMemoryPageStorage } from "../../tracking/tests/memoryPageStorage"
+import { parseDocument } from "@shared/tests/parseDocument"
 
 const SITE = "https://moodle.example.edu"
 const FOLDER_LINK = `${SITE}/mod/folder/view.php?id=42`
@@ -43,7 +43,7 @@ function fileTree(fileLinks: string[]): string {
 }
 
 function folderDocument(mainRegion: string): Document {
-  const { document } = parseHTML(`
+  const document = parseDocument(`
     <html>
       <body id="${FOLDER_PAGE_BODY_ID}">
         <div id="region-main">
@@ -54,7 +54,7 @@ function folderDocument(mainRegion: string): Document {
       </body>
     </html>
   `)
-  return document as unknown as Document
+  return document
 }
 
 async function scanFolder(mainRegion: string, options: Partial<ExtensionOptions> = {}) {
@@ -253,12 +253,8 @@ describe("FolderPage", () => {
   })
 
   it("does not store anything for a page without a main region, such as a login page", async () => {
-    const { document } = parseHTML(`<html><body id="${FOLDER_PAGE_BODY_ID}"></body></html>`)
-    const folder = new FolderPage(
-      FOLDER_LINK,
-      document as unknown as Document,
-      defaultExtensionOptions
-    )
+    const document = parseDocument(`<html><body id="${FOLDER_PAGE_BODY_ID}"></body></html>`)
+    const folder = new FolderPage(FOLDER_LINK, document, defaultExtensionOptions)
     const storage = createMemoryPageStorage({ options: defaultExtensionOptions })
     await folder.scan(storage)
 

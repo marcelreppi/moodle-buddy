@@ -1,4 +1,3 @@
-import { parseHTML } from "linkedom"
 import { describe, expect, it } from "vitest"
 
 import CoursePage from "@/models/CoursePage"
@@ -14,6 +13,7 @@ import {
   startDownload,
   waitForDownloads,
 } from "./support"
+import { parseDocument } from "@shared/tests/parseDocument"
 
 describe("Last-Modified in downloaded file names", () => {
   const options = {
@@ -29,13 +29,13 @@ describe("Last-Modified in downloaded file names", () => {
   const updatedPath = "Physics/2026-03-04_10-06-08_Lecture.pdf"
 
   function createCourse() {
-    const { document } = parseHTML(
+    const document = parseDocument(
       htmlPage(`
       <li id="module-1" class="activity resource">
         <a href="${href}"><span class="instancename">Lecture</span></a>
       </li>`)
     )
-    return new CoursePage(COURSE_LINK, document as unknown as Document, options)
+    return new CoursePage(COURSE_LINK, document, options)
   }
 
   it.each([

@@ -3,7 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { COMMANDS } from "@shared/constants"
 import defaultExtensionOptions from "@shared/defaultExtensionOptions"
-import { Message } from "types"
+import { DashboardScanResultMessage, DashboardUpdateCourseMessage, Message } from "types"
+
+function isDashboardScanResult(
+  message: Message | undefined
+): message is DashboardScanResultMessage {
+  return message !== undefined && "courses" in message
+}
 
 const origin = "https://moodle.example.edu"
 const courseLinks = [1, 2].map((id) => `${origin}/course/view.php?id=${id}`)
@@ -186,13 +192,12 @@ describe("dashboard scan", () => {
         },
       },
     })
-    const payload = (messages: Message[], command: string) =>
-      (messages.find((message) => message.command === command) as any)?.[
-        command === COMMANDS.SCAN_RESULT ? "courses" : "course"
-      ]
-
-    const scanned = payload(await dashboard.openPopup(), COMMANDS.SCAN_RESULT)
-    expect(scanned[0].resources.map((r: { isNew: boolean }) => r.isNew)).toEqual([true])
+    const messagesOfScan = await dashboard.openPopup()
+    const scanResult = messagesOfScan.find((message) => message.command === COMMANDS.SCAN_RESULT)
+    if (!isDashboardScanResult(scanResult)) {
+      throw new Error("The first scan result does not list the dashboard courses")
+    }
+    expect(scanResult.courses[0].resources.map((r) => r.isNew)).toEqual([true])
 
     const messages = await dashboard.send({
       command: COMMANDS.DASHBOARD_DOWNLOAD_COURSE,
@@ -202,8 +207,11 @@ describe("dashboard scan", () => {
     expect(messages.find((message) => message.command === COMMANDS.DOWNLOAD)).toMatchObject({
       diagnostics: { courseFormat: "weeks" },
     })
-    const updated = payload(messages, COMMANDS.DASHBOARD_UPDATE_COURSE)
-    expect(updated.link).toBe(courseLinks[0])
-    expect(updated.resources.map((r: { isNew: boolean }) => r.isNew)).toEqual([false])
+    const update = messages.find(
+      (message): message is DashboardUpdateCourseMessage =>
+        message.command === COMMANDS.DASHBOARD_UPDATE_COURSE
+    )
+    expect(update?.course.link).toBe(courseLinks[0])
+    expect(update?.course.resources.map((r) => r.isNew)).toEqual([false])
   })
 })

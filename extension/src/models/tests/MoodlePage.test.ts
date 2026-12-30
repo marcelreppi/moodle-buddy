@@ -1,10 +1,9 @@
-import { parseHTML } from "linkedom"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import defaultExtensionOptions from "@shared/defaultExtensionOptions"
-import { ExtensionStorage } from "types"
 import MoodlePage from "../MoodlePage"
 import { createMemoryPageStorage } from "../../tracking/tests/memoryPageStorage"
+import { parseDocument } from "@shared/tests/parseDocument"
 
 class TestPage extends MoodlePage {
   readonly pageType = "course"
@@ -16,23 +15,9 @@ class CustomSectionPage extends TestPage {
   }
 }
 
-function createStorage(): ExtensionStorage {
-  return {
-    options: defaultExtensionOptions,
-    browserId: "test",
-    overviewCourseLinks: [],
-    nUpdates: 0,
-    userHasRated: false,
-    totalDownloadedFiles: 0,
-    rateHintLevel: 0,
-    courseData: {},
-    lastBackgroundScanMillis: 0,
-  }
-}
-
 describe("MoodlePage", () => {
   it("uses the overridable section-name parser for resources and activities", async () => {
-    const { document } = parseHTML(`
+    const document = parseDocument(`
       <html><body><main id="region-main">
         <li id="module-1" class="activity resource">
           <a href="https://moodle.example.edu/mod/resource/view.php?id=1">
@@ -48,11 +33,11 @@ describe("MoodlePage", () => {
     `)
     const page = new CustomSectionPage(
       "https://moodle.example.edu/course/view.php?id=42",
-      document as unknown as Document,
+      document,
       { ...defaultExtensionOptions }
     )
 
-    await page.scan(createMemoryPageStorage(createStorage()))
+    await page.scan(createMemoryPageStorage({ options: defaultExtensionOptions }))
 
     expect(page.resources[0].section).toBe("Overridden section")
     expect(page.activities[0].section).toBe("Overridden section")
@@ -63,7 +48,7 @@ describe("MoodlePage", () => {
     const folderFiles = `${origin}/pluginfile.php/27/mod_folder/content/0`
 
     it("lists its files once and names the ZIP file that contains them", async () => {
-      const { document } = parseHTML(`
+      const document = parseDocument(`
         <html><body><main id="region-main">
           <li id="module-13" class="activity folder modtype_folder">
             <div class="no-overflow">
@@ -85,11 +70,7 @@ describe("MoodlePage", () => {
         </main></body></html>
       `)
       const options = { ...defaultExtensionOptions, downloadFolderAsZip: true }
-      const page = new TestPage(
-        `${origin}/course/view.php?id=42`,
-        document as unknown as Document,
-        options
-      )
+      const page = new TestPage(`${origin}/course/view.php?id=42`, document, options)
 
       await page.scan(createMemoryPageStorage({ options }))
 
@@ -111,7 +92,7 @@ describe("MoodlePage", () => {
 
     it("names no ZIP file when an archive is no longer available", async () => {
       const file = `${folderFiles}/handout.pdf`
-      const { document } = parseHTML(`
+      const document = parseDocument(`
         <html><body><main id="region-main">
           <li id="module-13" class="activity folder modtype_folder">
             <span class="fp-filename">Inline handouts</span>
@@ -123,11 +104,7 @@ describe("MoodlePage", () => {
         </main></body></html>
       `)
       const options = { ...defaultExtensionOptions, downloadFolderAsZip: true }
-      const page = new TestPage(
-        `${origin}/course/view.php?id=42`,
-        document as unknown as Document,
-        options
-      )
+      const page = new TestPage(`${origin}/course/view.php?id=42`, document, options)
       const storage = createMemoryPageStorage({ options })
       await page.scan(storage)
       expect(page.resources.map((resource) => resource.folderArchiveURL)).toEqual([
@@ -142,7 +119,7 @@ describe("MoodlePage", () => {
     })
 
     it("keeps the subfolders of its files when it is not downloaded as a ZIP file", async () => {
-      const { document } = parseHTML(`
+      const document = parseDocument(`
         <html><body><main id="region-main">
           <li id="module-13" class="activity folder modtype_folder">
             <div class="foldertree">
@@ -154,11 +131,7 @@ describe("MoodlePage", () => {
         </main></body></html>
       `)
       const options = { ...defaultExtensionOptions, downloadFolderAsZip: false }
-      const page = new TestPage(
-        `${origin}/course/view.php?id=42`,
-        document as unknown as Document,
-        options
-      )
+      const page = new TestPage(`${origin}/course/view.php?id=42`, document, options)
 
       await page.scan(createMemoryPageStorage({ options }))
 
@@ -201,7 +174,7 @@ describe("MoodlePage", () => {
     `
 
     function courseDocument(folderTree: string): Document {
-      const { document } = parseHTML(`
+      const document = parseDocument(`
         <html><body><main id="region-main">
           <li id="section-1" aria-label="Week 1"><ul>
             <li id="module-13" class="activity folder modtype_folder">
@@ -214,7 +187,7 @@ describe("MoodlePage", () => {
           </ul></li>
         </main></body></html>
       `)
-      return document as unknown as Document
+      return document
     }
 
     it("lists the files that Moodle leaves out until the subfolder is opened", async () => {
@@ -340,13 +313,13 @@ describe("MoodlePage", () => {
     }
 
     async function scan(body: string, link = courseLink): Promise<MoodlePage> {
-      const { document } = parseHTML(
+      const document = parseDocument(
         `<html><body><main id="region-main">${body}</main></body></html>`
       )
-      const page = new TestPage(link, document as unknown as Document, {
+      const page = new TestPage(link, document, {
         ...defaultExtensionOptions,
       })
-      await page.scan(createMemoryPageStorage(createStorage()))
+      await page.scan(createMemoryPageStorage({ options: defaultExtensionOptions }))
       return page
     }
 
@@ -521,7 +494,7 @@ describe("MoodlePage", () => {
     const options = { ...defaultExtensionOptions, detectFileUpdates: true }
 
     function createPage(): MoodlePage {
-      const { document } = parseHTML(`
+      const document = parseDocument(`
         <html><body><main id="region-main">
           <li id="module-1" class="activity resource modtype_resource">
             <a href="${notes}"><span class="instancename">Notes</span></a>
@@ -534,7 +507,7 @@ describe("MoodlePage", () => {
           </li>
         </main></body></html>
       `)
-      return new TestPage(`${origin}/course/view.php?id=42`, document as unknown as Document, {
+      return new TestPage(`${origin}/course/view.php?id=42`, document, {
         ...options,
       })
     }

@@ -1,18 +1,16 @@
 import { describe, expect, it } from "vitest"
 
-import type { ExtensionOptions, Resource, VideoServiceResource } from "../src/types"
+import type { ExtensionOptions, VideoServiceResource } from "../src/types"
 import {
   MOODLE,
-  downloadedFileNames,
   downloadedURLs,
+  expectFileNames,
   fileResource,
   folderResource,
   htmlPage,
   mockFetch,
   pluginFile,
-  startDownload,
   urlResource,
-  waitForDownloads,
 } from "./support"
 
 // These tests pin the file names and folder structure for ordinary inputs. Users find already
@@ -20,17 +18,6 @@ import {
 
 // "No subfolders" on the options page
 const NO_SUBFOLDERS = "None"
-
-async function expectFileNames(
-  resources: Resource[],
-  options: Partial<ExtensionOptions>,
-  expected: string[],
-  course: { name?: string; shortcut?: string } = {}
-) {
-  startDownload(resources, options, course)
-  await waitForDownloads(expected.length)
-  expect(downloadedFileNames()).toEqual(expected)
-}
 
 describe("Download file names: naming options", () => {
   const resource = pluginFile({ lastModified: "2026-03-03T09:05:07" })

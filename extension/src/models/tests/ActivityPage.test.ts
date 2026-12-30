@@ -1,9 +1,9 @@
-import { parseHTML } from "linkedom"
 import { describe, expect, it } from "vitest"
 
 import defaultExtensionOptions from "@shared/defaultExtensionOptions"
 import ActivityPage from "../ActivityPage"
 import { createMemoryPageStorage } from "../../tracking/tests/memoryPageStorage"
+import { parseDocument } from "@shared/tests/parseDocument"
 
 const activityLink = "https://moodle.example.edu/mod/assign/view.php?id=8"
 const brief = "https://moodle.example.edu/pluginfile.php/1/mod_assign/intro/brief.pdf"
@@ -11,15 +11,15 @@ const rubric = "https://moodle.example.edu/pluginfile.php/1/mod_assign/intro/rub
 
 function createActivity(fileLinks: string[]): ActivityPage {
   const links = fileLinks.map((href) => `<a href="${href}">${href}</a>`).join("")
-  const { document } = parseHTML(`<html><body><div id="region-main">${links}</div></body></html>`)
-  return new ActivityPage(activityLink, document as unknown as Document, {
+  const document = parseDocument(`<html><body><div id="region-main">${links}</div></body></html>`)
+  return new ActivityPage(activityLink, document, {
     ...defaultExtensionOptions,
   })
 }
 
 describe("ActivityPage", () => {
   it("reports an unknown short name when the breadcrumb links to the section but not to the course", () => {
-    const { document } = parseHTML(`
+    const document = parseDocument(`
       <html>
         <body>
           <div id="page-navbar">
@@ -34,7 +34,7 @@ describe("ActivityPage", () => {
         </body>
       </html>
     `)
-    const activity = new ActivityPage(activityLink, document as unknown as Document, {
+    const activity = new ActivityPage(activityLink, document, {
       ...defaultExtensionOptions,
     })
 
@@ -77,7 +77,7 @@ describe("ActivityPage", () => {
       breadcrumb: string,
       { heading = "Essay", content = "" } = {}
     ): ActivityPage {
-      const { document } = parseHTML(`
+      const document = parseDocument(`
         <html>
           <body>
             <div id="page-navbar"><ol>${breadcrumb}</ol></div>
@@ -86,7 +86,7 @@ describe("ActivityPage", () => {
           </body>
         </html>
       `)
-      return new ActivityPage(activityLink, document as unknown as Document, {
+      return new ActivityPage(activityLink, document, {
         ...defaultExtensionOptions,
       })
     }

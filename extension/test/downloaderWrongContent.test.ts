@@ -2,10 +2,8 @@ import { describe, expect, it, vi } from "vitest"
 
 import { NO_FILE_REASON, getWrongContentReason } from "../src/background-scripts/downloader"
 import { sendDownloadData, sendLog } from "../src/background-scripts/tracker"
-import { COMMANDS } from "../src/shared/constants"
-import defaultExtensionOptions from "../src/shared/defaultExtensionOptions"
 import { DOWNLOAD_FAILURE } from "../src/shared/downloadFailure"
-import type { DownloadMessage, Resource } from "../src/types"
+import type { Resource } from "../src/types"
 import {
   COURSE_LINK,
   MOODLE,
@@ -14,28 +12,16 @@ import {
   htmlPage,
   lastProgress,
   mockFetch,
+  onDownloadChanged,
   pluginFile,
+  sendDownloadMessage,
   startDownload,
   waitForDownloads,
 } from "./support"
 
-// Registered once when the downloader module is loaded, before recorded calls are cleared
-const onDownloadChanged = vi.mocked(chrome.downloads.onChanged.addListener).mock.calls[0][0]
-const onMessage = vi.mocked(chrome.runtime.onMessage.addListener).mock.calls[0][0] as unknown as (
-  message: unknown
-) => Promise<void>
-
 let messageId = 0
-async function startDownloadByMessage(resources: Resource[]) {
-  await onMessage({
-    command: COMMANDS.DOWNLOAD,
-    id: `wrong-content-${messageId++}`,
-    courseLink: COURSE_LINK,
-    courseName: "Physics",
-    courseShortcut: "PHY",
-    resources,
-    options: defaultExtensionOptions,
-  } satisfies DownloadMessage)
+function startDownloadByMessage(resources: Resource[]) {
+  return sendDownloadMessage(resources, { id: `wrong-content-${messageId++}` })
 }
 
 /** What the browser reports about a finished download, by download id. */

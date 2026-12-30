@@ -346,16 +346,21 @@ for (const version of capturedVersions()) {
               )
               const countedItems = [...counted.resources, ...counted.activities]
               const numbers = new Map<number, Set<number>>()
+              const keysMissingInCountedScan: string[] = []
               for (const e of seeded) {
                 const item = countedItems.find(
                   (r) => withoutQuery(r.href) === e.href && r.name === e.name
                 )
-                if (!item) continue
+                if (!item) {
+                  keysMissingInCountedScan.push(e.key)
+                  continue
+                }
                 numbers.set(
                   e.sectionNum,
                   (numbers.get(e.sectionNum) ?? new Set()).add(item.sectionIndex)
                 )
               }
+              expect(keysMissingInCountedScan).toEqual([])
               const ordered = Array.from(numbers.entries()).sort(([a], [b]) => a - b)
               for (const [, indices] of ordered) expect(indices.size).toBe(1)
               const sequence = ordered.map(([, indices]) => Array.from(indices)[0])

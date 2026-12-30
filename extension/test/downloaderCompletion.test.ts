@@ -2,8 +2,7 @@ import { describe, expect, it, vi } from "vitest"
 
 import { sendDownloadData, sendLog } from "../src/background-scripts/tracker"
 import { COMMANDS } from "../src/shared/constants"
-import defaultExtensionOptions from "../src/shared/defaultExtensionOptions"
-import type { Activity, DownloadMessage, Resource } from "../src/types"
+import type { Activity, Resource } from "../src/types"
 import {
   COURSE_LINK,
   MOODLE,
@@ -14,34 +13,26 @@ import {
   htmlPage,
   lastProgress,
   mockFetch,
+  onDownloadChanged,
+  onMessage,
   pluginFile,
+  sendDownloadMessage,
   settle,
   startDownload,
   waitForDownloads,
 } from "./support"
 
-// Registered once when the downloader module is loaded, before recorded calls are cleared
-const onDownloadChanged = vi.mocked(chrome.downloads.onChanged.addListener).mock.calls[0][0]
-const onMessage = vi.mocked(chrome.runtime.onMessage.addListener).mock.calls[0][0] as unknown as (
-  message: unknown
-) => Promise<void>
-
 let messageId = 0
-async function startDownloadByMessage(
+function startDownloadByMessage(
   resources: Resource[],
   id = `message-${messageId++}`,
   courseLink = COURSE_LINK
 ) {
-  await onMessage({
-    command: COMMANDS.DOWNLOAD,
+  return sendDownloadMessage(resources, {
     id,
     courseLink,
     diagnostics: { moodleTheme: "classic", courseFormat: "weeks" },
-    courseName: "Physics",
-    courseShortcut: "PHY",
-    resources,
-    options: defaultExtensionOptions,
-  } satisfies DownloadMessage)
+  })
 }
 
 function downloadChange(
