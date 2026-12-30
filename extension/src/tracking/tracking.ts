@@ -7,7 +7,7 @@ export interface TrackingResult<R extends Resource = Resource> extends PageItems
   data: CourseData
 }
 
-function getListOrUndefined(hrefs: string[] | undefined): string[] | undefined {
+function getNonEmptyHrefs(hrefs: string[] | undefined): string[] | undefined {
   return hrefs?.length ? hrefs : undefined
 }
 
@@ -112,14 +112,14 @@ export function applyTracking<R extends Resource>(
   const data: CourseData = {
     seenResources: seenResources.map((r) => r.href),
     seenFileKeys,
-    reuploadedResources: getListOrUndefined(stillReuploadedHrefs),
+    reuploadedResources: getNonEmptyHrefs(stillReuploadedHrefs),
     missingResources,
-    reappearedResources: getListOrUndefined(reappearedHrefs),
+    reappearedResources: getNonEmptyHrefs(reappearedHrefs),
     newResources: resources.filter((r) => r.isNew).map((r) => r.href),
     seenActivities: activities.filter((a) => !a.isNew).map((a) => a.href),
     newActivities: activities.filter((a) => a.isNew).map((a) => a.href),
     missingActivities,
-    reappearedActivities: getListOrUndefined(reappearedActivityHrefs),
+    reappearedActivities: getNonEmptyHrefs(reappearedActivityHrefs),
     lastModifiedHeaders,
   }
 
@@ -166,12 +166,12 @@ export function markResourcesAsSeen(
   )
   return {
     ...stored,
-    reappearedResources: getListOrUndefined(unacknowledgedReappearedHrefs),
+    reappearedResources: getNonEmptyHrefs(unacknowledgedReappearedHrefs),
     seenFileKeys: getSeenFileKeys(
       stored,
       currentResources.filter((r) => seenResources.has(r.href))
     ),
-    reuploadedResources: getListOrUndefined(unacknowledgedReuploadedHrefs),
+    reuploadedResources: getNonEmptyHrefs(unacknowledgedReuploadedHrefs),
     seenResources: [...seenResources],
     newResources: stillNewResources,
     lastModifiedHeaders,

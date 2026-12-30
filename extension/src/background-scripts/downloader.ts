@@ -175,6 +175,7 @@ function getDisplayName(fileName: string, resource: Resource): string {
 
 const LAST_MODIFIED_HEADER = "last-modified"
 const START_RETRY_INTERVAL_MS = 1000
+const SECTION_INDEX_WIDTH = 2
 const RELOAD_UPDATED_FILE: RequestInit = { cache: "reload" }
 
 function isValidFileDate(value: string | null | undefined): value is string {
@@ -688,7 +689,7 @@ export class Downloader {
     }
 
     if (this.options.prependSectionIndexToFileName) {
-      filePath = `${padNumber(sectionIndex, 2)}_${filePath}`
+      filePath = `${padNumber(sectionIndex, SECTION_INDEX_WIDTH)}_${filePath}`
     }
 
     if (this.options.prependCourseNameToFileName) {
@@ -705,7 +706,7 @@ export class Downloader {
         break
       case "CourseSectionFile":
         const sectionFolderName = this.options.prependSectionIndexToFolderName
-          ? `${padNumber(sectionIndex, 2)}_${cleanSectionName}`
+          ? `${padNumber(sectionIndex, SECTION_INDEX_WIDTH)}_${cleanSectionName}`
           : cleanSectionName
         filePath = `${cleanCourseName}/${sectionFolderName}/${filePath}`
         break
