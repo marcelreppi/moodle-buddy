@@ -3,7 +3,6 @@ import type { StoreStats } from "../../shared/types/store-stats"
 
 const REQUEST_TIMEOUT_MS = 8000
 const COMPACT_NUMBER = /^\d[\d.,]*[KM]?$/i
-const RATING = /^[0-5](\.\d)?$/
 
 const numberFormat = new Intl.NumberFormat("en-US")
 
@@ -41,8 +40,7 @@ function asRating(value: string | number | undefined): string | undefined {
   if (value === undefined) return undefined
   const number = typeof value === "number" ? value : Number.parseFloat(value)
   if (!Number.isFinite(number) || number <= 0 || number > 5) return undefined
-  const rating = number.toFixed(1)
-  return RATING.test(rating) ? rating : undefined
+  return number.toFixed(1)
 }
 
 function asCompactNumber(value: string | number | undefined): string | undefined {
