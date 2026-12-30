@@ -36,7 +36,6 @@ export default defineNuxtConfig({
         { name: "format-detection", content: "telephone=no" },
         { name: "description", content: DESCRIPTION },
         { name: "color-scheme", content: "light dark" },
-        // Open Graph
         { property: "og:type", content: "website" },
         { property: "og:title", content: TITLE },
         { property: "og:description", content: DESCRIPTION },
@@ -49,7 +48,6 @@ export default defineNuxtConfig({
           property: "og:image:alt",
           content: "Moodle Buddy: every Moodle file, one click. Browser extension popup preview.",
         },
-        // Twitter
         { name: "twitter:card", content: "summary_large_image" },
         { name: "twitter:creator", content: "@marcelreppi" },
       ],
