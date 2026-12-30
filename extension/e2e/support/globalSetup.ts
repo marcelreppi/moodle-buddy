@@ -3,6 +3,7 @@ import path from "node:path"
 
 import { EXTENSION_DIR } from "./fixtures"
 import { listFiles } from "./extension"
+import { BACKEND_HOST } from "./fakeMoodle"
 
 /** The backend URL of the real extension, if this checkout knows it. */
 function readRealApiUrl(): string | undefined {
@@ -28,7 +29,7 @@ export function requireTestBuild(extensionDir: string, buildCommand: string): vo
     if (realApiUrl && source.includes(realApiUrl)) {
       throw new Error(`${script} of the test build contains the real backend URL`)
     }
-    sendsToTestBackend ||= source.includes("http://backend.moodlebuddy.test")
+    sendsToTestBackend ||= source.includes(`http://${BACKEND_HOST}`)
   }
 
   if (!sendsToTestBackend) {

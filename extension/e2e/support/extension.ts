@@ -10,13 +10,12 @@ import type {
   Message,
 } from "../../src/types"
 import { COMMANDS } from "../../src/shared/constants"
+import { DASHBOARD } from "./moodleFixture"
 import { PopupPage } from "./popup"
 import { MOODLE_ORIGIN } from "./site"
 
 /** Lists all files below a directory as sorted paths relative to it. */
 export function listFiles(dir: string): string[] {
-  if (!fs.existsSync(dir)) return []
-
   return (fs.readdirSync(dir, { recursive: true, withFileTypes: true }) as fs.Dirent[])
     .filter((entry) => entry.isFile())
     .map((entry) => path.relative(dir, path.join(entry.parentPath, entry.name)))
@@ -58,8 +57,6 @@ export class Extension {
   url(pathInExtension: string): string {
     return `chrome-extension://${this.id}/${pathInExtension.replace(/^\//, "")}`
   }
-
-  // --- Storage
 
   async storage(): Promise<ExtensionStorage> {
     return this.controlPage.evaluate(() => chrome.storage.local.get()) as Promise<ExtensionStorage>
@@ -106,8 +103,6 @@ export class Extension {
     this.controlPage = await openControlPage(await this.context.newPage(), this.id)
   }
 
-  // --- Messages
-
   /**
    * Every message that content scripts and the service worker broadcast through
    * `chrome.runtime.sendMessage` since the browser started.
@@ -149,8 +144,6 @@ export class Extension {
     await cdp.send("Target.closeTarget", { targetId: serviceWorker.targetId })
     await cdp.detach()
   }
-
-  // --- Tabs
 
   /** Opens a page of the fake Moodle, e.g. `/course/view.php?id=101`. */
   async openMoodlePage(pathAndQuery: string): Promise<Page> {
@@ -222,13 +215,20 @@ export class Extension {
     return new PopupPage(popup, this)
   }
 
+  /** First visit of the dashboard: the extension gets to know its courses. */
+  async watchDashboardCourses(): Promise<void> {
+    const dashboard = await this.openMoodlePage(DASHBOARD)
+    const dashboardPopup = await this.openPopup(dashboard)
+    await dashboardPopup.waitForCourses()
+    await dashboardPopup.page.close()
+    await dashboard.close()
+  }
+
   async openOptionsPage(): Promise<Page> {
     const page = await this.context.newPage()
     await page.goto(this.url("pages/options/options.html"))
     return page
   }
-
-  // --- Downloads
 
   downloadedFiles(): string[] {
     return listFiles(this.downloadsDir)

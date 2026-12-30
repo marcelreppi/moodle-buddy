@@ -13,12 +13,10 @@ export default defineConfig<{ hostRules: string[] }>({
   fullyParallel: true,
   workers: 2,
   forbidOnly: Boolean(process.env.CI),
-  retries: 0,
   timeout: 120_000,
   expect: { timeout: 20_000 },
   reporter: [["list"]],
   use: {
-    headless: true,
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
     // The Moodle host leads to the real site. Everything else still ends at the fake server,

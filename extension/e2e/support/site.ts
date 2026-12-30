@@ -5,6 +5,10 @@ import path from "node:path"
 export const MOODLE_HOST = "moodle.test"
 export const MOODLE_ORIGIN = `http://${MOODLE_HOST}`
 
+export function moodleUrl(pathAndQuery: string): string {
+  return `${MOODLE_ORIGIN}${pathAndQuery}`
+}
+
 export type PageType =
   "course" | "activity" | "folder" | "dashboard" | "videoservice" | "unsupported"
 
@@ -39,7 +43,7 @@ interface Manifest {
   urls?: Record<string, string>
 }
 
-export const DEFAULT_FIXTURE_DIR = path.resolve(__dirname, "..", "fixtures", "moodle")
+const DEFAULT_FIXTURE_DIR = path.resolve(__dirname, "..", "fixtures", "moodle")
 
 /** Directory with the saved Moodle pages: `MB_E2E_FIXTURES` or the fixtures of this repository. */
 export function getFixtureDir(): string {
@@ -79,7 +83,7 @@ function getBodyAttribute(html: string, attribute: string): string {
  * (`page-course-view-topics`, `page-mod-assign-view`, `page-my-index`) and the course and course
  * module ids into its classes. Saved pages without these hints fall back to the file name.
  */
-export function inferPage(file: string, html: string, index: number): Omit<SitePage, "allowEmpty"> {
+function inferPage(file: string, html: string, index: number): Omit<SitePage, "allowEmpty"> {
   const bodyId = getBodyAttribute(html, "id")
   const bodyClass = getBodyAttribute(html, "class")
   const courseId = bodyClass.match(/\bcourse-(\d+)\b/)?.[1]
@@ -177,7 +181,7 @@ export function loadSite(dir = getFixtureDir()): Site {
 }
 
 /** The origin a saved page was served from, read from Moodle's own page configuration. */
-export function detectOrigin(html: string): string | undefined {
+function detectOrigin(html: string): string | undefined {
   const wwwroot = html.match(/"wwwroot"\s*:\s*"([^"]+)"/)?.[1]
   if (wwwroot) return wwwroot.replace(/\\\//g, "/")
 

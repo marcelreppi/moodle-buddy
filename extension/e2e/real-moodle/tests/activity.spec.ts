@@ -3,52 +3,39 @@ import { expectSaved, type ExpectedDownloads } from "../support/downloads"
 import { expect, test, type RealMoodle } from "../support/realMoodle"
 import { courseFolder, seededBytes } from "../support/seeded"
 
-test("saves the attachments and the own submission of an assignment", async ({
-  student,
-  extension,
-  realMoodle,
-}) => {
-  const { manifest } = realMoodle
-  const files = expectedModuleFiles(manifest, "topics", "assign", [
-    "introAttachments",
-    "submission",
-  ])
-  const expected: ExpectedDownloads = {}
-  for (const file of files) {
-    expected[`${courseFolder("topics")}/${file.name}`] = seededBytes(file.name)
-  }
+type ModuleFileKinds = Parameters<typeof expectedModuleFiles>[3]
 
-  const page = await student.open(
-    `/mod/assign/view.php?id=${manifest.courses.topics.modules["assign"].cmid}`
-  )
-  const popup = await extension.openPopup(page)
-  await popup.waitForScan()
-  await popup.download()
+const ACTIVITIES_WITH_FILES: Array<{ title: string; moduleKey: string; kinds: ModuleFileKinds }> = [
+  {
+    title: "saves the attachments and the own submission of an assignment",
+    moduleKey: "assign",
+    kinds: ["introAttachments", "submission"],
+  },
+  {
+    title: "saves the files that are linked in the text of a page activity",
+    moduleKey: "page",
+    kinds: ["files"],
+  },
+]
 
-  await expectSaved(extension, expected)
-})
+for (const { title, moduleKey, kinds } of ACTIVITIES_WITH_FILES) {
+  test(title, async ({ student, extension, realMoodle }) => {
+    const { manifest } = realMoodle
+    const files = expectedModuleFiles(manifest, "topics", moduleKey, kinds)
+    const expected: ExpectedDownloads = {}
+    for (const file of files) {
+      expected[`${courseFolder("topics")}/${file.name}`] = seededBytes(file.name)
+    }
 
-test("saves the files that are linked in the text of a page activity", async ({
-  student,
-  extension,
-  realMoodle,
-}) => {
-  const { manifest } = realMoodle
-  const files = expectedModuleFiles(manifest, "topics", "page", ["files"])
-  const expected: ExpectedDownloads = {}
-  for (const file of files) {
-    expected[`${courseFolder("topics")}/${file.name}`] = seededBytes(file.name)
-  }
+    const { def, module } = seededModule(manifest, "topics", moduleKey)
+    const page = await student.open(`/mod/${def.type}/view.php?id=${module.cmid}`)
+    const popup = await extension.openPopup(page)
+    await popup.waitForScan()
+    await popup.download()
 
-  const page = await student.open(
-    `/mod/page/view.php?id=${manifest.courses.topics.modules["page"].cmid}`
-  )
-  const popup = await extension.openPopup(page)
-  await popup.waitForScan()
-  await popup.download()
-
-  await expectSaved(extension, expected)
-})
+    await expectSaved(extension, expected)
+  })
+}
 
 const SECTION_FOLDERS = "CourseSectionFile"
 const FOLDER_WITH_OWN_PAGE = "folder-page"

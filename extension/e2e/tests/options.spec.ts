@@ -1,6 +1,11 @@
 import { expect, test } from "../support/fixtures"
 import { SECTION_NUMBERING } from "../../src/shared/sectionNumbering"
 import { MOODLE_ORIGIN } from "../support/site"
+import {
+  MARINE_BIOLOGY_COURSE,
+  MARINE_BIOLOGY_COURSE_UPDATE,
+  STATISTICS_COURSE,
+} from "../support/moodleFixture"
 
 test("shows the default settings after installation", async ({ extension }) => {
   const options = await extension.openOptionsPage()
@@ -42,7 +47,7 @@ test("keeps changed settings and uses them for the next download", async ({ exte
   await expect(options.locator("#maxConcurrentDownloads")).toHaveValue("3")
   await options.close()
 
-  const page = await extension.openMoodlePage("/course/view.php?id=102")
+  const page = await extension.openMoodlePage(STATISTICS_COURSE)
   const popup = await extension.openPopup(page)
   await popup.waitForScan()
   await popup.download()
@@ -65,7 +70,7 @@ test("still downloads after the field for the maximum of downloads was emptied",
   await expect(options.locator("#maxConcurrentDownloads")).toHaveValue("3")
   await options.close()
 
-  const page = await extension.openMoodlePage("/course/view.php?id=102")
+  const page = await extension.openMoodlePage(STATISTICS_COURSE)
   const popup = await extension.openPopup(page)
   await popup.waitForScan()
   await popup.download()
@@ -125,10 +130,11 @@ test("warns about a Moodle address that is not a URL", async ({ extension }) => 
 })
 
 test("clears the remembered courses on request", async ({ extension, moodle }) => {
-  const COURSE = "/course/view.php?id=101"
-  const page = await extension.openMoodlePage(COURSE)
+  const page = await extension.openMoodlePage(MARINE_BIOLOGY_COURSE)
   await expect.poll(() => extension.messages("SCAN_RESULT")).toHaveLength(1)
-  expect(Object.keys((await extension.storage()).courseData)).toEqual([`${MOODLE_ORIGIN}${COURSE}`])
+  expect(Object.keys((await extension.storage()).courseData)).toEqual([
+    `${MOODLE_ORIGIN}${MARINE_BIOLOGY_COURSE}`,
+  ])
 
   const options = await extension.openOptionsPage()
   await options.getByRole("button", { name: "Clear stored course data" }).click()
@@ -137,7 +143,7 @@ test("clears the remembered courses on request", async ({ extension, moodle }) =
   await options.close()
 
   // Without remembered data the changed course is a first visit again: nothing is new
-  moodle.override(COURSE, { file: "course-101.update.html" })
+  moodle.override(MARINE_BIOLOGY_COURSE, { file: MARINE_BIOLOGY_COURSE_UPDATE })
   await extension.reload(page)
   const popup = await extension.openPopup(page)
   expect(await popup.waitForScan()).toBe(9)

@@ -3,14 +3,17 @@ import path from "node:path"
 
 import { expect, test } from "../support/fixtures"
 import { MOODLE_ORIGIN } from "../support/site"
+import {
+  DASHBOARD,
+  FORMULA_SHEET,
+  MARINE_BIOLOGY_COURSE,
+  MARINE_BIOLOGY_COURSE_UPDATE,
+  STATISTICS_COURSE,
+} from "../support/moodleFixture"
 
-const COURSE = "/course/view.php?id=101"
-// The same course with one more file ("Lecture 3 slides") and one more activity ("Question time")
-const COURSE_UPDATE = "course-101.update.html"
-
-const COURSE_KEY = MOODLE_ORIGIN + COURSE
+const COURSE_KEY = MOODLE_ORIGIN + MARINE_BIOLOGY_COURSE
 const COURSE_FOLDER = "Marine Biology 101"
-const SECTION_VIEW = COURSE + "&section=1"
+const SECTION_VIEW = MARINE_BIOLOGY_COURSE + "&section=1"
 const SECTION_FIXTURE = "section-5101.html"
 const COURSE_FIXTURE = "course-101.html"
 
@@ -19,7 +22,7 @@ test("adding a personal file to the download folder leaves course tracking intac
   moodle,
 }) => {
   await extension.setOptions({ onlyNewResources: true })
-  const page = await extension.openMoodlePage(COURSE)
+  const page = await extension.openMoodlePage(MARINE_BIOLOGY_COURSE)
   const first = await extension.openPopup(page)
   const resourceCount = await first.waitForScan()
   await first.download()
@@ -43,7 +46,7 @@ test("adding a personal file to the download folder leaves course tracking intac
   await expect(unchanged.onlyNewCheckbox).toBeHidden()
   await unchanged.page.close()
 
-  moodle.override(COURSE, { file: COURSE_UPDATE })
+  moodle.override(MARINE_BIOLOGY_COURSE, { file: MARINE_BIOLOGY_COURSE_UPDATE })
   await extension.reload(page)
   const updated = await extension.openPopup(page)
   const scan = await updated.scanResult()
@@ -64,7 +67,7 @@ test("a same-name replacement stays updated until downloaded from the dashboard"
   extension,
   moodle,
 }) => {
-  const page = await extension.openMoodlePage(COURSE)
+  const page = await extension.openMoodlePage(MARINE_BIOLOGY_COURSE)
   const first = await extension.openPopup(page)
   await first.waitForScan()
   await first.page.close()
@@ -72,7 +75,9 @@ test("a same-name replacement stays updated until downloaded from the dashboard"
   const lecture = "Lecture 2 slides"
   const originalLink = "/mod/resource/view.php?id=1010"
   const replacementLink = "/mod/resource/view.php?id=1015"
-  moodle.override(COURSE, { body: (await page.content()).replace(originalLink, replacementLink) })
+  moodle.override(MARINE_BIOLOGY_COURSE, {
+    body: (await page.content()).replace(originalLink, replacementLink),
+  })
   await extension.reload(page)
   const replaced = await extension.openPopup(page)
   const scan = await replaced.scanResult()
@@ -85,7 +90,7 @@ test("a same-name replacement stays updated until downloaded from the dashboard"
   ).toBeVisible()
   await replaced.page.close()
 
-  const dashboard = await extension.openMoodlePage("/my/")
+  const dashboard = await extension.openMoodlePage(DASHBOARD)
   const popup = await extension.openPopup(dashboard)
   await popup.waitForCourses()
   const card = popup.courseCard(COURSE_FOLDER)
@@ -100,7 +105,7 @@ test("a single-section visit preserves the full course's seen files", async ({
   moodle,
 }) => {
   moodle.override(SECTION_VIEW, { file: SECTION_FIXTURE })
-  const page = await extension.openMoodlePage(COURSE)
+  const page = await extension.openMoodlePage(MARINE_BIOLOGY_COURSE)
   const first = await extension.openPopup(page)
   const fullCourse = await first.scanResult()
   const originalHistory = (await extension.storage()).courseData[COURSE_KEY]
@@ -128,7 +133,7 @@ test("a file missing from one full course scan is shown as reappeared when resto
   extension,
   moodle,
 }) => {
-  const page = await extension.openMoodlePage(COURSE)
+  const page = await extension.openMoodlePage(MARINE_BIOLOGY_COURSE)
   const first = await extension.openPopup(page)
   const original = await first.scanResult()
   await first.page.close()
@@ -141,7 +146,7 @@ test("a file missing from one full course scan is shown as reappeared when resto
     module.remove()
     return copy.outerHTML
   }, lecture)
-  moodle.override(COURSE, { body: withoutLecture })
+  moodle.override(MARINE_BIOLOGY_COURSE, { body: withoutLecture })
   await extension.reload(page)
   const missing = await extension.openPopup(page)
   const partial = await missing.scanResult()
@@ -150,7 +155,7 @@ test("a file missing from one full course scan is shown as reappeared when resto
   )
   await missing.page.close()
 
-  moodle.override(COURSE, { file: COURSE_FIXTURE })
+  moodle.override(MARINE_BIOLOGY_COURSE, { file: COURSE_FIXTURE })
   await extension.reload(page)
   const restored = await extension.openPopup(page)
   const scan = await restored.scanResult()
@@ -185,19 +190,19 @@ test("a file and an activity that were removed and came back are shown as reappe
   extension,
   moodle,
 }) => {
-  moodle.override(COURSE, { file: COURSE_UPDATE })
-  const page = await extension.openMoodlePage(COURSE)
+  moodle.override(MARINE_BIOLOGY_COURSE, { file: MARINE_BIOLOGY_COURSE_UPDATE })
+  const page = await extension.openMoodlePage(MARINE_BIOLOGY_COURSE)
   const first = await extension.openPopup(page)
   await first.waitForScan()
   await first.page.close()
 
-  moodle.override(COURSE, { file: COURSE_FIXTURE })
+  moodle.override(MARINE_BIOLOGY_COURSE, { file: COURSE_FIXTURE })
   await extension.reload(page)
   const missing = await extension.openPopup(page)
   await missing.waitForScan()
   await missing.page.close()
 
-  moodle.override(COURSE, { file: COURSE_UPDATE })
+  moodle.override(MARINE_BIOLOGY_COURSE, { file: MARINE_BIOLOGY_COURSE_UPDATE })
   await extension.reload(page)
   const restored = await extension.openPopup(page)
   const scan = await restored.scanResult()
@@ -212,7 +217,7 @@ test("a file and an activity that were removed and came back are shown as reappe
 })
 
 test("a first visit and an unchanged second visit show nothing new", async ({ extension }) => {
-  const page = await extension.openMoodlePage(COURSE)
+  const page = await extension.openMoodlePage(MARINE_BIOLOGY_COURSE)
   const firstPopup = await extension.openPopup(page)
   await firstPopup.waitForScan()
   await expect(firstPopup.page.getByText("Since last visit")).toBeHidden()
@@ -230,10 +235,10 @@ test("a first visit and an unchanged second visit show nothing new", async ({ ex
 })
 
 test("a file added since the last visit is the one new resource", async ({ extension, moodle }) => {
-  const page = await extension.openMoodlePage(COURSE)
+  const page = await extension.openMoodlePage(MARINE_BIOLOGY_COURSE)
   await expect.poll(() => extension.messages("SCAN_RESULT")).toHaveLength(1)
 
-  moodle.override(COURSE, { file: COURSE_UPDATE })
+  moodle.override(MARINE_BIOLOGY_COURSE, { file: MARINE_BIOLOGY_COURSE_UPDATE })
   await extension.reload(page)
   // One new file and one new activity, shown on the extension icon before the popup is opened
   await expect.poll(() => extension.badgeText(page)).toBe("2")
@@ -261,7 +266,7 @@ test("a file added since the last visit is the one new resource", async ({ exten
   await expect(popup.page.getByText("1 file(s) (PDF, etc.)")).toBeVisible()
   await expect(popup.foldersCheckbox).toBeDisabled()
   await popup.download()
-  await extension.expectDownloads(["Marine Biology 101/Lecture 3 slides.pdf"])
+  await extension.expectDownloads([`${COURSE_FOLDER}/Lecture 3 slides.pdf`])
 
   // The downloaded file and the activity shown in the popup count as seen from now on
   await expect.poll(() => extension.badgeText(page)).toBe("")
@@ -276,9 +281,9 @@ test("new resources stay new until they are downloaded or marked as seen", async
   extension,
   moodle,
 }) => {
-  const page = await extension.openMoodlePage(COURSE)
+  const page = await extension.openMoodlePage(MARINE_BIOLOGY_COURSE)
   await expect.poll(() => extension.messages("SCAN_RESULT")).toHaveLength(1)
-  moodle.override(COURSE, { file: COURSE_UPDATE })
+  moodle.override(MARINE_BIOLOGY_COURSE, { file: MARINE_BIOLOGY_COURSE_UPDATE })
 
   // Looking at the popup alone does not mark the file as seen
   await extension.reload(page)
@@ -299,7 +304,7 @@ test("new resources stay new until they are downloaded or marked as seen", async
   const nextPopup = await extension.openPopup(page)
   expect(await nextPopup.waitForScan()).toBe(9)
   await expect(nextPopup.page.getByText("Since last visit")).toBeHidden()
-  const courseData = (await extension.storage()).courseData[`${MOODLE_ORIGIN}${COURSE}`]
+  const courseData = (await extension.storage()).courseData[COURSE_KEY]
   expect(courseData.newResources).toEqual([])
   expect(courseData.seenResources).toContain(`${MOODLE_ORIGIN}/mod/resource/view.php?id=1015`)
 })
@@ -309,14 +314,14 @@ test("the option to download only new resources is applied when there are new on
   moodle,
 }) => {
   await extension.setOptions({ onlyNewResources: true })
-  const page = await extension.openMoodlePage(COURSE)
+  const page = await extension.openMoodlePage(MARINE_BIOLOGY_COURSE)
   const firstPopup = await extension.openPopup(page)
   await firstPopup.waitForScan()
   // Nothing is new on the first visit, so everything is selected
   await expect(firstPopup.page.getByText("7 file(s) (PDF, etc.)")).toBeVisible()
   await firstPopup.page.close()
 
-  moodle.override(COURSE, { file: COURSE_UPDATE })
+  moodle.override(MARINE_BIOLOGY_COURSE, { file: MARINE_BIOLOGY_COURSE_UPDATE })
   await extension.reload(page)
   const popup = await extension.openPopup(page)
   await popup.waitForScan()
@@ -324,27 +329,22 @@ test("the option to download only new resources is applied when there are new on
   await expect(popup.onlyNewCheckbox).toBeChecked()
   await expect(popup.page.getByText("1 file(s) (PDF, etc.)")).toBeVisible()
   await popup.download()
-  await extension.expectDownloads(["Marine Biology 101/Lecture 3 slides.pdf"])
+  await extension.expectDownloads([`${COURSE_FOLDER}/Lecture 3 slides.pdf`])
 })
 
 test.describe("update detection for known files", () => {
-  const STATISTICS = "/course/view.php?id=102"
-
   test("reports a file whose modification date changed as updated", async ({
     extension,
     moodle,
   }) => {
     await extension.setOptions({ detectFileUpdates: true })
-    const page = await extension.openMoodlePage(STATISTICS)
+    const page = await extension.openMoodlePage(STATISTICS_COURSE)
     const firstPopup = await extension.openPopup(page)
     expect(await firstPopup.waitForScan()).toBe(2)
     await expect(firstPopup.page.getByText("Since last visit")).toBeHidden()
     await firstPopup.page.close()
 
-    moodle.setLastModified(
-      "/pluginfile.php/6021/mod_resource/content/1/formula-sheet.pdf",
-      "Tue, 01 Apr 2025 08:30:00 GMT"
-    )
+    moodle.setLastModified(FORMULA_SHEET, "Tue, 01 Apr 2025 08:30:00 GMT")
     await extension.reload(page)
     const popup = await extension.openPopup(page)
     await popup.waitForScan()
@@ -376,7 +376,7 @@ test.describe("update detection for known files", () => {
     extension,
     moodle,
   }) => {
-    const page = await extension.openMoodlePage(STATISTICS)
+    const page = await extension.openMoodlePage(STATISTICS_COURSE)
     const firstPopup = await extension.openPopup(page)
     await firstPopup.waitForScan()
     await firstPopup.page.close()
@@ -388,10 +388,7 @@ test.describe("update detection for known files", () => {
     expect(resources.filter((file) => file.isUpdated)).toEqual([])
     await popup.page.close()
 
-    moodle.setLastModified(
-      "/pluginfile.php/6021/mod_resource/content/1/formula-sheet.pdf",
-      "Tue, 01 Apr 2025 08:30:00 GMT"
-    )
+    moodle.setLastModified(FORMULA_SHEET, "Tue, 01 Apr 2025 08:30:00 GMT")
     await extension.reload(page)
     const nextPopup = await extension.openPopup(page)
     const nextScan = await nextPopup.scanResult()
@@ -406,7 +403,7 @@ test.describe("update detection for known files", () => {
     // other website, where the browser blocks it (a content script may not read another
     // origin). The scan goes on without the date of that file.
     await extension.setOptions({ detectFileUpdates: true })
-    const page = await extension.openMoodlePage(COURSE)
+    const page = await extension.openMoodlePage(MARINE_BIOLOGY_COURSE)
     const popup = await extension.openPopup(page)
 
     await expect(popup.resourceSummary).toBeVisible({ timeout: 8000 })

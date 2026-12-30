@@ -4,8 +4,7 @@ import path from "node:path"
 import { EXTENSION_DIR, expect, test } from "../support/fixtures"
 import { BACKEND_HOST } from "../support/fakeMoodle"
 import { MOODLE_ORIGIN } from "../support/site"
-
-const COURSE = "/course/view.php?id=101"
+import { MARINE_BIOLOGY_COURSE, MARINE_BIOLOGY_DOWNLOADS } from "../support/moodleFixture"
 
 test("opens the install page of the website and reports the installation", async ({
   extension,
@@ -39,20 +38,11 @@ test("opens the install page of the website and reports the installation", async
 })
 
 test("sends usage data to the backend of the test build only", async ({ extension, moodle }) => {
-  const page = await extension.openMoodlePage(COURSE)
+  const page = await extension.openMoodlePage(MARINE_BIOLOGY_COURSE)
   const popup = await extension.openPopup(page)
   await popup.waitForScan()
   await popup.download()
-  await extension.expectDownloads([
-    "Marine Biology 101/Course syllabus.pdf",
-    "Marine Biology 101/Lecture 1 slides.pdf",
-    "Marine Biology 101/Lecture 2 slides.pdf",
-    "Marine Biology 101/Plankton diagram.png",
-    "Marine Biology 101/Reading pack.zip",
-    "Marine Biology 101/Tide table.pdf",
-    "Marine Biology 101/field-guide.pdf",
-    "Marine Biology 101/reef-dive.mp4",
-  ])
+  await extension.expectDownloads(MARINE_BIOLOGY_DOWNLOADS)
 
   await expect
     .poll(() => moodle.trackedEvents())
@@ -118,7 +108,7 @@ test("sends nothing once usage monitoring is switched off", async ({ extension, 
   await options.close()
   const callsBefore = moodle.backendCalls.length
 
-  const page = await extension.openMoodlePage(COURSE)
+  const page = await extension.openMoodlePage(MARINE_BIOLOGY_COURSE)
   const popup = await extension.openPopup(page)
   await popup.waitForScan()
   await popup.foldersCheckbox.uncheck()

@@ -1,6 +1,7 @@
 import { expect, test } from "../support/fixtures"
 import { EXTERNAL_ORIGIN } from "../support/fakeMoodle"
 import { MOODLE_ORIGIN } from "../support/site"
+import { DASHBOARD, MARINE_BIOLOGY_COURSE, STATISTICS_COURSE } from "../support/moodleFixture"
 
 test.describe("pages the extension has nothing to offer on", () => {
   test("a website that is not Moodle", async ({ extension }) => {
@@ -18,7 +19,7 @@ test.describe("pages the extension has nothing to offer on", () => {
   })
 
   test("a Moodle page without files, after a course was visited", async ({ extension }) => {
-    const course = await extension.openMoodlePage("/course/view.php?id=101")
+    const course = await extension.openMoodlePage(MARINE_BIOLOGY_COURSE)
     await course.close()
 
     const page = await extension.openMoodlePage("/user/profile.php?id=7")
@@ -35,7 +36,7 @@ test.describe("pages the extension has nothing to offer on", () => {
   }) => {
     // The URL of a profile, grades or calendar page matches none of the known patterns, so no
     // Moodle address can be derived from it. The stored address must stay as it is.
-    const course = await extension.openMoodlePage("/course/view.php?id=101")
+    const course = await extension.openMoodlePage(MARINE_BIOLOGY_COURSE)
     await expect
       .poll(async () => (await extension.storage()).options.defaultMoodleURL)
       .toBe(`${MOODLE_ORIGIN}/my`)
@@ -65,7 +66,7 @@ test.describe("logged out", () => {
     moodle,
   }) => {
     moodle.loggedOut = true
-    const page = await extension.openMoodlePage("/course/view.php?id=101")
+    const page = await extension.openMoodlePage(MARINE_BIOLOGY_COURSE)
     expect(page.url()).toBe(`${MOODLE_ORIGIN}/login/index.php`)
     const popup = await extension.openPopup(page)
 
@@ -78,7 +79,7 @@ test.describe("logged out", () => {
     extension,
     moodle,
   }) => {
-    const page = await extension.openMoodlePage("/my/")
+    const page = await extension.openMoodlePage(DASHBOARD)
     // The session ends after the dashboard was loaded: every course redirects to the login page
     moodle.loggedOut = true
     const popup = await extension.openPopup(page)
@@ -103,8 +104,8 @@ test.describe("Moodle errors", () => {
     extension,
     moodle,
   }) => {
-    moodle.override("/course/view.php?id=102", { status: 500, body: "Internal Server Error" })
-    const page = await extension.openMoodlePage("/my/")
+    moodle.override(STATISTICS_COURSE, { status: 500, body: "Internal Server Error" })
+    const page = await extension.openMoodlePage(DASHBOARD)
     const popup = await extension.openPopup(page)
 
     const courses = await popup.waitForCourses()
@@ -117,8 +118,8 @@ test.describe("Moodle errors", () => {
     extension,
     moodle,
   }) => {
-    moodle.override("/course/view.php?id=102", { networkError: true })
-    const page = await extension.openMoodlePage("/my/")
+    moodle.override(STATISTICS_COURSE, { networkError: true })
+    const page = await extension.openMoodlePage(DASHBOARD)
     // The popup is opened while the dashboard is still being scanned
     const popup = await extension.openPopup(page)
 
@@ -133,8 +134,8 @@ test.describe("Moodle errors", () => {
     // The dashboard scan skips a course that cannot be fetched and finishes with the other
     // courses. A popup that is opened after the scan shows them, like one that was open during
     // the scan (see the test above).
-    moodle.override("/course/view.php?id=102", { networkError: true })
-    const page = await extension.openMoodlePage("/my/")
+    moodle.override(STATISTICS_COURSE, { networkError: true })
+    const page = await extension.openMoodlePage(DASHBOARD)
     await expect.poll(() => extension.messages("SCAN_RESULT"), { timeout: 20_000 }).toHaveLength(1)
     const popup = await extension.openPopup(page)
 

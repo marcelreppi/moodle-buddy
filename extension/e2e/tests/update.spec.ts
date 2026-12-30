@@ -6,6 +6,12 @@ import type { ExtensionStorage } from "../../src/types"
 import { EXTERNAL_ORIGIN } from "../support/fakeMoodle"
 import { EXTENSION_DIR, expect, test as base } from "../support/fixtures"
 import { rewriteOrigin } from "../support/site"
+import {
+  DASHBOARD,
+  MARINE_BIOLOGY_COURSE,
+  STATISTICS_COURSE,
+  STATISTICS_COURSE_UPDATE,
+} from "../support/moodleFixture"
 
 /**
  * The storage of version 1.59.0, written by that version itself on the fake Moodle: the
@@ -20,8 +26,6 @@ const STORAGE_OF_VERSION_1_59 = JSON.parse(
 const COURSE_FIXTURE = path.resolve(__dirname, "../fixtures/moodle/course-101.html")
 const NEXT_VERSION = "99.0.0"
 const SCAN_TIMEOUT_MS = 20_000
-const COURSE = "/course/view.php?id=101"
-const COURSE_WITH_NEW_FILE = "/course/view.php?id=102"
 
 const test = base.extend({
   extensionDir: async ({}, use, testInfo) => {
@@ -32,7 +36,7 @@ const test = base.extend({
 })
 
 test.beforeEach(async ({ extension, extensionDir, moodle }) => {
-  moodle.override(COURSE_WITH_NEW_FILE, { file: "course-102.update.html" })
+  moodle.override(STATISTICS_COURSE, { file: STATISTICS_COURSE_UPDATE })
   await extension.replaceStorage(STORAGE_OF_VERSION_1_59)
   // Unlike version 1.59, the running version stores a section numbering when the options change
   await expect.poll(async () => (await extension.storage()).sectionNumbering).toBeDefined()
@@ -52,7 +56,7 @@ test("an update from 1.59 keeps the settings and everything the user has seen", 
   expect(storage.options).toEqual({ ...options, warnAboutMissingLogin: true })
   expect(storage.sectionNumbering).toBe(SECTION_NUMBERING.COURSE)
 
-  const dashboard = await extension.openMoodlePage("/my/")
+  const dashboard = await extension.openMoodlePage(DASHBOARD)
   const dashboardPopup = await extension.openPopup(dashboard)
   await dashboardPopup.waitForCourses()
   await expect(dashboardPopup.page.getByText("No new updates")).toHaveCount(2)
@@ -83,9 +87,9 @@ test("downloads after an update from 1.59 go to the same folders and files", asy
     .replace('id="section-2"', 'id="section-5"')
     .replace('data-sectionid="2"', 'data-sectionid="5"')
     .replace('data-number="2"', 'data-number="5"')
-  moodle.override(COURSE, { body: courseWithEmptySections })
+  moodle.override(MARINE_BIOLOGY_COURSE, { body: courseWithEmptySections })
 
-  const page = await extension.openMoodlePage(COURSE)
+  const page = await extension.openMoodlePage(MARINE_BIOLOGY_COURSE)
   const popup = await extension.openPopup(page)
   const { resources, activities } = await popup.scanResult()
   const updates = [...resources, ...activities].filter(

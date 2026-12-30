@@ -1,7 +1,6 @@
 import { expect, test } from "../support/fixtures"
-import { MOODLE_ORIGIN } from "../support/site"
-
-const moodle = (path: string) => `${MOODLE_ORIGIN}${path}`
+import { MOODLE_ORIGIN, moodleUrl } from "../support/site"
+import { MARINE_BIOLOGY_COURSE } from "../support/moodleFixture"
 
 // Linked on the course page, offered by Moodle as a ZIP file, two files
 const FOLDER = "/mod/folder/view.php?id=1005"
@@ -13,7 +12,6 @@ const FOLDER_WITH_SUBFOLDERS = "/mod/folder/view.php?id=1008"
 const FOLDER_WITH_SUBFOLDERS_FILE = "folder-1008.html"
 const EMPTY_FOLDER = "/mod/folder/view.php?id=1009"
 
-const COURSE = "/course/view.php?id=101"
 const FOLDER_ARCHIVE = "/mod/folder/download_folder.php"
 const READING_PACK_FILES = "/pluginfile.php/6005/mod_folder/content/0"
 const FIELD_RECORDING_FILES = "/pluginfile.php/6008/mod_folder/content/3"
@@ -21,7 +19,7 @@ const FIELD_RECORDING_FILES = "/pluginfile.php/6008/mod_folder/content/3"
 test.describe("folder page", () => {
   test("lists the files of the folder and saves them into a folder of its name", async ({
     extension,
-    moodle: site,
+    moodle,
   }) => {
     await extension.setOptions({ downloadFolderAsZip: false })
     const page = await extension.openMoodlePage(FOLDER)
@@ -32,15 +30,15 @@ test.describe("folder page", () => {
     expect(await popup.listedFiles()).toEqual([
       {
         name: "chapter-1.pdf",
-        href: moodle(`${READING_PACK_FILES}/chapter-1.pdf?forcedownload=1`),
+        href: moodleUrl(`${READING_PACK_FILES}/chapter-1.pdf?forcedownload=1`),
       },
       {
         name: "Tidal zones overview.docx",
-        href: moodle(`${READING_PACK_FILES}/Tidal%20zones%20overview.docx?forcedownload=1`),
+        href: moodleUrl(`${READING_PACK_FILES}/Tidal%20zones%20overview.docx?forcedownload=1`),
       },
     ])
     expect(await popup.listedFolders()).toEqual([])
-    expect(Object.keys((await extension.storage()).courseData)).toEqual([moodle(FOLDER)])
+    expect(Object.keys((await extension.storage()).courseData)).toEqual([moodleUrl(FOLDER)])
 
     await popup.page.getByText("Simple", { exact: true }).click()
     await popup.download()
@@ -51,12 +49,12 @@ test.describe("folder page", () => {
     expect(extension.readDownload("Marine Biology 101/Reading pack/chapter-1.pdf")).toContain(
       `${READING_PACK_FILES}/chapter-1.pdf`
     )
-    expect(site.requestsTo(FOLDER_ARCHIVE)).toEqual([])
+    expect(moodle.requestsTo(FOLDER_ARCHIVE)).toEqual([])
   })
 
   test("lists the files and saves all of them as the one ZIP file Moodle offers", async ({
     extension,
-    moodle: site,
+    moodle,
   }) => {
     await extension.setOptions({
       downloadFolderAsZip: true,
@@ -77,12 +75,12 @@ test.describe("folder page", () => {
     await popup.page.getByText("Simple", { exact: true }).click()
     await popup.download()
     await extension.expectDownloads(["Marine Biology 101/02_Week 1 Plankton/Reading pack.zip"])
-    expect(site.requestsTo(FOLDER_ARCHIVE).length).toBeGreaterThan(0)
+    expect(moodle.requestsTo(FOLDER_ARCHIVE).length).toBeGreaterThan(0)
   })
 
   test("saves a single selected file on its own although Moodle offers a ZIP file", async ({
     extension,
-    moodle: site,
+    moodle,
   }) => {
     await extension.setOptions({ downloadFolderAsZip: true })
     const page = await extension.openMoodlePage(FOLDER)
@@ -94,7 +92,7 @@ test.describe("folder page", () => {
 
     await popup.download()
     await extension.expectDownloads(["Marine Biology 101/Reading pack/chapter-1.pdf"])
-    expect(site.requestsTo(FOLDER_ARCHIVE)).toEqual([])
+    expect(moodle.requestsTo(FOLDER_ARCHIVE)).toEqual([])
   })
 
   test("does not announce the files as new after ZIP files are switched off", async ({
@@ -126,7 +124,7 @@ test.describe("folder page", () => {
 
   test("saves the files into the section the course page lists the folder in", async ({
     extension,
-    moodle: site,
+    moodle,
   }) => {
     await extension.setOptions({
       downloadFolderAsZip: false,
@@ -142,7 +140,7 @@ test.describe("folder page", () => {
       ["chapter-1.pdf", "Week 1: Plankton", 2],
       ["Tidal zones overview.docx", "Week 1: Plankton", 2],
     ])
-    expect(site.requestsTo(COURSE)).toHaveLength(1)
+    expect(moodle.requestsTo(MARINE_BIOLOGY_COURSE)).toHaveLength(1)
 
     await popup.download()
     await extension.expectDownloads([
@@ -153,7 +151,7 @@ test.describe("folder page", () => {
 
   test("recreates the subfolders and leaves the links to other activities alone", async ({
     extension,
-    moodle: site,
+    moodle,
   }) => {
     const page = await extension.openMoodlePage(FOLDER_WITH_SUBFOLDERS)
     const popup = await extension.openPopup(page)
@@ -185,8 +183,8 @@ test.describe("folder page", () => {
       extension.readDownload("Marine Biology 101/Field recordings/Station B/hydrophone-log.csv")
     ).toContain(`${FIELD_RECORDING_FILES}/Station%20B/hydrophone-log.csv`)
     // Neither the file nor the folder next to this one in the course was fetched
-    expect(site.requestsTo("/mod/resource/view.php")).toEqual([])
-    expect(site.requestsTo(FOLDER)).toEqual([])
+    expect(moodle.requestsTo("/mod/resource/view.php")).toEqual([])
+    expect(moodle.requestsTo(FOLDER)).toEqual([])
   })
 
   test("tracks same-named files separately in each subfolder", async ({ extension, moodle }) => {
@@ -240,14 +238,14 @@ test.describe("folder page", () => {
 
   test("announces a file that was added to the folder since the last visit", async ({
     extension,
-    moodle: site,
+    moodle,
   }) => {
     await extension.setOptions({ downloadFolderAsZip: false })
     const page = await extension.openMoodlePage(FOLDER)
     await expect.poll(() => extension.messages("SCAN_RESULT")).toHaveLength(1)
     expect(await extension.badgeText(page)).toBe("")
 
-    site.override(FOLDER, { file: FOLDER_UPDATE })
+    moodle.override(FOLDER, { file: FOLDER_UPDATE })
     await extension.reload(page)
     await expect.poll(() => extension.badgeText(page)).toBe("1")
 
@@ -264,9 +262,9 @@ test.describe("folder page", () => {
 
   test("is not read from the login page Moodle shows instead of the folder", async ({
     extension,
-    moodle: site,
+    moodle,
   }) => {
-    site.loggedOut = true
+    moodle.loggedOut = true
     const page = await extension.openMoodlePage(FOLDER)
     expect(page.url()).toBe(`${MOODLE_ORIGIN}/login/index.php`)
     const popup = await extension.openPopup(page)
@@ -280,10 +278,10 @@ test.describe("folder page", () => {
 test.describe("folder on the course page", () => {
   test("recreates the subfolders when the folder is saved file by file", async ({
     extension,
-    moodle: site,
+    moodle,
   }) => {
-    site.override(FOLDER, { file: FOLDER_WITH_SUBFOLDERS_FILE })
-    const page = await extension.openMoodlePage(COURSE)
+    moodle.override(FOLDER, { file: FOLDER_WITH_SUBFOLDERS_FILE })
+    const page = await extension.openMoodlePage(MARINE_BIOLOGY_COURSE)
     const popup = await extension.openPopup(page)
     await popup.waitForScan()
     await popup.openDetailedSelection()
