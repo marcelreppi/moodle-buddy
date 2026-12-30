@@ -11,7 +11,7 @@ import {
   DashboardCourseData,
   Resource,
 } from "types"
-import { checkForMoodle, parseCourseLink } from "@shared/parser"
+import { checkForMoodle } from "@shared/parser"
 import {
   updateIconFromCourses,
   showUpdatesOnTabBadge,
@@ -28,6 +28,7 @@ import { COMMANDS } from "@shared/constants"
 import { loadOptions } from "@shared/options"
 
 const PAGE_TYPE = "dashboard" satisfies SupportedPage
+const COURSE_LINK_SEARCH_ROOT = "#region-main"
 
 let error = false
 let scanInProgress = true
@@ -49,6 +50,18 @@ function hasHiddenParent(element: HTMLElement): boolean {
   if (element.tagName === "HTML") return false
   if (getComputedStyle(element).display === "none" || element.hidden) return true
   return element.parentElement !== null && hasHiddenParent(element.parentElement)
+}
+
+function findVisibleCourseLinks(): string[] {
+  const searchRoot = document.querySelector(COURSE_LINK_SEARCH_ROOT)
+  if (!searchRoot) {
+    return []
+  }
+
+  const coursePageRegex = getURLRegex("course")
+  return Array.from(searchRoot.querySelectorAll("a"))
+    .filter((n) => n.href.match(coursePageRegex) && !hasHiddenParent(n))
+    .map((n) => n.href)
 }
 
 function sendScanProgress() {
@@ -97,7 +110,6 @@ async function scanOverview(retry = 0) {
     courses = []
 
     const options = await loadOptions()
-    let courseLinks: string[] = []
 
     sendScanProgress()
 
@@ -106,33 +118,7 @@ async function scanOverview(retry = 0) {
 
     lastOverviewSettings = getSerializedOverviewSettings()
 
-    let useFallback = false
-
-    // Try to use the overview node to find courses
-    // If something goes wrong use fallback
-    const overviewNode = document.querySelector("[data-region='myoverview']")
-    if (overviewNode) {
-      const courseNodes = overviewNode.querySelectorAll("[data-region='course-content']")
-
-      if (courseNodes.length !== 0) {
-        courseLinks = Array.from(courseNodes).map((n) => parseCourseLink(n.innerHTML))
-      } else {
-        useFallback = true
-      }
-    } else {
-      useFallback = true
-    }
-
-    useFallback = true
-    if (useFallback) {
-      const searchRoot = document.querySelector("#region-main")
-      if (searchRoot) {
-        const coursePageRegex = getURLRegex("course")
-        courseLinks = Array.from(searchRoot.querySelectorAll("a"))
-          .filter((n) => n.href.match(coursePageRegex) && !hasHiddenParent(n))
-          .map((n) => n.href)
-      }
-    }
+    let courseLinks = findVisibleCourseLinks()
 
     if (courseLinks.length === 0) {
       // No courses found
