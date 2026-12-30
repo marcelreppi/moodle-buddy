@@ -40,6 +40,8 @@ function createWebExtArguments({ devBrowser, extensionDirectory, profileDirector
     `--source-dir=${extensionDirectory}`,
     ...devBrowser.createWebExtArguments(profileDirectory),
   ]
-  if (startUrl !== undefined) webExtArguments.push(`--start-url=${startUrl}`)
+  if (startUrl !== undefined) {
+    webExtArguments.push(`--start-url=${startUrl}`)
+  }
   return webExtArguments
 }

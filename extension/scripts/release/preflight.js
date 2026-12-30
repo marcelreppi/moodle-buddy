@@ -48,8 +48,13 @@ function listTags() {
   return [...tags]
 }
 
+function parseVersion(dottedVersion) {
+  return dottedVersion.split(".").map(Number)
+}
+
 function compareVersions(a, b) {
-  const [partsA, partsB] = [a, b].map((dottedVersion) => dottedVersion.split(".").map(Number))
+  const partsA = parseVersion(a)
+  const partsB = parseVersion(b)
   for (let i = 0; i < Math.max(partsA.length, partsB.length); i++) {
     const diff = (partsA[i] ?? 0) - (partsB[i] ?? 0)
     if (diff !== 0) return diff
