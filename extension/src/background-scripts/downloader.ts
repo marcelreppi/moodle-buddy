@@ -223,9 +223,13 @@ function getFileNameRules(): FileNameRules {
   }
 }
 
+function getErrorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err)
+}
+
 // Errors of the download API that are caused by the file path
 function isFileNameError(err: unknown): boolean {
-  const message = err instanceof Error ? err.message : String(err)
+  const message = getErrorMessage(err)
   // "Invalid filename" in Chrome, "filename must not ..." in Firefox.
   // Firefox reports a path that cannot be created as an unexpected error.
   return /filename/i.test(message) || message === "An unexpected error occurred"
@@ -442,8 +446,7 @@ export class Downloader {
     // A cancelled download has already written off all of its remaining files
     if (this.isCancelled) return
 
-    const errorMessage = err instanceof Error ? err.message : String(err)
-    sendLog({ ...this.diagnostics, errorMessage, url, fileName })
+    sendLog({ ...this.diagnostics, errorMessage: getErrorMessage(err), url, fileName })
     await this.onError({ name, reason: this.getFailureReason(err, fileName) })
   }
 
@@ -458,8 +461,7 @@ export class Downloader {
       return DOWNLOAD_FAILURE.SAVE_FAILED
     }
 
-    const errorMessage = err instanceof Error ? err.message : String(err)
-    return getRequestFailureReason(errorMessage)
+    return getRequestFailureReason(getErrorMessage(err))
   }
 
   private async start() {
@@ -477,8 +479,6 @@ export class Downloader {
     try {
       switch (r.type) {
         case "file":
-          await this.downloadFile(r as FileResource)
-          break
         case "url":
           await this.downloadFile(r as FileResource)
           break

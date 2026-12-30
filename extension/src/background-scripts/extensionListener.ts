@@ -19,8 +19,8 @@ import { isDev } from "@shared/helpers"
 import { isVersionLowerThan } from "@shared/versions"
 import {
   SECTION_NUMBERING,
-  getInitialSectionNumbering,
   getSectionNumberingAfterOptionsChange,
+  resolveSectionNumbering,
 } from "@shared/sectionNumbering"
 import { uuidv4, setIcon, setBadgeText } from "./helpers"
 import { sendEvent, sendPageData, sendFeedback, sendLog } from "./tracker"
@@ -138,7 +138,7 @@ async function onUpdate(previousVersion: string) {
     ...localStorage,
     courseData: updatedCourseData,
     options: updatedOptions,
-    sectionNumbering: localStorage.sectionNumbering ?? getInitialSectionNumbering(localOptions),
+    sectionNumbering: resolveSectionNumbering(localStorage.sectionNumbering, localOptions),
   } satisfies ExtensionStorage)
 
   if (isDev) {

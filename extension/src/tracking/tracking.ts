@@ -1,15 +1,14 @@
-import { Activity, CourseData, ExtensionOptions, Resource } from "types"
+import { CourseData, ExtensionOptions, PageItems, Resource } from "types"
 
 import { getOriginalHrefsByReplacementHref, getSeenFileKeys } from "./fileHistory"
 import { getMissingHrefs } from "./missingItems"
 
-export interface PageItems<R extends Resource = Resource> {
-  resources: R[]
-  activities: Activity[]
-}
-
 export interface TrackingResult<R extends Resource = Resource> extends PageItems<R> {
   data: CourseData
+}
+
+function getListOrUndefined(hrefs: string[] | undefined): string[] | undefined {
+  return hrefs?.length ? hrefs : undefined
 }
 
 /**
@@ -113,14 +112,14 @@ export function applyTracking<R extends Resource>(
   const data: CourseData = {
     seenResources: seenResources.map((r) => r.href),
     seenFileKeys,
-    reuploadedResources: stillReuploadedHrefs.length ? stillReuploadedHrefs : undefined,
+    reuploadedResources: getListOrUndefined(stillReuploadedHrefs),
     missingResources,
-    reappearedResources: reappearedHrefs.length ? reappearedHrefs : undefined,
+    reappearedResources: getListOrUndefined(reappearedHrefs),
     newResources: resources.filter((r) => r.isNew).map((r) => r.href),
     seenActivities: activities.filter((a) => !a.isNew).map((a) => a.href),
     newActivities: activities.filter((a) => a.isNew).map((a) => a.href),
     missingActivities,
-    reappearedActivities: reappearedActivityHrefs.length ? reappearedActivityHrefs : undefined,
+    reappearedActivities: getListOrUndefined(reappearedActivityHrefs),
     lastModifiedHeaders,
   }
 
@@ -167,16 +166,12 @@ export function markResourcesAsSeen(
   )
   return {
     ...stored,
-    reappearedResources: unacknowledgedReappearedHrefs?.length
-      ? unacknowledgedReappearedHrefs
-      : undefined,
+    reappearedResources: getListOrUndefined(unacknowledgedReappearedHrefs),
     seenFileKeys: getSeenFileKeys(
       stored,
       currentResources.filter((r) => seenResources.has(r.href))
     ),
-    reuploadedResources: unacknowledgedReuploadedHrefs?.length
-      ? unacknowledgedReuploadedHrefs
-      : undefined,
+    reuploadedResources: getListOrUndefined(unacknowledgedReuploadedHrefs),
     seenResources: [...seenResources],
     newResources: stillNewResources,
     lastModifiedHeaders,

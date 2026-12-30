@@ -42,6 +42,11 @@ export interface Activity extends Resource {
   activityType: string
 }
 
+export interface PageItems<R extends Resource = Resource> {
+  resources: R[]
+  activities: Activity[]
+}
+
 export interface CourseData {
   seenResources: string[]
   seenFileKeys?: Record<string, string>

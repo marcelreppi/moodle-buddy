@@ -96,13 +96,7 @@ export function getFileTypeFromURL(url: string): string {
 }
 
 export function padNumber(n: number, padding = 0): string {
-  const nString = String(n)
-
-  if (nString.length < padding) {
-    return "0".repeat(padding - nString.length) + nString
-  }
-
-  return nString
+  return String(n).padStart(padding, "0")
 }
 
 // Raw UTF-8 bytes in a header value arrive as one character per byte

@@ -19,9 +19,16 @@ import {
 } from "@shared/firefoxDataConsent"
 import logger from "@shared/logger"
 import { countPageSample } from "@shared/pageSamples"
+import { CANCELLED_BY_USER_MESSAGE, NETWORK_ERROR_MESSAGES } from "./downloadFailure"
 import { toTechnicalEvent, toTechnicalLog } from "./technicalPayload"
 
 const FEEDBACK_PATH = "/feedback"
+const STORAGE_QUOTA_EXCEEDED_MESSAGE = "QUOTA_BYTES quota exceeded"
+const SKIPPED_LOG_MESSAGES = [
+  ...NETWORK_ERROR_MESSAGES,
+  CANCELLED_BY_USER_MESSAGE,
+  STORAGE_QUOTA_EXCEEDED_MESSAGE,
+]
 
 async function isSendingAllowedInFirefox(path: string): Promise<boolean> {
   // The user sends feedback on purpose with the contact form
@@ -124,16 +131,7 @@ export async function sendFeedback(payload: FeedbackPayloadData): Promise<void> 
 export async function sendLog(payload: LogPayloadData): Promise<void> {
   const { errorMessage } = payload
 
-  const skipMessages = [
-    // A request that could not be made (offline, page closed, ...), in the wording of
-    // Chrome, Firefox and WebKit
-    "Failed to fetch",
-    "NetworkError when attempting to fetch resource.",
-    "Load failed",
-    "Download canceled by the user",
-    "QUOTA_BYTES quota exceeded",
-  ]
-  if (errorMessage && skipMessages.includes(errorMessage)) {
+  if (errorMessage && SKIPPED_LOG_MESSAGES.includes(errorMessage)) {
     return
   }
 
