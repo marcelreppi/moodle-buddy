@@ -5,6 +5,12 @@ import { COMMANDS } from "@shared/constants"
 import defaultExtensionOptions from "@shared/defaultExtensionOptions"
 import { DashboardScanResultMessage, DashboardUpdateCourseMessage, Message } from "types"
 
+function isDashboardScanResult(
+  message: Message | undefined
+): message is DashboardScanResultMessage {
+  return message !== undefined && "courses" in message
+}
+
 const origin = "https://moodle.example.edu"
 const courseLinks = [1, 2].map((id) => `${origin}/course/view.php?id=${id}`)
 
@@ -187,10 +193,11 @@ describe("dashboard scan", () => {
       },
     })
     const messagesOfScan = await dashboard.openPopup()
-    const scanResult = messagesOfScan.find(
-      (message): message is DashboardScanResultMessage => message.command === COMMANDS.SCAN_RESULT
-    )
-    expect(scanResult?.courses[0].resources.map((r) => r.isNew)).toEqual([true])
+    const scanResult = messagesOfScan.find((message) => message.command === COMMANDS.SCAN_RESULT)
+    if (!isDashboardScanResult(scanResult)) {
+      throw new Error("The first scan result does not list the dashboard courses")
+    }
+    expect(scanResult.courses[0].resources.map((r) => r.isNew)).toEqual([true])
 
     const messages = await dashboard.send({
       command: COMMANDS.DASHBOARD_DOWNLOAD_COURSE,

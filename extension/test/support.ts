@@ -141,7 +141,8 @@ export const onDownloadChanged = vi.mocked(chrome.downloads.onChanged.addListene
 export const onMessage = vi.mocked(chrome.runtime.onMessage.addListener).mock
   .calls[0][0] as unknown as (message: unknown) => Promise<void>
 
-type DownloadMessageOverrides = Pick<DownloadMessage, "id"> & Partial<DownloadMessage>
+type DownloadMessageOverrides = Pick<DownloadMessage, "id"> &
+  Partial<Pick<DownloadMessage, "courseLink" | "diagnostics">>
 
 export async function sendDownloadMessage(
   resources: Resource[],

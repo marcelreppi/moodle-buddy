@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 
+import { MAX_SEGMENT_LENGTH } from "../src/background-scripts/fileNames"
 import { sendLog } from "../src/background-scripts/tracker"
 import {
   MOODLE,
@@ -114,11 +115,13 @@ describe("File names that the browser rejects", () => {
 })
 
 describe("Names that are too long", () => {
+  const PDF_EXTENSION = ".pdf"
+  const MAX_PDF_STEM_LENGTH = MAX_SEGMENT_LENGTH - PDF_EXTENSION.length
   const longName = `Lecture ${"long title ".repeat(30)}end`
 
   it("keeps the extension of a long file name", async () => {
     await expectFileNames([pluginFile({ name: `${longName}.pdf` })], {}, [
-      `Physics/${longName.slice(0, 251)}.pdf`,
+      `Physics/${longName.slice(0, MAX_PDF_STEM_LENGTH)}.pdf`,
     ])
   })
 
@@ -131,7 +134,7 @@ describe("Names that are too long", () => {
     })
 
     await expectFileNames([fileResource({ name: longName })], {}, [
-      `Physics/${longName.slice(0, 251)}.pdf`,
+      `Physics/${longName.slice(0, MAX_PDF_STEM_LENGTH)}.pdf`,
     ])
   })
 
@@ -145,7 +148,7 @@ describe("Names that are too long", () => {
     })
 
     await expectFileNames([folderResource({ name: longName })], {}, [
-      `Physics/${longName.slice(0, 255).trimEnd()}/sheet 1.pdf`,
+      `Physics/${longName.slice(0, MAX_SEGMENT_LENGTH).trimEnd()}/sheet 1.pdf`,
     ])
   })
 
@@ -160,8 +163,8 @@ describe("Names that are too long", () => {
   })
 
   it("does not change a long name that fits", async () => {
-    const name = `${"a".repeat(251)}.pdf`
-    const section = "s".repeat(255)
+    const name = `${"a".repeat(MAX_PDF_STEM_LENGTH)}${PDF_EXTENSION}`
+    const section = "s".repeat(MAX_SEGMENT_LENGTH)
 
     await expectFileNames(
       [pluginFile({ name, section })],
