@@ -4,8 +4,10 @@ import { getURLRegex } from "./regexHelpers"
 import { parseURL } from "./url"
 import logger from "./logger"
 
+export const MAIN_REGION_SELECTOR = "#region-main"
+
 export function checkForMoodle(): boolean {
-  const isMoodle = Boolean(document.querySelector("#region-main"))
+  const isMoodle = Boolean(document.querySelector(MAIN_REGION_SELECTOR))
   logger.debug({ isMoodle })
   return isMoodle
 }
@@ -16,6 +18,9 @@ export function isCourseTilesFormat(document: Document): boolean {
 
 export const UNKNOWN_COURSE_NAME = "Unknown Course"
 export const UNKNOWN_COURSE_SHORTCUT = "Unknown Shortcut"
+export const UNKNOWN_SECTION_NAME = "Unknown Section"
+const UNKNOWN_ACTIVITY_NAME = "Unknown Activity"
+const UNKNOWN_ACTIVITY_TYPE = "Unkown Activity Type"
 const NAVBAR_SELECTOR = "#page-navbar"
 const BREADCRUMB_LINK_SELECTOR = "li a"
 
@@ -90,7 +95,7 @@ export function parseCourseNameFromCoursePage(
     }
   }
 
-  const mainHTML = document.querySelector("#region-main")
+  const mainHTML = document.querySelector(MAIN_REGION_SELECTOR)
   if (mainHTML) {
     const firstHeader = mainHTML.querySelector("h1")
     if (firstHeader) {
@@ -194,8 +199,8 @@ export function parseCourseNameFromNavBar(document: Document, options: Extension
     }
   }
 
-  const navbar = document.querySelector("#page-navbar")
-  const breadcrumbs = navbar?.querySelectorAll("li a")
+  const navbar = document.querySelector(NAVBAR_SELECTOR)
+  const breadcrumbs = navbar?.querySelectorAll(BREADCRUMB_LINK_SELECTOR)
   if (navbar && breadcrumbs && breadcrumbs.length > 0) {
     const courseBreadcrumb = findCourseBreadcrumb(navbar) ?? breadcrumbs[0]
     const title = courseBreadcrumb?.getAttribute("title")?.trim()
@@ -400,18 +405,17 @@ type QuerySelectorTypes =
   | "media"
   | "videoservice"
 export function getQuerySelector(type: QuerySelectorTypes, options: ExtensionOptions): string {
-  const baseURL = ""
-  const fileSelector = `[href*="${baseURL}/mod/resource"]`
-  const folderSelector = `[href*="${baseURL}/mod/folder"]`
-  const pluginFileSelector = `[href*="${baseURL}/pluginfile"]:not(.mediafallbacklink)`
-  const urlSelector = `[href*="${baseURL}/mod/url"]`
+  const fileSelector = `[href*="/mod/resource"]`
+  const folderSelector = `[href*="/mod/folder"]`
+  const pluginFileSelector = `[href*="/pluginfile"]:not(.mediafallbacklink)`
+  const urlSelector = `[href*="/mod/url"]`
   const videoSelector = `video source`
   const audioSelector = `audio source`
   // Moodle shows a small preview as the icon of an image file, next to the link to the file
-  const imageSelector = `img[src*="${baseURL}/pluginfile"]:not([src*="?preview=tinyicon"]):not([src*="&preview=tinyicon"])`
-  const videoServiceSelector = `video[src*="${baseURL}/mod/videoservice/file.php"]`
+  const imageSelector = `img[src*="/pluginfile"]:not([src*="?preview=tinyicon"]):not([src*="&preview=tinyicon"])`
+  const videoServiceSelector = `video[src*="/mod/videoservice/file.php"]`
   // Any link with /mod/xxx except /mod/resource and /mod/folder
-  const activityQuerySelector = `[href*="${baseURL}/mod/"]:not(${fileSelector}):not(${folderSelector})`
+  const activityQuerySelector = `[href*="/mod/"]:not(${fileSelector}):not(${folderSelector})`
 
   let selector = ""
   switch (type) {
@@ -651,7 +655,7 @@ export function parseActivityNameFromNode(node: HTMLElement): string {
     }
   }
 
-  return "Unknown Activity"
+  return UNKNOWN_ACTIVITY_NAME
 }
 
 export function parseActivityTypeFromNode(node: HTMLElement): string {
@@ -676,7 +680,7 @@ export function parseActivityTypeFromNode(node: HTMLElement): string {
     }
   }
 
-  return "Unkown Activity Type"
+  return UNKNOWN_ACTIVITY_TYPE
 }
 
 /**
@@ -696,6 +700,9 @@ function decodeCharacterReferences(text: string): string {
     }
   })
 }
+
+export const SECTION_SELECTOR = "li[id^='section-']"
+const GENERAL_SECTION_ID = "section-0"
 
 export function parseSectionName(
   node: HTMLElement,
@@ -757,12 +764,12 @@ export function parseSectionName(
     }
   }
 
-  if (section.id === "section-0") {
+  if (section.id === GENERAL_SECTION_ID) {
     // Often courses contain general info in there without a section title
     return ""
   }
 
-  return "Unknown Section"
+  return UNKNOWN_SECTION_NAME
 }
 
 /**
@@ -772,7 +779,7 @@ export function parseSectionName(
  * - Moodle 4.4 marks the elements that show the name of a section, e.g. in the breadcrumb
  */
 export function parseDeclaredSectionName(node: HTMLElement, document: Document): string {
-  const section = node.closest("li[id^='section-']")
+  const section = node.closest(SECTION_SELECTOR)
   if (!section) return ""
 
   const sectionNameAttribute = section.getAttribute("data-sectionname")?.trim()
@@ -830,7 +837,6 @@ export function parseSectionNameFromDocumentTitle(
   return labelledSectionName.slice(labelEnd + 1).trim()
 }
 
-export const SECTION_SELECTOR = "li[id^='section-']"
 const SECTION_NUMBER_IN_ID_REGEX = /^section-(\d+)$/
 
 export function parseSectionNumber(node: HTMLElement): number | undefined {

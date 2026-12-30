@@ -19,6 +19,10 @@ import {
 import { browserName } from "detect-browser"
 
 import {
+  MAIN_REGION_SELECTOR,
+  UNKNOWN_COURSE_NAME,
+  UNKNOWN_COURSE_SHORTCUT,
+  UNKNOWN_SECTION_NAME,
   parseFileNameFromPluginFileURL,
   getDownloadButton,
   getDownloadIdTag,
@@ -192,6 +196,7 @@ function getDisplayName(fileName: string, resource: Resource): string {
 }
 
 const LAST_MODIFIED_HEADER = "last-modified"
+const START_RETRY_INTERVAL_MS = 1000
 const RELOAD_UPDATED_FILE: RequestInit = { cache: "reload" }
 
 function isValidFileDate(value: string | null | undefined): value is string {
@@ -283,7 +288,6 @@ export class Downloader {
 
   private prepLimit: LimitFunction
   private downloadLimit: LimitFunction
-  private retryInterval: number
 
   constructor(
     id: string,
@@ -316,7 +320,6 @@ export class Downloader {
 
     this.prepLimit = pLimit(this.options.maxConcurrentDownloads)
     this.downloadLimit = pLimit(this.options.maxConcurrentDownloads)
-    this.retryInterval = 1000
 
     this.start()
   }
@@ -631,7 +634,7 @@ export class Downloader {
       } else {
         setTimeout(() => {
           this.downloadLimit(startDownload)
-        }, this.retryInterval)
+        }, START_RETRY_INTERVAL_MS)
       }
     }
 
@@ -662,9 +665,10 @@ export class Downloader {
     const { lastModified, resourceIndex, section, sectionIndex } = resource
 
     // Remove illegal characters from possible filename parts
-    const cleanCourseShortcut = sanitizeFileName(this.courseShortcut, "_") || "Unknown Shortcut"
-    const cleanCourseName = sanitizeFileName(this.courseName, "") || "Unknown Course"
-    const cleanSectionName = sanitizeFileName(section) || "Unknown Section"
+    const cleanCourseShortcut =
+      sanitizeFileName(this.courseShortcut, "_") || UNKNOWN_COURSE_SHORTCUT
+    const cleanCourseName = sanitizeFileName(this.courseName, "") || UNKNOWN_COURSE_NAME
+    const cleanSectionName = sanitizeFileName(section) || UNKNOWN_SECTION_NAME
     // The placeholders for folders are replaced at the end
     const cleanFileName = sanitizeLongFileName(fileName)
 
@@ -850,7 +854,7 @@ export class Downloader {
     resource: FileResource
   ): { url: string; isLinkTarget: boolean } | undefined {
     const { document } = parseHTML(html)
-    const mainRegionHTML = document.querySelector("#region-main")
+    const mainRegionHTML = document.querySelector(MAIN_REGION_SELECTOR)
     if (!mainRegionHTML) return undefined
 
     // Pluginfiles (link, image, embedded document, ...)
@@ -943,7 +947,7 @@ export class Downloader {
       await this.download(downloadURL, fileName, resource)
     } else {
       // Outside of the main region there are other files, e.g. the site icon in the page head
-      const mainRegion = document.querySelector("#region-main") ?? document.body
+      const mainRegion = document.querySelector(MAIN_REGION_SELECTOR) ?? document.body
       const fileNodes = mainRegion.querySelectorAll<HTMLAnchorElement>(
         getQuerySelector("pluginfile", this.options)
       )

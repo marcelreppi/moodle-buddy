@@ -69,7 +69,7 @@ abstract class MoodlePage {
   constructor(link: string, HTMLDocument: Document, options: ExtensionOptions) {
     this.link = link
     this.HTMLDocument = HTMLDocument
-    this.mainHTML = HTMLDocument.querySelector<HTMLElement>("#region-main")
+    this.mainHTML = HTMLDocument.querySelector<HTMLElement>(parser.MAIN_REGION_SELECTOR)
     this.options = options
     this.name = this.parseCourseName(HTMLDocument, options)
     this.shortcut = this.parseCourseShortcut(HTMLDocument, options)
