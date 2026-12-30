@@ -1,15 +1,15 @@
-import { parseHTML } from "linkedom"
 import { describe, expect, it } from "vitest"
 
 import defaultExtensionOptions from "@shared/defaultExtensionOptions"
 import { SECTION_NUMBERING, SectionNumbering } from "@shared/sectionNumbering"
-import { ExtensionStorage } from "types"
 import CoursePage from "../CoursePage"
 import SectionPage from "../SectionPage"
 import { createMemoryPageStorage } from "../../tracking/tests/memoryPageStorage"
+import { parseDocument } from "@shared/tests/parseDocument"
+import { fileModule, sectionsOfResources } from "./moduleMarkup"
 
 function createDocument(main = '<main id="region-main"></main>'): Document {
-  return parseHTML(`
+  return parseDocument(`
     <html>
       <body>
         <nav id="page-navbar">
@@ -18,7 +18,7 @@ function createDocument(main = '<main id="region-main"></main>'): Document {
         ${main}
       </body>
     </html>
-  `).document as unknown as Document
+  `)
 }
 
 describe("SectionPage", () => {
@@ -35,7 +35,7 @@ describe("SectionPage", () => {
   })
 
   it("does not take the title of the section for the short name of the course", () => {
-    const { document } = parseHTML(`
+    const document = parseDocument(`
       <html>
         <body>
           <div id="page-navbar">
@@ -64,7 +64,7 @@ describe("SectionPage", () => {
     `)
     const section = new SectionPage(
       "https://moodle.example.edu/course/section.php?id=7",
-      document as unknown as Document,
+      document,
       { ...defaultExtensionOptions }
     )
 
@@ -72,7 +72,7 @@ describe("SectionPage", () => {
   })
 
   it("reports an unknown short name when the page does not link to its course", () => {
-    const { document } = parseHTML(`
+    const document = parseDocument(`
       <html>
         <body>
           <div id="page-navbar"><ol><li><span>Week 3</span></li></ol></div>
@@ -89,7 +89,7 @@ describe("SectionPage", () => {
     `)
     const section = new SectionPage(
       "https://moodle.example.edu/course/view.php?id=42&section=3",
-      document as unknown as Document,
+      document,
       { ...defaultExtensionOptions }
     )
 
@@ -97,7 +97,7 @@ describe("SectionPage", () => {
   })
 
   it("reports an unknown short name when the breadcrumb links to the section but not to the course", () => {
-    const { document } = parseHTML(`
+    const document = parseDocument(`
       <html>
         <body>
           <div id="page-navbar">
@@ -120,7 +120,7 @@ describe("SectionPage", () => {
     `)
     const section = new SectionPage(
       "https://moodle.example.edu/course/view.php?id=42&section=3",
-      document as unknown as Document,
+      document,
       { ...defaultExtensionOptions }
     )
 
@@ -128,7 +128,7 @@ describe("SectionPage", () => {
   })
 
   it("reads the short name from a course breadcrumb that links to the first section", () => {
-    const { document } = parseHTML(`
+    const document = parseDocument(`
       <html>
         <body>
           <div id="page-navbar">
@@ -156,7 +156,7 @@ describe("SectionPage", () => {
     `)
     const section = new SectionPage(
       "https://moodle.example.edu/course/view.php?id=42&section=3",
-      document as unknown as Document,
+      document,
       { ...defaultExtensionOptions }
     )
 
@@ -173,16 +173,9 @@ describe("SectionPage", () => {
       seenActivities: ["https://moodle.example.edu/mod/assign/view.php?id=2"],
       newActivities: [],
     }
-    const storage: ExtensionStorage = {
+    const storage = {
       options: defaultExtensionOptions,
-      browserId: "test",
-      overviewCourseLinks: [],
-      nUpdates: 0,
-      userHasRated: false,
-      totalDownloadedFiles: 0,
-      rateHintLevel: 0,
       courseData: { [courseLink]: storedCourseData },
-      lastBackgroundScanMillis: 0,
     }
     const section = new SectionPage(sectionLink, createDocument(), {
       ...defaultExtensionOptions,
@@ -203,14 +196,8 @@ describe("SectionPage", () => {
     const sectionLink = "https://moodle.example.edu/course/view.php?id=42&section=3"
     const resourceLink = "https://moodle.example.edu/mod/resource/view.php?id=7"
     const activityLink = "https://moodle.example.edu/mod/assign/view.php?id=8"
-    const storage: ExtensionStorage = {
+    const storage = {
       options: defaultExtensionOptions,
-      browserId: "test",
-      overviewCourseLinks: [],
-      nUpdates: 0,
-      userHasRated: false,
-      totalDownloadedFiles: 0,
-      rateHintLevel: 0,
       courseData: {
         [sectionLink]: {
           seenResources: [resourceLink],
@@ -219,7 +206,6 @@ describe("SectionPage", () => {
           newActivities: [],
         },
       },
-      lastBackgroundScanMillis: 0,
     }
     const document = createDocument(`
       <main id="region-main">
@@ -244,32 +230,23 @@ describe("SectionPage", () => {
   describe("sections of the listed items", () => {
     const courseLink = "https://moodle.example.edu/course/view.php?id=42"
 
-    function file(id: number, name: string): string {
-      return `
-        <li id="module-${id}" class="activity resource modtype_resource">
-          <a href="https://moodle.example.edu/mod/resource/view.php?id=${id}">
-            <span class="instancename">${name}</span>
-          </a>
-        </li>`
-    }
-
     async function scanSections(
       link: string,
       body: string,
       sectionNumbering?: SectionNumbering,
       documentTitle = ""
     ) {
-      const { document } = parseHTML(
+      const document = parseDocument(
         `<html><head><title>${documentTitle}</title></head><body>${body}</body></html>`
       )
-      const section = new SectionPage(link, document as unknown as Document, {
+      const section = new SectionPage(link, document, {
         ...defaultExtensionOptions,
       })
       await section.scan(
         createMemoryPageStorage({ options: defaultExtensionOptions, sectionNumbering })
       )
 
-      return section.resources.map((r) => [r.name, r.section, r.sectionIndex])
+      return sectionsOfResources(section)
     }
 
     const breadcrumb = (items: string) => `
@@ -283,10 +260,10 @@ describe("SectionPage", () => {
     it("numbers sections the same way in both numberings", async () => {
       const body = `<div id="region-main"><ul class="topics">
         <li id="section-0" class="section main" aria-label="General">
-          <ul>${file(1, "Syllabus")}</ul>
+          <ul>${fileModule(1, "Syllabus")}</ul>
         </li>
         <li id="section-3" class="section main" aria-label="Week 3">
-          <ul>${file(2, "Slides")}</ul>
+          <ul>${fileModule(2, "Slides")}</ul>
         </li>
       </ul></div>`
 
@@ -299,7 +276,7 @@ describe("SectionPage", () => {
     })
 
     it("never reports an invalid number when the page has no section element", async () => {
-      const body = `<div id="region-main"><ul>${file(1, "Slides")}</ul></div>`
+      const body = `<div id="region-main"><ul>${fileModule(1, "Slides")}</ul></div>`
 
       for (const numbering of [SECTION_NUMBERING.COURSE, SECTION_NUMBERING.MOODLE]) {
         const sections = await scanSections(`${courseLink}&section=3`, body, numbering)
@@ -315,11 +292,11 @@ describe("SectionPage", () => {
         <div id="region-main"><ul class="topics">
           <li id="section-0" class="section main" aria-labelledby="sectionid-10-title">
             <h3 id="sectionid-10-title" class="sectionname">General</h3>
-            <ul>${file(1, "Syllabus")}</ul>
+            <ul>${fileModule(1, "Syllabus")}</ul>
           </li>
           <li id="section-3" class="section main" aria-labelledby="sectionid-13-title">
             <h3 id="sectionid-13-title" class="sectionname">Week 3</h3>
-            <ul>${file(2, "Lecture notes")}</ul>
+            <ul>${fileModule(2, "Lecture notes")}</ul>
           </li>
         </ul></div>`
       )
@@ -337,7 +314,7 @@ describe("SectionPage", () => {
         <div id="region-main"><ul class="topics">
           <li id="section-3" class="section course-section main" data-id="13" data-number="3">
             <div class="course-section-header" data-for="section_title"></div>
-            <ul>${file(2, "Lecture notes")}</ul>
+            <ul>${fileModule(2, "Lecture notes")}</ul>
           </li>
         </ul></div>`
       )
@@ -354,7 +331,7 @@ describe("SectionPage", () => {
               data-sectionname="Theory &amp;amp; Practice">
             <div class="course-section-header" data-for="section_title"></div>
             <ul>
-              ${file(2, "Lecture notes")}
+              ${fileModule(2, "Lecture notes")}
               <li id="module-3" class="activity subsection modtype_subsection">
                 <ul>
                   <li id="section-9" class="section course-section main delegated-section"
@@ -362,7 +339,7 @@ describe("SectionPage", () => {
                     <h3 class="sectionname">
                       <a href="https://moodle.example.edu/course/section.php?id=19">Exercises</a>
                     </h3>
-                    <ul>${file(4, "Exercise sheet")}</ul>
+                    <ul>${fileModule(4, "Exercise sheet")}</ul>
                   </li>
                 </ul>
               </li>
@@ -382,7 +359,7 @@ describe("SectionPage", () => {
         <div id="region-main"><ul class="topics">
           <li id="section-3" class="section course-section main" data-id="13" data-number="3">
             <div class="course-section-header" data-for="section_title"></div>
-            <ul>${file(2, "Lecture notes")}</ul>
+            <ul>${fileModule(2, "Lecture notes")}</ul>
           </li>
         </ul></div>`
       const scanWithDocumentTitle = (documentTitle: string, selectedSection = 3) =>

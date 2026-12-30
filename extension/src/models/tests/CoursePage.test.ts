@@ -1,4 +1,4 @@
-import { DOMParser, parseHTML } from "linkedom"
+import { DOMParser } from "linkedom"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import defaultExtensionOptions from "@shared/defaultExtensionOptions"
@@ -7,22 +7,18 @@ import { ExtensionStorage } from "types"
 import ActivityPage from "../ActivityPage"
 import CoursePage from "../CoursePage"
 import { createMemoryPageStorage } from "../../tracking/tests/memoryPageStorage"
+import { parseDocument } from "@shared/tests/parseDocument"
+import { fileModule, sectionsOfResources } from "./moduleMarkup"
 
 const courseLink = "https://moodle.example.edu/course/view.php?id=42"
 
 function createDocument(body: string): Document {
-  return parseHTML(`<html><body>${body}</body></html>`).document as unknown as Document
+  return parseDocument(`<html><body>${body}</body></html>`)
 }
 
-function createStorage(): ExtensionStorage {
+function createStorage(): Pick<ExtensionStorage, "options" | "courseData"> {
   return {
     options: defaultExtensionOptions,
-    browserId: "test",
-    overviewCourseLinks: [],
-    nUpdates: 0,
-    userHasRated: false,
-    totalDownloadedFiles: 0,
-    rateHintLevel: 0,
     courseData: {
       [courseLink]: {
         seenResources: ["https://moodle.example.edu/existing.pdf"],
@@ -31,7 +27,6 @@ function createStorage(): ExtensionStorage {
         newActivities: [],
       },
     },
-    lastBackgroundScanMillis: 0,
   }
 }
 
@@ -128,22 +123,15 @@ describe("CoursePage", () => {
   })
 
   describe("section numbers", () => {
-    const file = (id: number, name: string) => `
-      <li id="module-${id}" class="activity resource modtype_resource">
-        <a href="https://moodle.example.edu/mod/resource/view.php?id=${id}">
-          <span class="instancename">${name}</span>
-        </a>
-      </li>`
-
     // The general section and section 2 have files, section 1 is empty
     const body = `
       <div id="region-main"><ul class="topics">
         <li id="section-0" class="section main" aria-label="General">
-          <ul>${file(1, "Syllabus")}</ul>
+          <ul>${fileModule(1, "Syllabus")}</ul>
         </li>
         <li id="section-1" class="section main" aria-label="Week 1"><ul></ul></li>
         <li id="section-2" class="section main" aria-label="Week 2">
-          <ul>${file(2, "Slides")}</ul>
+          <ul>${fileModule(2, "Slides")}</ul>
         </li>
       </ul></div>`
 
@@ -154,7 +142,7 @@ describe("CoursePage", () => {
       await course.scan(
         createMemoryPageStorage({ options: defaultExtensionOptions, sectionNumbering })
       )
-      return course.resources.map((r) => [r.name, r.section, r.sectionIndex])
+      return sectionsOfResources(course)
     }
 
     it("are the numbers Moodle gives the sections, counted from 1", async () => {
@@ -187,8 +175,8 @@ describe("CoursePage", () => {
       // The tiles format loads its sections one by one and names them by their database id
       const tiles = `
         <div id="region-main">
-          <div id="section-48231" aria-label="Week 1">${file(1, "Syllabus")}</div>
-          <div id="section-48240" aria-label="Week 2">${file(2, "Slides")}</div>
+          <div id="section-48231" aria-label="Week 1">${fileModule(1, "Syllabus")}</div>
+          <div id="section-48240" aria-label="Week 2">${fileModule(2, "Slides")}</div>
         </div>`
 
       expect(await scanSections(tiles, SECTION_NUMBERING.MOODLE)).toEqual([
@@ -284,7 +272,7 @@ describe("CoursePage in the tiles format", () => {
   }
 
   function createTilesDocument(tiles: string, head = ""): Document {
-    return parseHTML(`
+    return parseDocument(`
       <html>
         <head>
           <script>M.cfg = {"wwwroot":"${origin}","sesskey":"abc123","contextid":77};</script>
@@ -296,7 +284,7 @@ describe("CoursePage in the tiles format", () => {
           </div>
         </body>
       </html>
-    `).document as unknown as Document
+    `)
   }
 
   function sectionContent(sectionId: number): string {
@@ -429,7 +417,7 @@ describe("CoursePage in the tiles format", () => {
 
   it("finds the session key in the logout link and the context in the body class", async () => {
     const { fetchMock, requestedSectionIds } = mockTileRequests()
-    const document = parseHTML(`
+    const document = parseDocument(`
       <html>
         <body class="format-tiles context-88">
           <a href="/login/logout.php?sesskey=xyz789">Log out</a>
@@ -440,7 +428,7 @@ describe("CoursePage in the tiles format", () => {
           </div>
         </body>
       </html>
-    `).document as unknown as Document
+    `)
 
     await scan(document)
 

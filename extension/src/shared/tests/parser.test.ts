@@ -19,6 +19,7 @@ import {
   parseSectionName,
   parseSectionNumber,
 } from "@shared/parser"
+import { parseDocument } from "./parseDocument"
 
 describe("parseFileNameFromNode", () => {
   function createNode(html: string): HTMLElement {
@@ -158,7 +159,7 @@ describe("custom selectors", () => {
   ]
 
   function createDocument(): Document {
-    return parseHTML(`
+    return parseDocument(`
       <html><body>
         <nav id="page-navbar"><ol>
           <li><a href="https://moodle.example.edu/course/view.php?id=42" title="Physics 1">PHY1</a></li>
@@ -173,7 +174,7 @@ describe("custom selectors", () => {
           </li>
         </main>
       </body></html>
-    `).document as unknown as Document
+    `)
   }
 
   it("uses a valid custom selector", () => {
@@ -216,12 +217,12 @@ describe("custom selectors", () => {
 
 describe("course name and short name from the breadcrumb", () => {
   function createDocument(items: string): Document {
-    return parseHTML(`
+    return parseDocument(`
       <html><body>
         <div id="page-navbar"><nav><ol class="breadcrumb">${items}</ol></nav></div>
         <div id="region-main"></div>
       </body></html>
-    `).document as unknown as Document
+    `)
   }
 
   const read = (document: Document) => [
@@ -307,7 +308,7 @@ describe("course name and short name from the breadcrumb", () => {
 
 describe("parseSectionName", () => {
   function sectionName(sectionAttributes: string): string {
-    const { document } = parseHTML(`
+    const document = parseDocument(`
       <html><body><div id="region-main">
         <li id="section-1" ${sectionAttributes}>
           <a id="file" href="https://moodle.example.edu/mod/resource/view.php?id=1">Notes</a>
@@ -316,7 +317,7 @@ describe("parseSectionName", () => {
     `)
     return parseSectionName(
       document.getElementById("file") as unknown as HTMLElement,
-      document as unknown as Document,
+      document,
       defaultExtensionOptions
     )
   }
@@ -336,7 +337,7 @@ describe("parseSectionName", () => {
   it("keeps naming a section without a heading of its own after the first heading inside it", () => {
     // Seen in courses in the tiles format with subsections. The name is not the one Moodle
     // shows, but the page does not print the real one, and "Unknown Section" would be worse.
-    const { document } = parseHTML(`
+    const document = parseDocument(`
       <html><body><div id="region-main">
         <li id="section-zero-container" data-sectionname="General">
           <a id="file" href="https://moodle.example.edu/mod/resource/view.php?id=1">Notes</a>
@@ -356,7 +357,7 @@ describe("parseSectionName", () => {
     expect(
       parseSectionName(
         document.getElementById("file") as unknown as HTMLElement,
-        document as unknown as Document,
+        document,
         defaultExtensionOptions
       )
     ).toBe("Lab 1")
@@ -365,7 +366,7 @@ describe("parseSectionName", () => {
 
 describe("parseActivityNameFromNode", () => {
   function activity(instanceName: string): HTMLElement {
-    const { document } = parseHTML(`
+    const document = parseDocument(`
       <html><body>
         <li id="module-1" class="activity modtype_url">
           <a href="https://moodle.example.edu/mod/url/view.php?id=1">${instanceName}</a>
@@ -409,7 +410,7 @@ describe("parseActivityNameFromNode", () => {
 
 describe("parseSectionNumber", () => {
   function nodeIn(html: string): HTMLElement {
-    const { document } = parseHTML(`<html><body>${html}</body></html>`)
+    const document = parseDocument(`<html><body>${html}</body></html>`)
     return document.querySelector("a") as unknown as HTMLElement
   }
 
@@ -441,8 +442,7 @@ describe("course of a page", () => {
   const base = "https://moodle.example.edu"
 
   function page(bodyClass: string, body = ""): Document {
-    return parseHTML(`<html><body class="${bodyClass}">${body}</body></html>`)
-      .document as unknown as Document
+    return parseDocument(`<html><body class="${bodyClass}">${body}</body></html>`)
   }
 
   describe("parseCourseId", () => {
@@ -540,7 +540,7 @@ describe("course of a page", () => {
 
 describe("parseActivityNameFromPage", () => {
   function pageOf(body: string): Document {
-    return parseHTML(`<html><body>${body}</body></html>`).document as unknown as Document
+    return parseDocument(`<html><body>${body}</body></html>`)
   }
 
   it("reads the name from the activity header of Moodle 4.3 and later", () => {

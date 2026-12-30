@@ -1,4 +1,3 @@
-import { parseHTML } from "linkedom"
 import { describe, expect, it } from "vitest"
 
 import defaultExtensionOptions from "@shared/defaultExtensionOptions"
@@ -7,6 +6,8 @@ import ActivityPage from "../ActivityPage"
 import CoursePage from "../CoursePage"
 import SectionPage from "../SectionPage"
 import { MemoryPageStorage, createMemoryPageStorage } from "../../tracking/tests/memoryPageStorage"
+import { parseDocument } from "@shared/tests/parseDocument"
+import { sectionsOfResources } from "./moduleMarkup"
 
 const base = "https://moodle.example.edu"
 const courseLink = `${base}/course/view.php?id=42`
@@ -16,8 +17,7 @@ const notesLink = `${base}/mod/resource/view.php?id=7`
 const briefLink = `${base}/pluginfile.php/1/mod_assign/intro/brief.pdf`
 
 function createDocument(body: string): Document {
-  return parseHTML(`<html><body class="course-42">${body}</body></html>`)
-    .document as unknown as Document
+  return parseDocument(`<html><body class="course-42">${body}</body></html>`)
 }
 
 const weekThreeModules = `
@@ -47,6 +47,17 @@ function createCourseDocument(): Document {
       </ul>
     </div>
   `)
+}
+
+const contextOfCourseDocument = {
+  positionBySectionName: { General: 1, "Week 1": 2, "Week 3": 3 },
+  positionByMoodleNumber: { 0: 1, 1: 2, 3: 3 },
+  sectionByModuleKey: {
+    "resource:1": { name: "General", moodleNumber: 0 },
+    "resource:2": { name: "Week 1", moodleNumber: 1 },
+    "resource:7": { name: "Week 3", moodleNumber: 3 },
+    "assign:8": { name: "Week 3", moodleNumber: 3 },
+  },
 }
 
 function createSectionDocument(): Document {
@@ -93,9 +104,6 @@ const createSectionPage = () =>
 const createActivityPage = (link = assignmentLink) =>
   new ActivityPage(link, createActivityDocument(), { ...defaultExtensionOptions })
 
-const sections = (page: CoursePage | ActivityPage) =>
-  page.resources.map((r) => [r.name, r.section, r.sectionIndex])
-
 describe("course context", () => {
   it("is stored when a course page is scanned, in either numbering", async () => {
     for (const numbering of [SECTION_NUMBERING.COURSE, SECTION_NUMBERING.MOODLE]) {
@@ -103,16 +111,7 @@ describe("course context", () => {
 
       await createCoursePage().scan(storage)
 
-      expect(storage.courseContext[courseLink]).toMatchObject({
-        positionBySectionName: { General: 1, "Week 1": 2, "Week 3": 3 },
-        positionByMoodleNumber: { 0: 1, 1: 2, 3: 3 },
-        sectionByModuleKey: {
-          "resource:1": { name: "General", moodleNumber: 0 },
-          "resource:2": { name: "Week 1", moodleNumber: 1 },
-          "resource:7": { name: "Week 3", moodleNumber: 3 },
-          "assign:8": { name: "Week 3", moodleNumber: 3 },
-        },
-      })
+      expect(storage.courseContext[courseLink]).toMatchObject(contextOfCourseDocument)
     }
   })
 
@@ -136,8 +135,8 @@ describe("SectionPage in the numbering of the course page", () => {
 
     await section.scan(storage)
 
-    expect(sections(course)).toContainEqual(["Lecture notes", "Week 3", 3])
-    expect(sections(section)).toEqual([["Lecture notes", "Week 3", 3]])
+    expect(sectionsOfResources(course)).toContainEqual(["Lecture notes", "Week 3", 3])
+    expect(sectionsOfResources(section)).toEqual([["Lecture notes", "Week 3", 3]])
     expect(section.activities[0]).toMatchObject({ section: "Week 3", sectionIndex: 3 })
   })
 
@@ -149,8 +148,8 @@ describe("SectionPage in the numbering of the course page", () => {
 
     await section.scan(storage)
 
-    expect(sections(section)).toEqual([["Lecture notes", "Week 3", 3]])
-    expect(storage.courseContext[courseLink]).toBeDefined()
+    expect(sectionsOfResources(section)).toEqual([["Lecture notes", "Week 3", 3]])
+    expect(storage.courseContext[courseLink]).toMatchObject(contextOfCourseDocument)
     expect(Object.keys(storage.courseData)).toEqual([sectionLink])
   })
 
@@ -159,7 +158,7 @@ describe("SectionPage in the numbering of the course page", () => {
 
     await section.scan(createStorage(SECTION_NUMBERING.COURSE))
 
-    expect(sections(section)).toEqual([["Lecture notes", "Week 3", 4]])
+    expect(sectionsOfResources(section)).toEqual([["Lecture notes", "Week 3", 4]])
   })
 
   it("falls back when the course page cannot be loaded", async () => {
@@ -171,7 +170,7 @@ describe("SectionPage in the numbering of the course page", () => {
 
     await section.scan(storage)
 
-    expect(sections(section)).toEqual([["Lecture notes", "Week 3", 4]])
+    expect(sectionsOfResources(section)).toEqual([["Lecture notes", "Week 3", 4]])
     expect(storage.courseContext).toEqual({})
   })
 
@@ -185,7 +184,7 @@ describe("SectionPage in the numbering of the course page", () => {
 
     await section.scan(storage)
 
-    expect(sections(section)).toEqual([["Lecture notes", "Week 9", 10]])
+    expect(sectionsOfResources(section)).toEqual([["Lecture notes", "Week 9", 10]])
   })
 })
 
@@ -201,7 +200,7 @@ describe("SectionPage in the numbering of Moodle", () => {
 
     await section.scan(storage)
 
-    expect(sections(section)).toEqual([["Lecture notes", "Week 3", 4]])
+    expect(sectionsOfResources(section)).toEqual([["Lecture notes", "Week 3", 4]])
     expect(loaded).toBe(0)
     expect(storage.courseContext).toEqual({})
   })
@@ -219,7 +218,7 @@ describe("ActivityPage", () => {
 
       await activity.scan(storage)
 
-      expect(sections(activity)).toEqual([["brief.pdf", "Week 3", number]])
+      expect(sectionsOfResources(activity)).toEqual([["brief.pdf", "Week 3", number]])
     }
   })
 
@@ -236,7 +235,7 @@ describe("ActivityPage", () => {
       const activity = createActivityPage()
       await activity.scan(storage)
       expect(course.activities[0].sectionIndex).toBe(expected)
-      expect(sections(activity)).toEqual([["brief.pdf", "Week 3", expected]])
+      expect(sectionsOfResources(activity)).toEqual([["brief.pdf", "Week 3", expected]])
     }
   })
 
@@ -247,7 +246,7 @@ describe("ActivityPage", () => {
       const storage = createStorage(numbering, { [courseLink]: document })
       const activity = createActivityPage()
       await activity.scan(storage)
-      return sections(activity)
+      return sectionsOfResources(activity)
     }
 
     expect(await scanIn(SECTION_NUMBERING.COURSE)).toEqual([["brief.pdf", "Week 3", 2]])
@@ -262,8 +261,8 @@ describe("ActivityPage", () => {
 
     await activity.scan(storage)
 
-    expect(sections(activity)).toEqual([["brief.pdf", "Week 3", 4]])
-    expect(storage.courseContext[courseLink]).toBeDefined()
+    expect(sectionsOfResources(activity)).toEqual([["brief.pdf", "Week 3", 4]])
+    expect(storage.courseContext[courseLink]).toMatchObject(contextOfCourseDocument)
     expect(Object.keys(storage.courseData)).toEqual([assignmentLink])
   })
 
@@ -281,13 +280,13 @@ describe("ActivityPage", () => {
     expect(loaded).toBe(1)
   })
 
-  it("reports no section, as before, without course context", async () => {
+  it("reports no section without course context", async () => {
     for (const numbering of [SECTION_NUMBERING.COURSE, SECTION_NUMBERING.MOODLE]) {
       const activity = createActivityPage()
 
       await activity.scan(createStorage(numbering))
 
-      expect(sections(activity)).toEqual([["brief.pdf", "", 1]])
+      expect(sectionsOfResources(activity)).toEqual([["brief.pdf", "", 1]])
     }
   })
 
@@ -300,7 +299,7 @@ describe("ActivityPage", () => {
 
     await activity.scan(storage)
 
-    expect(sections(activity)).toEqual([["brief.pdf", "", 1]])
+    expect(sectionsOfResources(activity)).toEqual([["brief.pdf", "", 1]])
   })
 
   it("reports no section when the course page does not list the activity", async () => {
@@ -310,6 +309,6 @@ describe("ActivityPage", () => {
 
     await activity.scan(storage)
 
-    expect(sections(activity)).toEqual([["brief.pdf", "", 1]])
+    expect(sectionsOfResources(activity)).toEqual([["brief.pdf", "", 1]])
   })
 })
