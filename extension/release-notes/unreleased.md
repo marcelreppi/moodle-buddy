@@ -7,8 +7,15 @@
 - Moodle Buddy now works on the page of a folder. Open a folder in Moodle to see its files, pick single files, download them into a folder of the same name with their subfolders, and see which files were added since your last visit. When you download all files of the folder, they are saved as the one ZIP file Moodle offers, the same way as from the course page. If ZIP downloads for folders are switched off or Moodle does not offer the folder as a ZIP file, the files are saved one by one. ([#90](https://github.com/marcelreppi/moodle-buddy/issues/90))
 - When files cannot be downloaded, the popup now lists them and gives the reason. It also tells you when you have to log in to Moodle again.
 
+## Changed
+
+- If you already include section numbers in file or folder names, downloads from the course page keep the old numbering. If you turn both options off and later turn either one back on, or enable numbering for the first time, Moodle Buddy counts the general section as 1 and includes empty sections in the count. You may see gaps in the numbers.
+
 ## Fixed
 
+- In courses that use the Tiles format, a locked tile no longer prevents Moodle Buddy from listing files in the other tiles.
+- On older Moodle sites and sites using the Classic theme, downloads from activity and section pages now use the course folder. If you previously found files under "Unknown Course" or the section title, look in the course folder for new downloads. Existing files stay where they are. File names that include the course shortcut now use the shortcut instead of "Dashboard".
+- Moodle Buddy now recognizes course pages on sites where Moodle is installed in a folder such as `/mymoodle`. It used to mistake them for the dashboard.
 - Fixed an error that kept Moodle Buddy from showing any files of a page when the address of a single file on it was written incorrectly, for example with a `%` that is not part of a character code.
 - Emptying a number field in the options, such as "Maximum concurrent downloads", no longer stops all downloads.
 - "All", "Files" and "Folders" in the detailed selection now select only the files that are listed. After a search they also selected files that the search had hidden, so more was downloaded than shown.
@@ -22,6 +29,7 @@
 - Images in a folder are no longer listed twice when "Include embedded images" is switched on. The second entry was only the small preview that Moodle shows as the icon of the image.
 - A folder that is downloaded file by file from the course page now keeps its subfolders. Before, all its files were saved into one folder, so two files of the same name in different subfolders collided. This applies when ZIP downloads for folders are switched off or Moodle does not offer the folder as a ZIP file. ([#90](https://github.com/marcelreppi/moodle-buddy/issues/90))
 - Fixed a bug that could stop a download halfway. When a file took longer than about 30 seconds, the progress bar could get stuck and files that were still waiting were not downloaded.
+- If your Moodle session expires during a download, Moodle Buddy now reports the download as failed instead of keeping the login page as your file.
 - Fixed a bug that saved web pages as files when downloading course materials. For example, a YouTube link could create a file named `watch`. Moodle Buddy now skips web pages and still downloads files such as PDFs from direct links. ([#64](https://github.com/marcelreppi/moodle-buddy/issues/64))
 - Fixed a bug that saved an image from the description of a file instead of the file itself. This happened with files that Moodle shows on their own page, such as videos, images and embedded documents.
 - Fixed a bug that left out the last modified date in the file name the first time a file was downloaded. This happened on Moodle sites that only reveal the date while the file is being downloaded. ([#18](https://github.com/marcelreppi/moodle-buddy/issues/18))
@@ -29,7 +37,7 @@
 - The popup no longer loads forever on pages where extensions cannot work, such as a new tab.
 - Characters such as `(` or `c++` in the search of the detailed selection no longer break the popup.
 - Fixed wrong section names on Moodle 4.4 pages that show a single section. Files and activities were listed and saved under the course name instead of the title of their section. ([#71](https://github.com/marcelreppi/moodle-buddy/issues/71))
-- "Cancel" now also works while the videos of a video service page are being downloaded, and the popup no longer says "Done!" before they are saved.
+- Moodle Buddy finds videos on video service pages again. "Cancel" now works while the videos are being downloaded, and the popup no longer says "Done!" before they are saved.
 - When you start a download while another course is still downloading, the popup now shows only the progress of the course you are looking at. "Cancel" stops only the download of that course.
 - Turning on "Detect updates for previously scanned files" no longer marks every file of your known courses as updated. Only files that change afterwards are shown as updated.
 - Fixed downloads in Firefox from Moodle sites that do not use HTTPS. Most files of a course failed there.
