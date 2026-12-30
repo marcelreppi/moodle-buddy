@@ -16,7 +16,6 @@
   --mb-blue: #2563eb;
   --mb-green: #00781e;
 
-  box-sizing: border-box;
   width: 25em;
   max-width: 100%;
   padding: 1em 0.75em 0.5em;
@@ -30,18 +29,8 @@
   user-select: none;
 }
 
-.mb-popup *,
-.mb-popup *::before,
-.mb-popup *::after {
-  box-sizing: border-box;
-}
-
 .mb-popup b {
   font-weight: 600;
-}
-
-.mb-popup u {
-  text-decoration: underline;
 }
 
 .mb-title {

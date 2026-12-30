@@ -104,7 +104,6 @@ defineProps<{
     flex: none;
     align-items: center;
     width: 54%;
-    height: auto;
     padding: 2.25rem;
     border-top: 0;
     border-left: 1px solid var(--line);
