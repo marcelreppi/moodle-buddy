@@ -29,3 +29,9 @@ export const GUIDE_PATHS = {
 export const GITHUB_REPO = "marcelreppi/moodle-buddy"
 
 export const GITHUB_URL = `https://github.com/${GITHUB_REPO}`
+
+export const API_BASE_URL = "https://api.moodlebuddy.com"
+
+export const API_KEY = "00ssG7y9lC6r5mP653Ate9jgFFSkK1y4zpFPcbUd"
+
+export const THEME_STORAGE_KEY = "mb-theme"

@@ -1,6 +1,6 @@
 import tailwindcss from "@tailwindcss/vite"
 import { defineNuxtConfig } from "nuxt/config"
-import { DESCRIPTION, GUIDE_PATHS, SITE_URL, TITLE } from "./constants"
+import { DESCRIPTION, GUIDE_PATHS, SITE_URL, THEME_STORAGE_KEY, TITLE } from "./constants"
 import { TRACKER_CONFIG } from "./umami.config"
 
 // Runs before the first paint so the matching store button can lead without a flash.
@@ -10,7 +10,7 @@ const DETECT_BROWSER_SCRIPT =
 // Apply the saved preference before the stylesheet paints the page.
 const THEME_SCRIPT = `{
   let theme
-  try { theme = localStorage.getItem("mb-theme") } catch {}
+  try { theme = localStorage.getItem("${THEME_STORAGE_KEY}") } catch {}
   document.documentElement.dataset.theme = theme === "light" || theme === "dark"
     ? theme : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"
 }`

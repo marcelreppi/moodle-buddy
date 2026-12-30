@@ -101,8 +101,6 @@
 <script lang="ts" setup>
 const INSTALL_REF_QUERY_PARAM = "ref"
 const DEFAULT_INSTALL_REF = "moodle-buddy-extension"
-const BROWSER_ID_QUERY_PARAM = "browserId"
-const VERSION_QUERY_PARAM = "version"
 const INFORMATION_URL_QUERY_PARAM = "informationUrl"
 const INSTALL_EVENT_NAME = "extension-install"
 
@@ -139,7 +137,7 @@ function getTrustedExtensionUrl(value: string): string {
 onMounted(() => {
   const installRef =
     getSingleQueryValue(route.query, INSTALL_REF_QUERY_PARAM) || DEFAULT_INSTALL_REF
-  const browserId = getSingleQueryValue(route.query, BROWSER_ID_QUERY_PARAM) || "unknown"
+  const browserId = getSingleQueryValue(route.query, BROWSER_ID_QUERY_PARAM) || UNKNOWN_BROWSER_ID
   version.value = getSingleQueryValue(route.query, VERSION_QUERY_PARAM)
   informationUrl.value = getTrustedExtensionUrl(
     getSingleQueryValue(route.query, INFORMATION_URL_QUERY_PARAM)
