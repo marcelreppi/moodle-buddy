@@ -27,7 +27,6 @@ function sendScanResults(page: MoodlePage) {
 function initMoodlePage(page: MoodlePage) {
   let initialScanCompleted = false
 
-  // Initial scan
   page
     .scan()
     .then(() => {
@@ -94,4 +93,4 @@ function initMoodlePage(page: MoodlePage) {
   })
 }
 
-export { initMoodlePage, sendScanResults }
+export { initMoodlePage }
