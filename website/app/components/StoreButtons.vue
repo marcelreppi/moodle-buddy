@@ -1,7 +1,7 @@
 <template>
   <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
     <a
-      v-for="store in STORES"
+      v-for="store in EXTENSION_STORES"
       :key="store.id"
       class="btn store-btn"
       :data-store="store.id"
@@ -14,35 +14,14 @@
       <span class="grid size-7 place-items-center rounded-full bg-white">
         <img :src="store.icon" alt="" width="20" height="20" class="size-5" />
       </span>
-      {{ store.label }}
+      {{ store.buttonLabel }}
     </a>
   </div>
 </template>
 
 <script setup lang="ts">
-import chromeIcon from "~/assets/images/chrome.webp"
-import firefoxIcon from "~/assets/images/firefox.webp"
-import { CHROME_STORE_URL, FIREFOX_STORE_URL } from "~~/constants"
-
 defineProps<{
   /** Where on the page the buttons are, sent along with the click event. */
   position: string
 }>()
-
-const STORES = [
-  {
-    id: "chrome",
-    label: "Add to Chrome",
-    event: "chrome-download",
-    href: CHROME_STORE_URL,
-    icon: chromeIcon,
-  },
-  {
-    id: "firefox",
-    label: "Add to Firefox",
-    event: "firefox-download",
-    href: FIREFOX_STORE_URL,
-    icon: firefoxIcon,
-  },
-]
 </script>

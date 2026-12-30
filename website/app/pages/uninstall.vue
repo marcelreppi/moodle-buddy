@@ -78,10 +78,7 @@
 </template>
 
 <script lang="ts" setup>
-import { CHROME_STORE_URL, FIREFOX_STORE_URL } from "~~/constants"
-
-const BROWSER_ID_QUERY_PARAM = "browserId"
-const VERSION_QUERY_PARAM = "version"
+import { API_BASE_URL, API_KEY, CHROME_STORE_URL, FIREFOX_STORE_URL } from "~~/constants"
 
 definePageMeta({ layout: "minimal" })
 
@@ -94,7 +91,7 @@ const route = useRoute()
 
 // Only known on the client. The texts above are switched with CSS instead, see `only-firefox`.
 const isFirefox = ref(false)
-const browserId = ref("unknown")
+const browserId = ref(UNKNOWN_BROWSER_ID)
 const version = ref<string | undefined>(undefined)
 const showLoading = ref(false)
 const showError = ref(false)
@@ -102,11 +99,11 @@ const showSuccess = ref(false)
 const formContent = ref("")
 
 async function sendToLambda(path: string, body: object) {
-  const response = await fetch(`https://api.moodlebuddy.com${path}`, {
+  const response = await fetch(`${API_BASE_URL}${path}`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "X-API-Key": "00ssG7y9lC6r5mP653Ate9jgFFSkK1y4zpFPcbUd",
+      "X-API-Key": API_KEY,
     },
     body: JSON.stringify(body),
   })
@@ -155,7 +152,7 @@ async function submitForm() {
 
 onMounted(() => {
   isFirefox.value = detectBrowser() === "firefox"
-  browserId.value = getSingleQueryValue(route.query, BROWSER_ID_QUERY_PARAM) || "unknown"
+  browserId.value = getSingleQueryValue(route.query, BROWSER_ID_QUERY_PARAM) || UNKNOWN_BROWSER_ID
   version.value = getSingleQueryValue(route.query, VERSION_QUERY_PARAM) || undefined
 
   // A failed request must not break the page.

@@ -1,6 +1,6 @@
 import tailwindcss from "@tailwindcss/vite"
 import { defineNuxtConfig } from "nuxt/config"
-import { DESCRIPTION, GUIDE_PATHS, SITE_URL, TITLE } from "./constants"
+import { DESCRIPTION, GUIDE_PATHS, SITE_URL, THEME_STORAGE_KEY, TITLE } from "./constants"
 import { TRACKER_CONFIG } from "./umami.config"
 
 // Runs before the first paint so the matching store button can lead without a flash.
@@ -10,7 +10,7 @@ const DETECT_BROWSER_SCRIPT =
 // Apply the saved preference before the stylesheet paints the page.
 const THEME_SCRIPT = `{
   let theme
-  try { theme = localStorage.getItem("mb-theme") } catch {}
+  try { theme = localStorage.getItem("${THEME_STORAGE_KEY}") } catch {}
   document.documentElement.dataset.theme = theme === "light" || theme === "dark"
     ? theme : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"
 }`
@@ -36,7 +36,6 @@ export default defineNuxtConfig({
         { name: "format-detection", content: "telephone=no" },
         { name: "description", content: DESCRIPTION },
         { name: "color-scheme", content: "light dark" },
-        // Open Graph
         { property: "og:type", content: "website" },
         { property: "og:title", content: TITLE },
         { property: "og:description", content: DESCRIPTION },
@@ -49,7 +48,6 @@ export default defineNuxtConfig({
           property: "og:image:alt",
           content: "Moodle Buddy: every Moodle file, one click. Browser extension popup preview.",
         },
-        // Twitter
         { name: "twitter:card", content: "summary_large_image" },
         { name: "twitter:creator", content: "@marcelreppi" },
       ],

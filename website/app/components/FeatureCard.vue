@@ -14,7 +14,6 @@
       <p class="text-muted mt-2.5 text-base">
         <slot name="text" />
       </p>
-      <slot name="extra" />
     </div>
     <div class="card-visual">
       <slot />
@@ -105,7 +104,6 @@ defineProps<{
     flex: none;
     align-items: center;
     width: 54%;
-    height: auto;
     padding: 2.25rem;
     border-top: 0;
     border-left: 1px solid var(--line);

@@ -11,6 +11,8 @@
 </template>
 
 <script setup lang="ts">
+import { THEME_STORAGE_KEY } from "~~/constants"
+
 const dark = ref(false)
 const label = computed(() => (dark.value ? "Switch to light mode" : "Switch to dark mode"))
 
@@ -27,7 +29,7 @@ function toggle() {
   const theme = dark.value ? "dark" : "light"
   document.documentElement.dataset.theme = theme
   try {
-    localStorage.setItem("mb-theme", theme)
+    localStorage.setItem(THEME_STORAGE_KEY, theme)
   } catch {
     // The toggle still works when storage is disabled.
   }
