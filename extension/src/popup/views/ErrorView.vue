@@ -16,5 +16,3 @@ import useNavigation from "../composables/useNavigation"
 
 const { openContactPage } = useNavigation()
 </script>
-
-<style></style>

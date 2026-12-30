@@ -1,10 +1,5 @@
 <template>
-  <files-view-layout
-    ref="filesView"
-    view="videoservice"
-    :resources="videoResources"
-    @download="onDownload"
-  >
+  <files-view-layout view="videoservice" :resources="videoResources" @download="onDownload">
     <template #simple-selection>
       <label>
         <input v-model="downloadVideos" type="checkbox" :disabled="disableVideoCb" />

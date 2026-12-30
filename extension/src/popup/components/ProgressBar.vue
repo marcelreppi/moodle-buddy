@@ -99,7 +99,7 @@ const setProgress = (newTotal: number, newCompleted = 0, newErrors = 0) => {
   errors.value = newErrors
 
   if (total.value === 0) {
-    // Handle edge case (eg. empty folders)
+    // E.g. empty folders
     progress.value = MAX_PROGRESS
   } else {
     // Rounded down, so that the bar is not done before the last of many files
@@ -126,8 +126,4 @@ defineExpose({
   setProgress,
   resetProgress,
 })
-
-resetProgress()
 </script>
-
-<style></style>

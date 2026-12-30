@@ -43,8 +43,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue"
-import { options, nUpdates, backgroundScanNeedsLogin, updateState } from "../state"
+import { computed } from "vue"
+import { options, nUpdates, backgroundScanNeedsLogin } from "../state"
 import useNavigation from "../composables/useNavigation"
 
 const { openMoodlePage, openInfoPage, openOptionsPage } = useNavigation()
@@ -58,16 +58,3 @@ function goToMoodle() {
   openMoodlePage()
 }
 </script>
-
-<style scoped>
-.fade-leave-active {
-  transition: all 0.5s;
-}
-.fade-enter-active {
-  transition: all 0.2s;
-}
-.fade-enter,
-.fade-leave-to {
-  opacity: 0;
-}
-</style>

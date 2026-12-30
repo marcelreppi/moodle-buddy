@@ -1,4 +1,4 @@
-import { createApp, Plugin } from "vue"
+import { createApp } from "vue"
 import VueTippy, { setDefaultProps } from "vue-tippy"
 
 import App from "./App.vue"

@@ -10,7 +10,7 @@
     <template v-else>
       <div class="flex flex-col items-center px-2 overflow-y-auto w-full max-h-80 scrollbar">
         <course-card
-          v-for="(course, i) in courses"
+          v-for="course in courses"
           :key="course.link"
           :course="course"
           :download-state="downloadState[course.link]"
@@ -230,5 +230,3 @@ if (activeTab.value?.id) {
   } satisfies Message)
 }
 </script>
-
-<style></style>

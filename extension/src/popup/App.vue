@@ -1,5 +1,5 @@
 <template>
-  <div class="relative w-full h-full px-3 pt-4 pb-2" :class="{ chrome: !isFirefox }">
+  <div class="relative w-full h-full px-3 pt-4 pb-2">
     <template v-if="isDev">
       <dev-tools></dev-tools>
       <div class="divider"></div>
@@ -44,7 +44,7 @@ import {
   rateHintLevel,
 } from "./state"
 
-import { isDev, isFirefox } from "@shared/helpers"
+import { isDev } from "@shared/helpers"
 import { getTargetTab, requestTabState } from "./targetTab"
 import DevTools from "./components/DevTools.vue"
 import CourseView from "./views/CourseView.vue"

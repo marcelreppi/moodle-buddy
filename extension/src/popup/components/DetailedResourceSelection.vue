@@ -168,11 +168,6 @@ label span.resource {
   padding-right: 5px;
 }
 
-label a {
-  width: 100%;
-  text-align: center;
-}
-
 label div {
   display: flex;
   justify-content: flex-end;
