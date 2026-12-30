@@ -320,7 +320,9 @@ test.describe("expired Moodle session", () => {
     const optionsPagePromise = extension.context.waitForEvent("page")
     await popup.backgroundScanLoginHint.getByText("options").click()
     const optionsPage = await optionsPagePromise
-    await optionsPage.locator("#warnAboutMissingLogin").uncheck()
+    const loginWarningOption = optionsPage.locator("#warnAboutMissingLogin")
+    await expect(loginWarningOption).toBeChecked()
+    await loginWarningOption.uncheck()
 
     await expect.poll(() => extension.badgeText()).toBe(UPDATES_BEFORE_LOGOUT.toString())
     await expect(popup.backgroundScanLoginHint).toBeHidden()
