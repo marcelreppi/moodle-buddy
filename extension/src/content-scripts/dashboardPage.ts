@@ -281,9 +281,10 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
   }
 
   if (command === COMMANDS.DASHBOARD_DOWNLOAD_COURSE) {
-    const options = await loadOptions()
     const { link } = message as DashboardDownloadCourseMessage
     const course = getCourseByLink(link)
+
+    const options = await loadOptions()
 
     const id = getCourseDownloadId(command, course)
 
