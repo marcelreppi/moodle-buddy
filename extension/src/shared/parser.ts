@@ -4,9 +4,10 @@ import { getURLRegex } from "./regexHelpers"
 import { parseURL } from "./url"
 import logger from "./logger"
 
+export const MAIN_REGION_SELECTOR = "#region-main"
+
 export function checkForMoodle(): boolean {
-  // Check for unique moodle DOM element
-  const isMoodle = Boolean(document.querySelector("#region-main"))
+  const isMoodle = Boolean(document.querySelector(MAIN_REGION_SELECTOR))
   logger.debug({ isMoodle })
   return isMoodle
 }
@@ -15,15 +16,18 @@ export function isCourseTilesFormat(document: Document): boolean {
   return Boolean(document.querySelector("#format-tiles-multi-section-page"))
 }
 
+export const UNKNOWN_COURSE_NAME = "Unknown Course"
+export const UNKNOWN_COURSE_SHORTCUT = "Unknown Shortcut"
+export const UNKNOWN_SECTION_NAME = "Unknown Section"
+const UNKNOWN_ACTIVITY_NAME = "Unknown Activity"
+const UNKNOWN_ACTIVITY_TYPE = "Unkown Activity Type"
+const NAVBAR_SELECTOR = "#page-navbar"
+const BREADCRUMB_LINK_SELECTOR = "li a"
+
 /**
  * Custom selectors are typed in by the user. An invalid selector is treated like one that
  * matches nothing so that it cannot break the scan.
  */
-export const UNKNOWN_COURSE_NAME = "Unknown Course"
-export const UNKNOWN_COURSE_SHORTCUT = "Unknown Shortcut"
-const NAVBAR_SELECTOR = "#page-navbar"
-const BREADCRUMB_LINK_SELECTOR = "li a"
-
 function queryCustomSelector(root: ParentNode, selector: string): Element | null {
   try {
     return root.querySelector(selector)
@@ -36,7 +40,7 @@ export function parseCourseShortcut(document: Document, options: ExtensionOption
   if (options.customSelectorCourseShortcut) {
     const customSelectorResult = queryCustomSelector(document, options.customSelectorCourseShortcut)
     if (customSelectorResult) {
-      const textContent = customSelectorResult?.textContent?.trim()
+      const textContent = customSelectorResult.textContent?.trim()
       if (textContent) {
         return textContent
       }
@@ -45,7 +49,7 @@ export function parseCourseShortcut(document: Document, options: ExtensionOption
 
   const shortcutNode = document.querySelector("a[aria-current='page']")
   if (shortcutNode) {
-    const textContent = shortcutNode?.textContent?.trim()
+    const textContent = shortcutNode.textContent?.trim()
     if (textContent) {
       return textContent
     }
@@ -63,7 +67,7 @@ export function parseCourseNameFromCoursePage(
   if (options.customSelectorCourseName) {
     const customSelectorResult = queryCustomSelector(document, options.customSelectorCourseName)
     if (customSelectorResult) {
-      const textContent = customSelectorResult?.textContent?.trim()
+      const textContent = customSelectorResult.textContent?.trim()
       if (textContent) {
         return textContent
       }
@@ -80,22 +84,22 @@ export function parseCourseNameFromCoursePage(
 
   const shortcutNode = document.querySelector<HTMLAnchorElement>("a[aria-current='page']")
   if (shortcutNode) {
-    const title = shortcutNode?.title?.trim()
+    const title = shortcutNode.title?.trim()
     if (title) {
       return title
     }
 
-    const textContent = shortcutNode?.textContent?.trim()
+    const textContent = shortcutNode.textContent?.trim()
     if (textContent) {
       return textContent
     }
   }
 
-  const mainHTML = document.querySelector("#region-main")
+  const mainHTML = document.querySelector(MAIN_REGION_SELECTOR)
   if (mainHTML) {
     const firstHeader = mainHTML.querySelector("h1")
     if (firstHeader) {
-      const textContent = firstHeader?.textContent?.trim()
+      const textContent = firstHeader.textContent?.trim()
       if (textContent) {
         return textContent
       }
@@ -103,14 +107,12 @@ export function parseCourseNameFromCoursePage(
   }
 
   const possibleTitleContainers = document.querySelectorAll("#page, #page-header, #page-navbar")
-  if (possibleTitleContainers) {
-    for (const container of Array.from(possibleTitleContainers)) {
-      const titleElement = container.querySelector("h1")
-      if (titleElement) {
-        const textContent = titleElement?.textContent?.trim()
-        if (textContent) {
-          return textContent
-        }
+  for (const container of Array.from(possibleTitleContainers)) {
+    const titleElement = container.querySelector("h1")
+    if (titleElement) {
+      const textContent = titleElement.textContent?.trim()
+      if (textContent) {
+        return textContent
       }
     }
   }
@@ -190,15 +192,15 @@ export function parseCourseNameFromNavBar(document: Document, options: Extension
   if (options.customSelectorCourseName) {
     const customSelectorResult = queryCustomSelector(document, options.customSelectorCourseName)
     if (customSelectorResult) {
-      const textContent = customSelectorResult?.textContent?.trim()
+      const textContent = customSelectorResult.textContent?.trim()
       if (textContent) {
         return textContent
       }
     }
   }
 
-  const navbar = document.querySelector("#page-navbar")
-  const breadcrumbs = navbar?.querySelectorAll("li a")
+  const navbar = document.querySelector(NAVBAR_SELECTOR)
+  const breadcrumbs = navbar?.querySelectorAll(BREADCRUMB_LINK_SELECTOR)
   if (navbar && breadcrumbs && breadcrumbs.length > 0) {
     const courseBreadcrumb = findCourseBreadcrumb(navbar) ?? breadcrumbs[0]
     const title = courseBreadcrumb?.getAttribute("title")?.trim()
@@ -217,7 +219,7 @@ export function parseCourseShortcutFromNavBar(
   if (options.customSelectorCourseShortcut) {
     const customSelectorResult = queryCustomSelector(document, options.customSelectorCourseShortcut)
     if (customSelectorResult) {
-      const textContent = customSelectorResult?.textContent?.trim()
+      const textContent = customSelectorResult.textContent?.trim()
       if (textContent) {
         return textContent
       }
@@ -231,10 +233,6 @@ export function parseCourseShortcutFromNavBar(
 
   const courseBreadcrumb = findCourseBreadcrumb(navbar) ?? findFirstBreadcrumbWithTitle(navbar)
   return courseBreadcrumb?.textContent?.trim() || UNKNOWN_COURSE_SHORTCUT
-}
-
-export function parsePageTitle(document: Document, options: ExtensionOptions): string {
-  return parseCourseNameFromCoursePage(document, options)
 }
 
 const ACTIVITY_NAME_ATTRIBUTE = "data-activityname"
@@ -407,18 +405,17 @@ type QuerySelectorTypes =
   | "media"
   | "videoservice"
 export function getQuerySelector(type: QuerySelectorTypes, options: ExtensionOptions): string {
-  const baseURL = ""
-  const fileSelector = `[href*="${baseURL}/mod/resource"]`
-  const folderSelector = `[href*="${baseURL}/mod/folder"]`
-  const pluginFileSelector = `[href*="${baseURL}/pluginfile"]:not(.mediafallbacklink)`
-  const urlSelector = `[href*="${baseURL}/mod/url"]`
+  const fileSelector = `[href*="/mod/resource"]`
+  const folderSelector = `[href*="/mod/folder"]`
+  const pluginFileSelector = `[href*="/pluginfile"]:not(.mediafallbacklink)`
+  const urlSelector = `[href*="/mod/url"]`
   const videoSelector = `video source`
   const audioSelector = `audio source`
   // Moodle shows a small preview as the icon of an image file, next to the link to the file
-  const imageSelector = `img[src*="${baseURL}/pluginfile"]:not([src*="?preview=tinyicon"]):not([src*="&preview=tinyicon"])`
-  const videoServiceSelector = `video[src*="${baseURL}/mod/videoservice/file.php"]`
+  const imageSelector = `img[src*="/pluginfile"]:not([src*="?preview=tinyicon"]):not([src*="&preview=tinyicon"])`
+  const videoServiceSelector = `video[src*="/mod/videoservice/file.php"]`
   // Any link with /mod/xxx except /mod/resource and /mod/folder
-  const activityQuerySelector = `[href*="${baseURL}/mod/"]:not(${fileSelector}):not(${folderSelector})`
+  const activityQuerySelector = `[href*="/mod/"]:not(${fileSelector}):not(${folderSelector})`
 
   let selector = ""
   switch (type) {
@@ -492,7 +489,7 @@ export function parseURLFromNode(
       return (mediaTag as HTMLSourceElement).src
     }
 
-    if (mediaTags.includes(node?.tagName ?? "")) {
+    if (mediaTags.includes(node.tagName)) {
       return (node as HTMLSourceElement).src
     }
   }
@@ -530,7 +527,7 @@ export function parseFileNameFromNode(node: HTMLElement): string {
   if (contentNode) {
     const { firstChild } = contentNode
     if (firstChild) {
-      const textContent = firstChild?.textContent?.trim()
+      const textContent = firstChild.textContent?.trim()
       if (textContent) {
         return textContent
       }
@@ -540,7 +537,7 @@ export function parseFileNameFromNode(node: HTMLElement): string {
   // PluginFiles
   contentNode = node.querySelector(".fp-filename")
   if (contentNode) {
-    const textContent = contentNode?.textContent?.trim()
+    const textContent = contentNode.textContent?.trim()
     if (textContent) {
       return textContent
     }
@@ -552,7 +549,7 @@ export function parseFileNameFromNode(node: HTMLElement): string {
     return activityName.trim()
   }
 
-  const textContent = node?.textContent?.trim()
+  const textContent = node.textContent?.trim()
   if (textContent) {
     return textContent
   }
@@ -633,7 +630,7 @@ export function parseActivityNameFromNode(node: HTMLElement): string {
   if (contentNode) {
     const { firstChild } = contentNode
     if (firstChild) {
-      const textContent = firstChild?.textContent?.trim()
+      const textContent = firstChild.textContent?.trim()
       if (textContent) {
         return textContent
       }
@@ -658,7 +655,7 @@ export function parseActivityNameFromNode(node: HTMLElement): string {
     }
   }
 
-  return "Unknown Activity"
+  return UNKNOWN_ACTIVITY_NAME
 }
 
 export function parseActivityTypeFromNode(node: HTMLElement): string {
@@ -676,14 +673,14 @@ export function parseActivityTypeFromNode(node: HTMLElement): string {
   if (contentNode) {
     const { firstChild } = contentNode
     if (firstChild) {
-      const textContent = firstChild?.textContent?.trim()
+      const textContent = firstChild.textContent?.trim()
       if (textContent) {
         return textContent
       }
     }
   }
 
-  return "Unkown Activity Type"
+  return UNKNOWN_ACTIVITY_TYPE
 }
 
 /**
@@ -704,6 +701,9 @@ function decodeCharacterReferences(text: string): string {
   })
 }
 
+export const SECTION_SELECTOR = "li[id^='section-']"
+const GENERAL_SECTION_ID = "section-0"
+
 export function parseSectionName(
   node: HTMLElement,
   document: Document,
@@ -723,7 +723,7 @@ export function parseSectionName(
   if (options.customSelectorSectionName) {
     const customSelectorResult = queryCustomSelector(section, options.customSelectorSectionName)
     if (customSelectorResult) {
-      const textContent = customSelectorResult?.textContent?.trim()
+      const textContent = customSelectorResult.textContent?.trim()
       if (textContent) {
         return textContent
       }
@@ -740,7 +740,7 @@ export function parseSectionName(
   if (ariaLabelledBy) {
     const label = document.getElementById(ariaLabelledBy.value)
     if (label) {
-      const textContent = label?.textContent?.trim()
+      const textContent = label.textContent?.trim()
       if (textContent) {
         return textContent
       }
@@ -749,7 +749,7 @@ export function parseSectionName(
 
   const sectionNameElement = section.querySelector(".sectionname")
   if (sectionNameElement) {
-    const textContent = sectionNameElement?.textContent?.trim()
+    const textContent = sectionNameElement.textContent?.trim()
     if (textContent) {
       return textContent
     }
@@ -758,19 +758,18 @@ export function parseSectionName(
   // Tiles format section title
   const tileTitle = section.querySelector("h3")
   if (tileTitle) {
-    const textContent = tileTitle?.textContent?.trim()
+    const textContent = tileTitle.textContent?.trim()
     if (textContent) {
       return textContent
     }
   }
 
-  if (section.id === "section-0") {
-    // Make an exception for section 0
+  if (section.id === GENERAL_SECTION_ID) {
     // Often courses contain general info in there without a section title
     return ""
   }
 
-  return "Unknown Section"
+  return UNKNOWN_SECTION_NAME
 }
 
 /**
@@ -780,7 +779,7 @@ export function parseSectionName(
  * - Moodle 4.4 marks the elements that show the name of a section, e.g. in the breadcrumb
  */
 export function parseDeclaredSectionName(node: HTMLElement, document: Document): string {
-  const section = node.closest("li[id^='section-']")
+  const section = node.closest(SECTION_SELECTOR)
   if (!section) return ""
 
   const sectionNameAttribute = section.getAttribute("data-sectionname")?.trim()
@@ -838,7 +837,6 @@ export function parseSectionNameFromDocumentTitle(
   return labelledSectionName.slice(labelEnd + 1).trim()
 }
 
-export const SECTION_SELECTOR = "li[id^='section-']"
 const SECTION_NUMBER_IN_ID_REGEX = /^section-(\d+)$/
 
 export function parseSectionNumber(node: HTMLElement): number | undefined {

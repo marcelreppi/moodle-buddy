@@ -33,9 +33,8 @@ export async function setBadgeText(text: string, tabId?: number): Promise<void> 
 
   if (tabId) {
     logger.debug(`Setting local badge to: ${text}`)
-    // If tabId is given reset global and only set the local one
     await chrome.action.setBadgeText({ text: "" }) // Reset global badge text
-    await chrome.action.setBadgeText({ text, tabId }) // Set local badge text
+    await chrome.action.setBadgeText({ text, tabId })
   } else {
     logger.debug(`Setting global badge to: ${text}`)
     await chrome.action.setBadgeText({ text })
@@ -97,13 +96,7 @@ export function getFileTypeFromURL(url: string): string {
 }
 
 export function padNumber(n: number, padding = 0): string {
-  const nString = String(n)
-
-  if (nString.length < padding) {
-    return "0".repeat(padding - nString.length) + nString
-  }
-
-  return nString
+  return String(n).padStart(padding, "0")
 }
 
 // Raw UTF-8 bytes in a header value arrive as one character per byte

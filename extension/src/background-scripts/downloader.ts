@@ -16,10 +16,13 @@ import {
   Resource,
   VideoServiceResource,
 } from "types"
-import { isDebug } from "@shared/helpers"
 import { browserName } from "detect-browser"
 
 import {
+  MAIN_REGION_SELECTOR,
+  UNKNOWN_COURSE_NAME,
+  UNKNOWN_COURSE_SHORTCUT,
+  UNKNOWN_SECTION_NAME,
   parseFileNameFromPluginFileURL,
   getDownloadButton,
   getDownloadIdTag,
@@ -134,9 +137,6 @@ interface RunningDownload {
 }
 
 const HTTP_REASON_PREFIX = "HTTP "
-type HttpStatusReason = `${typeof HTTP_REASON_PREFIX}${number}`
-type UnresolvedFileReason = NoFileReason | HttpStatusReason
-
 const HTTP_STATUS = {
   UNAUTHORIZED: 401,
   FORBIDDEN: 403,
@@ -145,17 +145,6 @@ const HTTP_STATUS = {
 } as const
 const NOT_FOUND_STATUSES: number[] = [HTTP_STATUS.NOT_FOUND, HTTP_STATUS.GONE]
 const ACCESS_DENIED_STATUSES: number[] = [HTTP_STATUS.UNAUTHORIZED, HTTP_STATUS.FORBIDDEN]
-
-function getHttpStatusReason(status: number): HttpStatusReason {
-  return `${HTTP_REASON_PREFIX}${status}`
-}
-
-function getHttpStatus(reason: UnresolvedFileReason): number | undefined {
-  if (!reason.startsWith(HTTP_REASON_PREFIX)) {
-    return undefined
-  }
-  return Number(reason.slice(HTTP_REASON_PREFIX.length))
-}
 
 function getHttpFailureReason(status: number): DownloadFailureReason {
   if (NOT_FOUND_STATUSES.includes(status)) {
@@ -169,19 +158,11 @@ function getHttpFailureReason(status: number): DownloadFailureReason {
 
 // A file or folder of Moodle only leads to a page of another website when the student has to log
 // in there (single sign-on)
-const LOGIN_REASONS: UnresolvedFileReason[] = [
-  NO_FILE_REASON.LOGIN_PAGE,
-  NO_FILE_REASON.EXTERNAL_PAGE,
-]
+const LOGIN_REASONS: NoFileReason[] = [NO_FILE_REASON.LOGIN_PAGE, NO_FILE_REASON.EXTERNAL_PAGE]
 
-function getResolutionFailureReason(reason: UnresolvedFileReason): DownloadFailureReason {
+function getResolutionFailureReason(reason: NoFileReason): DownloadFailureReason {
   if (LOGIN_REASONS.includes(reason)) {
     return DOWNLOAD_FAILURE.LOGIN_REQUIRED
-  }
-
-  const httpStatus = getHttpStatus(reason)
-  if (httpStatus !== undefined) {
-    return getHttpFailureReason(httpStatus)
   }
 
   return DOWNLOAD_FAILURE.WEB_PAGE
@@ -193,6 +174,8 @@ function getDisplayName(fileName: string, resource: Resource): string {
 }
 
 const LAST_MODIFIED_HEADER = "last-modified"
+const START_RETRY_INTERVAL_MS = 1000
+const SECTION_INDEX_WIDTH = 2
 const RELOAD_UPDATED_FILE: RequestInit = { cache: "reload" }
 
 function isValidFileDate(value: string | null | undefined): value is string {
@@ -207,26 +190,38 @@ interface ResolvedFile {
 
 // A file request did not lead to a file
 class UnresolvedFileError extends Error {
-  readonly reason: UnresolvedFileReason
+  readonly failureReason: DownloadFailureReason
 
-  constructor(reason: UnresolvedFileReason) {
-    super(`Could not resolve file: ${reason}`)
-    this.reason = reason
+  constructor(failureReason: DownloadFailureReason, description: string) {
+    super(`Could not resolve file: ${description}`)
+    this.failureReason = failureReason
   }
+}
+
+function createNoFileError(reason: NoFileReason): UnresolvedFileError {
+  return new UnresolvedFileError(getResolutionFailureReason(reason), reason)
+}
+
+function createHttpStatusError(status: number): UnresolvedFileError {
+  return new UnresolvedFileError(getHttpFailureReason(status), `${HTTP_REASON_PREFIX}${status}`)
 }
 
 // The browsers do not accept the same file names
 function getFileNameRules(): FileNameRules {
-  const userAgent = navigator?.userAgent ?? ""
+  const userAgent = navigator.userAgent
   return {
     browser: browserName(userAgent) === "firefox" ? "firefox" : "chrome",
     isWindows: /Windows/i.test(userAgent),
   }
 }
 
+function getErrorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err)
+}
+
 // Errors of the download API that are caused by the file path
 function isFileNameError(err: unknown): boolean {
-  const message = err instanceof Error ? err.message : String(err)
+  const message = getErrorMessage(err)
   // "Invalid filename" in Chrome, "filename must not ..." in Firefox.
   // Firefox reports a path that cannot be created as an unexpected error.
   return /filename/i.test(message) || message === "An unexpected error occurred"
@@ -263,7 +258,6 @@ export class Downloader {
   resources: Resource[]
   options: ExtensionOptions
 
-  private createdAt: number
   private sentData: boolean
   private isCancelled: boolean
   private fileCount: number
@@ -281,7 +275,6 @@ export class Downloader {
 
   private prepLimit: LimitFunction
   private downloadLimit: LimitFunction
-  private retryInterval: number
 
   constructor(
     id: string,
@@ -299,7 +292,6 @@ export class Downloader {
     this.resources = resources
     this.options = options
 
-    this.createdAt = Date.now()
     this.sentData = false
     this.isCancelled = false
     this.fileCount = 0
@@ -313,10 +305,8 @@ export class Downloader {
     this.finished = []
     this.loginRequired = false
 
-    // Concurrent download limiting
     this.prepLimit = pLimit(this.options.maxConcurrentDownloads)
     this.downloadLimit = pLimit(this.options.maxConcurrentDownloads)
-    this.retryInterval = 1000
 
     this.start()
   }
@@ -355,10 +345,6 @@ export class Downloader {
 
   isDone() {
     return this.finished.length === this.fileCount
-  }
-
-  isMostRecent() {
-    return this.createdAt === Math.max(...Object.values(downloaders).map((d) => d.createdAt))
   }
 
   async onCompleted(id: number) {
@@ -450,14 +436,13 @@ export class Downloader {
     // A cancelled download has already written off all of its remaining files
     if (this.isCancelled) return
 
-    const errorMessage = err instanceof Error ? err.message : String(err)
-    sendLog({ ...this.diagnostics, errorMessage, url, fileName })
+    sendLog({ ...this.diagnostics, errorMessage: getErrorMessage(err), url, fileName })
     await this.onError({ name, reason: this.getFailureReason(err, fileName) })
   }
 
   private getFailureReason(err: unknown, fileName?: string): DownloadFailureReason {
     if (err instanceof UnresolvedFileError) {
-      return getResolutionFailureReason(err.reason)
+      return err.failureReason
     }
 
     const hasFileName = fileName !== undefined && fileName !== ""
@@ -466,8 +451,7 @@ export class Downloader {
       return DOWNLOAD_FAILURE.SAVE_FAILED
     }
 
-    const errorMessage = err instanceof Error ? err.message : String(err)
-    return getRequestFailureReason(errorMessage)
+    return getRequestFailureReason(getErrorMessage(err))
   }
 
   private async start() {
@@ -485,8 +469,6 @@ export class Downloader {
     try {
       switch (r.type) {
         case "file":
-          await this.downloadFile(r as FileResource)
-          break
         case "url":
           await this.downloadFile(r as FileResource)
           break
@@ -540,9 +522,7 @@ export class Downloader {
   }
 
   private async onUpdate(failure?: DownloadFailure) {
-    // Check if all downloads have completed
     if (this.isDone() && !this.sentData) {
-      // All downloads have finished
       this.sentData = true
       const fileCount = this.fileCount
       sendDownloadData({
@@ -620,12 +600,6 @@ export class Downloader {
       return
     }
 
-    // logger.debug(filePath)
-    // logger.debug(href)
-    if (isDebug) {
-      // return
-    }
-
     const startDownload = async () => {
       if (this.isCancelled) {
         return
@@ -647,7 +621,7 @@ export class Downloader {
       } else {
         setTimeout(() => {
           this.downloadLimit(startDownload)
-        }, this.retryInterval)
+        }, START_RETRY_INTERVAL_MS)
       }
     }
 
@@ -678,9 +652,10 @@ export class Downloader {
     const { lastModified, resourceIndex, section, sectionIndex } = resource
 
     // Remove illegal characters from possible filename parts
-    const cleanCourseShortcut = sanitizeFileName(this.courseShortcut, "_") || "Unknown Shortcut"
-    const cleanCourseName = sanitizeFileName(this.courseName, "") || "Unknown Course"
-    const cleanSectionName = sanitizeFileName(section) || "Unknown Section"
+    const cleanCourseShortcut =
+      sanitizeFileName(this.courseShortcut, "_") || UNKNOWN_COURSE_SHORTCUT
+    const cleanCourseName = sanitizeFileName(this.courseName, "") || UNKNOWN_COURSE_NAME
+    const cleanSectionName = sanitizeFileName(section) || UNKNOWN_SECTION_NAME
     // The placeholders for folders are replaced at the end
     const cleanFileName = sanitizeLongFileName(fileName)
 
@@ -705,7 +680,6 @@ export class Downloader {
       filePath = `${dateString}_${timeString}_${filePath}`
     }
 
-    // Apply all options to filename
     if (this.options.prependFileIndexToFileName) {
       filePath = `${padNumber(resourceIndex, 3)}_${filePath}`
     }
@@ -715,7 +689,7 @@ export class Downloader {
     }
 
     if (this.options.prependSectionIndexToFileName) {
-      filePath = `${padNumber(sectionIndex, 2)}_${filePath}`
+      filePath = `${padNumber(sectionIndex, SECTION_INDEX_WIDTH)}_${filePath}`
     }
 
     if (this.options.prependCourseNameToFileName) {
@@ -728,22 +702,13 @@ export class Downloader {
 
     switch (this.options.folderStructure) {
       case "CourseFile":
-        if (cleanCourseName !== "") {
-          filePath = `${cleanCourseName}/${filePath}`
-        }
-
+        filePath = `${cleanCourseName}/${filePath}`
         break
       case "CourseSectionFile":
-        if (cleanCourseName !== "") {
-          if (cleanSectionName !== "") {
-            const sectionFolderName = this.options.prependSectionIndexToFolderName
-              ? `${padNumber(sectionIndex, 2)}_${cleanSectionName}`
-              : cleanSectionName
-            filePath = `${cleanCourseName}/${sectionFolderName}/${filePath}`
-          } else {
-            filePath = `${cleanCourseName}/${filePath}`
-          }
-        }
+        const sectionFolderName = this.options.prependSectionIndexToFolderName
+          ? `${padNumber(sectionIndex, SECTION_INDEX_WIDTH)}_${cleanSectionName}`
+          : cleanSectionName
+        filePath = `${cleanCourseName}/${sectionFolderName}/${filePath}`
         break
       default:
         break
@@ -813,14 +778,14 @@ export class Downloader {
     }
 
     if (!res.ok) {
-      throw new UnresolvedFileError(getHttpStatusReason(res.status))
+      throw createHttpStatusError(res.status)
     }
 
     // Sometimes (e.g. for images) Moodle returns HTML with the file embedded
     const link = this.findFileOnPage(await res.text(), url, resource)
     if (link === undefined) {
       if (resource.type === "url") return undefined
-      throw new UnresolvedFileError(NO_FILE_REASON.MOODLE_PAGE_WITHOUT_FILE)
+      throw createNoFileError(NO_FILE_REASON.MOODLE_PAGE_WITHOUT_FILE)
     }
 
     if (!link.isLinkTarget) {
@@ -841,7 +806,7 @@ export class Downloader {
     res.body?.cancel().catch(() => {})
 
     if (!res.ok) {
-      throw new UnresolvedFileError(getHttpStatusReason(res.status))
+      throw createHttpStatusError(res.status)
     }
 
     const header = res.headers.get(LAST_MODIFIED_HEADER)
@@ -859,7 +824,7 @@ export class Downloader {
       if (isLinkToWebPage) {
         return undefined
       }
-      throw new UnresolvedFileError(webPage)
+      throw createNoFileError(webPage)
     }
 
     // A file outside of Moodle, where the URL often does not contain the file name
@@ -876,7 +841,7 @@ export class Downloader {
     resource: FileResource
   ): { url: string; isLinkTarget: boolean } | undefined {
     const { document } = parseHTML(html)
-    const mainRegionHTML = document.querySelector("#region-main")
+    const mainRegionHTML = document.querySelector(MAIN_REGION_SELECTOR)
     if (!mainRegionHTML) return undefined
 
     // Pluginfiles (link, image, embedded document, ...)
@@ -932,19 +897,18 @@ export class Downloader {
       return
     }
 
-    // Fetch the href to get the actual download URL
     const res = await fetch(href)
     const body = await res.text()
     if (this.isCancelled) return
     // Any other page would pass as an empty folder or as a folder with files of something else
     if (!res.ok) {
-      throw new UnresolvedFileError(getHttpStatusReason(res.status))
+      throw createHttpStatusError(res.status)
     }
     const pageURL = res.url || href
     // Only the path, because a login page often holds the address of the folder as a parameter
     const isFolderPage = folderPagePathRegex.test(parseURL(pageURL)?.pathname ?? "")
     if (!isFolderPage) {
-      throw new UnresolvedFileError(getWebPageKind(pageURL, href))
+      throw createNoFileError(getWebPageKind(pageURL, href))
     }
     const { document } = parseHTML(body)
 
@@ -969,9 +933,8 @@ export class Downloader {
       const fileName = `${sanitizeFileName(name)}.zip`
       await this.download(downloadURL, fileName, resource)
     } else {
-      // Downloading folder content as individual files
       // Outside of the main region there are other files, e.g. the site icon in the page head
-      const mainRegion = document.querySelector("#region-main") ?? document.body
+      const mainRegion = document.querySelector(MAIN_REGION_SELECTOR) ?? document.body
       const fileNodes = mainRegion.querySelectorAll<HTMLAnchorElement>(
         getQuerySelector("pluginfile", this.options)
       )
@@ -1045,7 +1008,6 @@ async function onDownload(message: DownloadMessage) {
   )) as ExtensionStorage
   const options = { ...storageOptions, ...userOptions }
 
-  // Create and register the downloader
   const downloader = new Downloader(
     id,
     courseLink,
@@ -1072,7 +1034,6 @@ chrome.downloads.onChanged.addListener(async (downloadDelta) => {
 
   if (state === undefined) return
 
-  // Find the downloader to which the download belongs to
   let downloader: Downloader | undefined
   for (const d of Object.values(downloaders)) {
     if (d.isDownloading(id)) {

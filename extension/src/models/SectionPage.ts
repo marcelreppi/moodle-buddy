@@ -29,7 +29,7 @@ class SectionPage extends CoursePage {
 
   protected parseCourseName(HTMLDocument: Document, options: ExtensionOptions): string {
     const navbarName = parser.parseCourseNameFromNavBar(HTMLDocument, options)
-    if (navbarName !== "Unknown Course") return navbarName
+    if (navbarName !== parser.UNKNOWN_COURSE_NAME) return navbarName
 
     return parser.parseCourseNameFromCoursePage(HTMLDocument, options)
   }
@@ -51,7 +51,7 @@ class SectionPage extends CoursePage {
 
     const sectionName = super.getSectionName(node)
 
-    if (sectionName !== "Unknown Section") return sectionName
+    if (sectionName !== parser.UNKNOWN_SECTION_NAME) return sectionName
 
     // Moodle 4.4 prints the section title on course/view.php?id=1&section=2 only in the
     // document title. Where it cannot be read from there, items keep the course name, which

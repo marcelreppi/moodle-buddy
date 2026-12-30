@@ -14,12 +14,12 @@ const FAILURE_BY_INTERRUPT_CODE_PREFIX: Record<string, DownloadFailureReason> = 
 }
 
 // Chrome, Firefox and Safari each word a failed fetch differently
-const NETWORK_ERROR_MESSAGES = [
+export const NETWORK_ERROR_MESSAGES = [
   "Failed to fetch",
   "NetworkError when attempting to fetch resource.",
   "Load failed",
 ]
-const CANCELLED_BY_USER_MESSAGE = "Download canceled by the user"
+export const CANCELLED_BY_USER_MESSAGE = "Download canceled by the user"
 
 export function getInterruptionFailureReason(interruptCode: string): DownloadFailureReason {
   const failureOfCode = FAILURE_BY_INTERRUPT_CODE[interruptCode]

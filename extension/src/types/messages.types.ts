@@ -1,6 +1,6 @@
 import type { DownloadFailure } from "@shared/downloadFailure"
 import { COMMANDS } from "@shared/constants"
-import { Activity, Resource, VideoServiceResource } from "./course.types"
+import { PageItems, Resource, VideoServiceResource } from "./course.types"
 import { ExtensionOptions, ExtensionStorage, SupportedPage } from "./extension.types"
 import {
   FeedbackPayloadData,
@@ -85,16 +85,11 @@ export interface ScanResultMessage extends Message {
   command: typeof COMMANDS.SCAN_RESULT
 }
 
-interface PageScanData {
-  resources: Resource[]
-  activities: Activity[]
-}
-
-export interface PageScanResultMessage extends ScanResultMessage, PageScanData {
+export interface PageScanResultMessage extends ScanResultMessage, PageItems {
   courseLink: string
 }
 
-export interface DashboardCourseData extends PageScanData {
+export interface DashboardCourseData extends PageItems {
   name: string
   link: string
   isNew: boolean
@@ -142,7 +137,6 @@ export interface DownloadMessage extends Message {
   courseLink: string
   courseName: string
   courseShortcut: string
-  activityName?: string
   resources: Resource[]
   options: CrawlOptions
 }
@@ -166,12 +160,6 @@ export interface DownloadProgressMessage extends Message {
   loginRequired?: boolean
   // Only the newly failed item, so progress messages stay small on large courses.
   failure?: DownloadFailure
-}
-
-export interface VideoDownloadProgressMessage extends Message {
-  command: typeof COMMANDS.VIDEO_DOWNLOAD_PROGRESS
-  completed: number
-  total: number
 }
 
 export interface CheckBackgroundScanMessage extends Message {

@@ -70,12 +70,12 @@ export async function sendPageSample(page: SupportedPage): Promise<void> {
 
 export async function getActiveTab(): Promise<chrome.tabs.Tab | undefined> {
   const tabs = await chrome.tabs.query({ active: true, currentWindow: true })
-  return tabs?.shift()
+  return tabs.shift()
 }
 
-export const isFirefox = browserName(navigator?.userAgent) === "firefox"
+export const isFirefox = browserName(navigator.userAgent) === "firefox"
 
-export function getUpdatesFromCourses(courses: MoodlePage[]): number {
+function getUpdatesFromCourses(courses: MoodlePage[]): number {
   return courses.reduce((sum, course) => sum + countUpdates(course), 0)
 }
 

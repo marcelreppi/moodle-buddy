@@ -19,8 +19,8 @@ import { isDev } from "@shared/helpers"
 import { isVersionLowerThan } from "@shared/versions"
 import {
   SECTION_NUMBERING,
-  getInitialSectionNumbering,
   getSectionNumberingAfterOptionsChange,
+  resolveSectionNumbering,
 } from "@shared/sectionNumbering"
 import { uuidv4, setIcon, setBadgeText } from "./helpers"
 import { sendEvent, sendPageData, sendFeedback, sendLog } from "./tracker"
@@ -28,7 +28,6 @@ import { addDevLogEntry } from "@shared/devLog"
 import logger from "@shared/logger"
 import { COMMANDS } from "@shared/constants"
 
-const defaultOptions = defaultExtensionOptions
 const WEBSITE_INSTALL_REF = "moodle-buddy-extension"
 const WEBSITE_INSTALL_PAGE_URL = "https://moodlebuddy.com/install"
 const LOCAL_INSTALL_PAGE_URL = "/pages/install/install.html"
@@ -38,7 +37,7 @@ const FIRST_VERSION_WITH_FIREFOX_CONSENT = "1.60.0"
 const WEBSITE_UNINSTALL_PAGE_URL = "https://moodlebuddy.com/uninstall"
 
 const initialStorage: ExtensionStorage = {
-  options: defaultOptions,
+  options: defaultExtensionOptions,
   browserId: uuidv4(),
   overviewCourseLinks: [], // Used for background scanning
   nUpdates: 0, // Used for storing updates from background scan
@@ -112,7 +111,7 @@ async function onUpdate(previousVersion: string) {
   const localOptions = localStorage.options
 
   // Merge existing options
-  let updatedOptions = { ...defaultOptions }
+  let updatedOptions = { ...defaultExtensionOptions }
   if (localOptions) {
     updatedOptions = { ...updatedOptions, ...localOptions }
   }
@@ -139,13 +138,13 @@ async function onUpdate(previousVersion: string) {
     ...localStorage,
     courseData: updatedCourseData,
     options: updatedOptions,
-    sectionNumbering: localStorage.sectionNumbering ?? getInitialSectionNumbering(localOptions),
+    sectionNumbering: resolveSectionNumbering(localStorage.sectionNumbering, localOptions),
   } satisfies ExtensionStorage)
 
   if (isDev) {
     await chrome.storage.local.set({
       ...initialStorage,
-      options: defaultOptions,
+      options: defaultExtensionOptions,
       browserId: localStorage.browserId,
     } satisfies ExtensionStorage)
   }
@@ -277,7 +276,7 @@ chrome.runtime.onMessage.addListener(
         const { scriptName } = message as ExecuteScriptMessage
         chrome.scripting.executeScript({
           target: {
-            tabId: sender.tab?.id,
+            tabId: sender.tab.id,
           },
           files: [`content-scripts/${scriptName}.js`],
         })
