@@ -33,9 +33,8 @@ export async function setBadgeText(text: string, tabId?: number): Promise<void> 
 
   if (tabId) {
     logger.debug(`Setting local badge to: ${text}`)
-    // If tabId is given reset global and only set the local one
     await chrome.action.setBadgeText({ text: "" }) // Reset global badge text
-    await chrome.action.setBadgeText({ text, tabId }) // Set local badge text
+    await chrome.action.setBadgeText({ text, tabId })
   } else {
     logger.debug(`Setting global badge to: ${text}`)
     await chrome.action.setBadgeText({ text })

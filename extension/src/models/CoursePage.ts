@@ -156,7 +156,6 @@ class CoursePage extends MoodlePage {
   }
 
   private getSesskey(): string | undefined {
-    // Try to get from M.cfg or from a logout link
     const match = this.getInlineScriptContent().match(/"sesskey":"([^"]+)"/)
     if (match) return match[1]
 
@@ -171,7 +170,6 @@ class CoursePage extends MoodlePage {
     const match = this.getInlineScriptContent().match(/"contextid":(\d+)/)
     if (match) return match[1]
 
-    // Fallback: look for body classes or other indicators
     const bodyClass = this.HTMLDocument.body?.getAttribute("class") ?? ""
     const contextMatch = bodyClass.match(/context-(\d+)/)
     if (contextMatch) return contextMatch[1]

@@ -310,7 +310,6 @@ export class Downloader {
     this.finished = []
     this.loginRequired = false
 
-    // Concurrent download limiting
     this.prepLimit = pLimit(this.options.maxConcurrentDownloads)
     this.downloadLimit = pLimit(this.options.maxConcurrentDownloads)
     this.retryInterval = 1000
@@ -533,9 +532,7 @@ export class Downloader {
   }
 
   private async onUpdate(failure?: DownloadFailure) {
-    // Check if all downloads have completed
     if (this.isDone() && !this.sentData) {
-      // All downloads have finished
       this.sentData = true
       const fileCount = this.fileCount
       sendDownloadData({
@@ -692,7 +689,6 @@ export class Downloader {
       filePath = `${dateString}_${timeString}_${filePath}`
     }
 
-    // Apply all options to filename
     if (this.options.prependFileIndexToFileName) {
       filePath = `${padNumber(resourceIndex, 3)}_${filePath}`
     }
@@ -919,7 +915,6 @@ export class Downloader {
       return
     }
 
-    // Fetch the href to get the actual download URL
     const res = await fetch(href)
     const body = await res.text()
     if (this.isCancelled) return
@@ -956,7 +951,6 @@ export class Downloader {
       const fileName = `${sanitizeFileName(name)}.zip`
       await this.download(downloadURL, fileName, resource)
     } else {
-      // Downloading folder content as individual files
       // Outside of the main region there are other files, e.g. the site icon in the page head
       const mainRegion = document.querySelector("#region-main") ?? document.body
       const fileNodes = mainRegion.querySelectorAll<HTMLAnchorElement>(
@@ -1032,7 +1026,6 @@ async function onDownload(message: DownloadMessage) {
   )) as ExtensionStorage
   const options = { ...storageOptions, ...userOptions }
 
-  // Create and register the downloader
   const downloader = new Downloader(
     id,
     courseLink,
@@ -1059,7 +1052,6 @@ chrome.downloads.onChanged.addListener(async (downloadDelta) => {
 
   if (state === undefined) return
 
-  // Find the downloader to which the download belongs to
   let downloader: Downloader | undefined
   for (const d of Object.values(downloaders)) {
     if (d.isDownloading(id)) {

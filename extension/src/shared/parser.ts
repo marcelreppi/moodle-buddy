@@ -5,7 +5,6 @@ import { parseURL } from "./url"
 import logger from "./logger"
 
 export function checkForMoodle(): boolean {
-  // Check for unique moodle DOM element
   const isMoodle = Boolean(document.querySelector("#region-main"))
   logger.debug({ isMoodle })
   return isMoodle
@@ -15,15 +14,15 @@ export function isCourseTilesFormat(document: Document): boolean {
   return Boolean(document.querySelector("#format-tiles-multi-section-page"))
 }
 
-/**
- * Custom selectors are typed in by the user. An invalid selector is treated like one that
- * matches nothing so that it cannot break the scan.
- */
 export const UNKNOWN_COURSE_NAME = "Unknown Course"
 export const UNKNOWN_COURSE_SHORTCUT = "Unknown Shortcut"
 const NAVBAR_SELECTOR = "#page-navbar"
 const BREADCRUMB_LINK_SELECTOR = "li a"
 
+/**
+ * Custom selectors are typed in by the user. An invalid selector is treated like one that
+ * matches nothing so that it cannot break the scan.
+ */
 function queryCustomSelector(root: ParentNode, selector: string): Element | null {
   try {
     return root.querySelector(selector)
@@ -761,7 +760,6 @@ export function parseSectionName(
   }
 
   if (section.id === "section-0") {
-    // Make an exception for section 0
     // Often courses contain general info in there without a section title
     return ""
   }
