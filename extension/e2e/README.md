@@ -155,9 +155,10 @@ npm run test:e2e:moodle -- 3.9 4.5 5.3     # several versions, one after the oth
 npm run moodle-matrix list                 # the versions that can be named
 ```
 
-This needs Docker. The first run of a version downloads its container images and the Moodle
-source; after that a version takes a few minutes. Every run starts from an empty site: the
-database and the uploaded files of the site only exist in memory, and no test changes them.
+This needs Docker or rootless Podman. The first run of a version downloads its container images
+and the Moodle source; after that a version takes a few minutes. Every run starts from an empty
+site: the database and the uploaded files of the site only exist in memory, and no test changes
+them.
 
 While working on these tests, keep the site and run the tests alone:
 
@@ -165,6 +166,13 @@ While working on these tests, keep the site and run the tests alone:
 npm run test:e2e:moodle -- 4.5 --keep      # prints the path of the site description
 MB_REAL_MOODLE=<that path> npx playwright test --config e2e/real-moodle/playwright.config.ts
 npm run moodle-matrix e2e 4.5 -- -g "section page"   # arguments after "--" go to Playwright
+```
+
+With Podman, start its socket once and point the Docker client at it for every command:
+
+```bash
+systemctl --user start podman.socket
+export DOCKER_HOST=unix://$XDG_RUNTIME_DIR/podman/podman.sock
 ```
 
 A site that was kept is removed by the next run on the same port, or with
