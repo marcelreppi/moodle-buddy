@@ -29,7 +29,7 @@ Keep extension settings and release credentials in separate ignored files. Copy 
 | `extension/.env` | [`.env.example`](../extension/.env.example) | Public extension settings including the production `API_URL` |
 | `extension/.env.release` | [`.env.release.example`](../extension/.env.release.example) | Optional `GH_TOKEN` and credentials for the selected stores |
 
-Move any existing store credentials and `GH_TOKEN` out of `.env` into `.env.release`. Use single quotes around a JSON service account key to preserve escaped newlines. Exported variables take precedence over file values. Actions reads its secrets directly and ignores both files.
+Move any existing store credentials and `GH_TOKEN` out of `.env` into `.env.release`. Use single quotes around a JSON service account key to preserve escaped newlines. Exported variables take precedence over file values. Actions reads its variables and secrets directly and ignores both files.
 
 To preview the next release, replace the example version with your target version.
 
@@ -48,16 +48,16 @@ After the build and tests, the release command signs in to both stores with the 
 
 ## Adding an extension environment variable
 
-Use this checklist for each public build setting. Replace `NAME` with the variable name. For example, `API_URL` becomes `EXTENSION_API_URL` in Actions. These values ship in the extension and the Firefox source archive. Keep private credentials in `.env.release` and out of `.env.example`.
+Use this checklist for each public build setting. Replace `NAME` with the variable name. Use the same name locally and in Actions. These values ship in the extension and the Firefox source archive. Keep private credentials in `.env.release` and out of `.env.example`.
 
 - [ ] Declare `NAME=` in [extension/.env.example](../extension/.env.example). Every declared key is required.
 - [ ] Set a nonblank value in your ignored `extension/.env` for local releases and in `extension/.env.dev` for development.
-- [ ] Add a safe test value to [extension/.env.e2e](../extension/.env.e2e). Set `EXTENSION_NAME` to that same literal value in the release PR preview step of [ci.yml](../.github/workflows/ci.yml).
-- [ ] Map `EXTENSION_NAME: ${{ secrets.EXTENSION_NAME }}` in **both** the preflight and build steps of [release.yml](../.github/workflows/release.yml).
-- [ ] Add `EXTENSION_NAME` with the production value under **Settings → Environments → release → Environment secrets**. Record the secret name and setup status in the PR without including its value.
+- [ ] Add a safe test value to [extension/.env.e2e](../extension/.env.e2e). Set `NAME` to that same literal value in the release PR preview step of [ci.yml](../.github/workflows/ci.yml).
+- [ ] Map `NAME: ${{ vars.NAME }}` in **both** the preflight and build steps of [release.yml](../.github/workflows/release.yml).
+- [ ] Add `NAME` with the production value under **Settings → Environments → release → Environment variables**. Record the variable name and setup status in the PR.
 - [ ] Run `npm run verify` and a local dry run from `extension/`. After the mapping reaches `main`, run **Actions → Release → dry-run** before merging the next release PR.
 
-The verification suite checks the committed test values and workflow mappings. Only the Actions dry run can confirm that the release jobs receive the configured GitHub secret.
+The verification suite checks the committed test values and workflow mappings. Only the Actions dry run can confirm that the release jobs receive the configured GitHub variable.
 
 ## Manual publishing and recovery
 
@@ -87,17 +87,17 @@ Open **Actions → Release → Run workflow** on `main`, enter the target versio
 ### Optional Actions environment
 
 1. Create an environment named `release` under **Settings → Environments**. Under **Deployment branches and tags** choose **Selected branches and tags** and add `main`.
-2. Add the secrets below as **environment secrets** of `release`, not as repository secrets. This limits access to jobs using that environment on `main`.
+2. Add `API_URL` as an **environment variable** of `release` and the store credentials below as **environment secrets**, not at repository level. This limits access to jobs using that environment on `main`.
 
 Leave required reviewers off the environment to use the PR merge as the final approval.
 
-### Credentials for both paths
+### Settings and credentials for both paths
 
-For each public setting in `.env.example`, pass the corresponding `EXTENSION_<NAME>` secret to the preflight and build jobs. Store credentials use the same names locally and in Actions.
+For each public setting in `.env.example`, pass the environment variable of the same name to the preflight and build jobs. All settings and store credentials use the same names locally and in Actions.
 
-| Secret                                                    | Needed for              | Value                                                       |
+| Name                                                      | Needed for              | Value                                                       |
 | --------------------------------------------------------- | ----------------------- | ----------------------------------------------------------- |
-| `EXTENSION_API_URL`                                       | every release           | The value of `API_URL` in your local `extension/.env`       |
+| `API_URL`                                                 | every release           | The value of `API_URL` in your local `extension/.env`       |
 | `CWS_PUBLISHER_ID`                                        | Chrome Web Store        | Publisher ID from the Chrome Web Store developer dashboard  |
 | `CWS_SERVICE_ACCOUNT_KEY`                                 | Chrome Web Store, way A | The complete JSON key file of the service account           |
 | `CWS_CLIENT_ID`, `CWS_CLIENT_SECRET`, `CWS_REFRESH_TOKEN` | Chrome Web Store, way B | OAuth client and refresh token                              |

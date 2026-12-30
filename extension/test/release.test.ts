@@ -125,9 +125,9 @@ describe("release configuration", () => {
   it("requires each declared setting in Actions even when local files exist", () => {
     const root = fixture()
     writeFileSync(join(root, ".env"), "FIRST=local\nSECOND=local")
-    const env = { GITHUB_ACTIONS: "true", EXTENSION_FIRST: "one" }
-    expect(() => extensionEnvironment(root, env)).toThrow(/EXTENSION_SECOND/)
-    expect(extensionEnvironment(root, { ...env, EXTENSION_SECOND: "two" }).contents).toBe(
+    const env = { GITHUB_ACTIONS: "true", FIRST: "one" }
+    expect(() => extensionEnvironment(root, env)).toThrow(/SECOND/)
+    expect(extensionEnvironment(root, { ...env, SECOND: "two" }).contents).toBe(
       'FIRST="one"\nSECOND="two"\n'
     )
   })
