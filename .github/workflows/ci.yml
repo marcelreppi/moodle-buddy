@@ -51,7 +51,7 @@ jobs:
         if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'release/v') && github.event.pull_request.head.repo.full_name == github.repository
         env:
           RELEASE_BRANCH: ${{ github.head_ref }}
-          EXTENSION_API_URL: http://backend.moodlebuddy.test
+          API_URL: http://backend.moodlebuddy.test
         run: |
           version="${RELEASE_BRANCH#release/v}"
           test "$version" = "$(node -p "require('./package.json').version")"

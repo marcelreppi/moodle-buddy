@@ -48,13 +48,13 @@ After the build and tests, the release command signs in to both stores with the 
 
 ## Adding an extension environment variable
 
-Use this checklist for each public build setting. Replace `NAME` with the variable name. For example, `API_URL` becomes `EXTENSION_API_URL` in Actions. These values ship in the extension and the Firefox source archive. Keep private credentials in `.env.release` and out of `.env.example`.
+Use this checklist for each public build setting. Replace `NAME` with the variable name. Use the same name locally and in Actions. These values ship in the extension and the Firefox source archive. Keep private credentials in `.env.release` and out of `.env.example`.
 
 - [ ] Declare `NAME=` in [extension/.env.example](../extension/.env.example). Every declared key is required.
 - [ ] Set a nonblank value in your ignored `extension/.env` for local releases and in `extension/.env.dev` for development.
-- [ ] Add a safe test value to [extension/.env.e2e](../extension/.env.e2e). Set `EXTENSION_NAME` to that same literal value in the release PR preview step of [ci.yml](../.github/workflows/ci.yml).
-- [ ] Map `EXTENSION_NAME: ${{ secrets.EXTENSION_NAME }}` in **both** the preflight and build steps of [release.yml](../.github/workflows/release.yml).
-- [ ] Add `EXTENSION_NAME` with the production value under **Settings → Environments → release → Environment secrets**. Record the secret name and setup status in the PR without including its value.
+- [ ] Add a safe test value to [extension/.env.e2e](../extension/.env.e2e). Set `NAME` to that same literal value in the release PR preview step of [ci.yml](../.github/workflows/ci.yml).
+- [ ] Map `NAME: ${{ secrets.NAME }}` in **both** the preflight and build steps of [release.yml](../.github/workflows/release.yml).
+- [ ] Add `NAME` with the production value under **Settings → Environments → release → Environment secrets**. Record the secret name and setup status in the PR without including its value.
 - [ ] Run `npm run verify` and a local dry run from `extension/`. After the mapping reaches `main`, run **Actions → Release → dry-run** before merging the next release PR.
 
 The verification suite checks the committed test values and workflow mappings. Only the Actions dry run can confirm that the release jobs receive the configured GitHub secret.
@@ -93,11 +93,11 @@ Leave required reviewers off the environment to use the PR merge as the final ap
 
 ### Credentials for both paths
 
-For each public setting in `.env.example`, pass the corresponding `EXTENSION_<NAME>` secret to the preflight and build jobs. Store credentials use the same names locally and in Actions.
+For each public setting in `.env.example`, pass the secret of the same name to the preflight and build jobs. All settings and store credentials use the same names locally and in Actions.
 
 | Secret                                                    | Needed for              | Value                                                       |
 | --------------------------------------------------------- | ----------------------- | ----------------------------------------------------------- |
-| `EXTENSION_API_URL`                                       | every release           | The value of `API_URL` in your local `extension/.env`       |
+| `API_URL`                                                 | every release           | The value of `API_URL` in your local `extension/.env`       |
 | `CWS_PUBLISHER_ID`                                        | Chrome Web Store        | Publisher ID from the Chrome Web Store developer dashboard  |
 | `CWS_SERVICE_ACCOUNT_KEY`                                 | Chrome Web Store, way A | The complete JSON key file of the service account           |
 | `CWS_CLIENT_ID`, `CWS_CLIENT_SECRET`, `CWS_REFRESH_TOKEN` | Chrome Web Store, way B | OAuth client and refresh token                              |

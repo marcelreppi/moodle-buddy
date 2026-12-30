@@ -30,7 +30,7 @@ The extension is used by many students on many different Moodle installations. T
 
 ## Extension environment variables
 
-- When adding a public build setting, follow [Adding an extension environment variable](docs/releasing.md#adding-an-extension-environment-variable). Include the required `EXTENSION_<NAME>` secret and its setup status in the PR. Never include secret values.
+- When adding a public build setting, follow [Adding an extension environment variable](docs/releasing.md#adding-an-extension-environment-variable). Include the required `<NAME>` secret and its setup status in the PR. Never include secret values.
 
 ## Extension release notes
 

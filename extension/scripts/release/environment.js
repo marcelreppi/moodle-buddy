@@ -18,10 +18,9 @@ function extensionEnvironment(root, env, file = path.join(root, ".env")) {
   const inActions = env.GITHUB_ACTIONS === "true"
   const local = inActions ? {} : readEnvFile(file)
   const lines = names.map((name) => {
-    const key = inActions ? `EXTENSION_${name}` : name
-    const value = env[key] ?? local[name]
-    if (!value?.trim()) throw new Error(`Missing extension setting ${key}`)
-    if (/[\r\n"]/.test(value)) throw new Error(`Invalid extension setting ${key}`)
+    const value = env[name] ?? local[name]
+    if (!value?.trim()) throw new Error(`Missing extension setting ${name}`)
+    if (/[\r\n"]/.test(value)) throw new Error(`Invalid extension setting ${name}`)
     return `${name}="${value}"\n`
   })
   return { names, contents: lines.join("") }

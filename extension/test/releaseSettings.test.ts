@@ -20,15 +20,13 @@ it("declares the public extension settings in .env.example", () => {
 })
 
 for (const name of settings) {
-  const key = `EXTENSION_${name}`
-
-  it(`uses the .env.e2e test value for ${key} in the release PR preview`, () => {
+  it(`uses the .env.e2e test value for ${name} in the release PR preview`, () => {
     expect(testValues[name]?.trim()).toBeTruthy()
-    expect(preview?.env?.[key]).toBe(testValues[name])
+    expect(preview?.env?.[name]).toBe(testValues[name])
   })
 
-  it.each(["preflight", "build"])(`maps the ${key} GitHub secret in release %s`, (stage) => {
+  it.each(["preflight", "build"])(`maps the ${name} GitHub secret in release %s`, (stage) => {
     const step = workflowSteps("release", stage).find((step) => step.env?.RELEASE_STAGE === stage)
-    expect(step?.env?.[key]).toBe(`\${{ secrets.${key} }}`)
+    expect(step?.env?.[name]).toBe(`\${{ secrets.${name} }}`)
   })
 }
