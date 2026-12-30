@@ -59,8 +59,6 @@ export class Extension {
     return `chrome-extension://${this.id}/${pathInExtension.replace(/^\//, "")}`
   }
 
-  // --- Storage
-
   async storage(): Promise<ExtensionStorage> {
     return this.controlPage.evaluate(() => chrome.storage.local.get()) as Promise<ExtensionStorage>
   }
@@ -106,8 +104,6 @@ export class Extension {
     this.controlPage = await openControlPage(await this.context.newPage(), this.id)
   }
 
-  // --- Messages
-
   /**
    * Every message that content scripts and the service worker broadcast through
    * `chrome.runtime.sendMessage` since the browser started.
@@ -149,8 +145,6 @@ export class Extension {
     await cdp.send("Target.closeTarget", { targetId: serviceWorker.targetId })
     await cdp.detach()
   }
-
-  // --- Tabs
 
   /** Opens a page of the fake Moodle, e.g. `/course/view.php?id=101`. */
   async openMoodlePage(pathAndQuery: string): Promise<Page> {
@@ -227,8 +221,6 @@ export class Extension {
     await page.goto(this.url("pages/options/options.html"))
     return page
   }
-
-  // --- Downloads
 
   downloadedFiles(): string[] {
     return listFiles(this.downloadsDir)

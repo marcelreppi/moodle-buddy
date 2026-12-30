@@ -25,8 +25,6 @@ export class PopupPage {
     private extension: Extension
   ) {}
 
-  // --- Views
-
   /** Shown on course, section and activity pages */
   get resourceSummary(): Locator {
     return this.page.locator("span", { hasText: "available for download" }).first()
@@ -44,8 +42,6 @@ export class PopupPage {
     return this.page.locator("svg.my-10")
   }
 
-  // --- Course, section and activity pages
-
   get downloadButton(): Locator {
     return this.page.getByRole("button", { name: "Download", exact: true })
   }
@@ -58,6 +54,10 @@ export class PopupPage {
     return this.page.getByLabel(/\d+ file\(s\)/)
   }
 
+  get foldersCheckbox(): Locator {
+    return this.page.getByLabel(/\d+ folder\(s\)/)
+  }
+
   /** Stays after a download in which Moodle answered a file with its login page */
   get loginRequiredHint(): Locator {
     return this.page.getByRole("alert").filter({ hasText: "Moodle asked you to log in again" })
@@ -67,10 +67,6 @@ export class PopupPage {
     return this.page
       .getByRole("alert")
       .filter({ hasText: "could not check your courses for updates" })
-  }
-
-  get foldersCheckbox(): Locator {
-    return this.page.getByLabel(/\d+ folder\(s\)/)
   }
 
   /** Waits for the scan of a course, section or activity page and returns the resource count. */
@@ -201,8 +197,6 @@ export class PopupPage {
       timeout: 30_000,
     })
   }
-
-  // --- Dashboard
 
   get courseCards(): Locator {
     return this.page.locator("div.border.rounded-md")
