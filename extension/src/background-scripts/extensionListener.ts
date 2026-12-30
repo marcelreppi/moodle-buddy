@@ -276,7 +276,7 @@ chrome.runtime.onMessage.addListener(
         const { scriptName } = message as ExecuteScriptMessage
         chrome.scripting.executeScript({
           target: {
-            tabId: sender.tab?.id,
+            tabId: sender.tab.id,
           },
           files: [`content-scripts/${scriptName}.js`],
         })

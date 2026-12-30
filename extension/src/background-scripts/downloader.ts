@@ -216,7 +216,7 @@ class UnresolvedFileError extends Error {
 
 // The browsers do not accept the same file names
 function getFileNameRules(): FileNameRules {
-  const userAgent = navigator?.userAgent ?? ""
+  const userAgent = navigator.userAgent
   return {
     browser: browserName(userAgent) === "firefox" ? "firefox" : "chrome",
     isWindows: /Windows/i.test(userAgent),
@@ -711,22 +711,13 @@ export class Downloader {
 
     switch (this.options.folderStructure) {
       case "CourseFile":
-        if (cleanCourseName !== "") {
-          filePath = `${cleanCourseName}/${filePath}`
-        }
-
+        filePath = `${cleanCourseName}/${filePath}`
         break
       case "CourseSectionFile":
-        if (cleanCourseName !== "") {
-          if (cleanSectionName !== "") {
-            const sectionFolderName = this.options.prependSectionIndexToFolderName
-              ? `${padNumber(sectionIndex, 2)}_${cleanSectionName}`
-              : cleanSectionName
-            filePath = `${cleanCourseName}/${sectionFolderName}/${filePath}`
-          } else {
-            filePath = `${cleanCourseName}/${filePath}`
-          }
-        }
+        const sectionFolderName = this.options.prependSectionIndexToFolderName
+          ? `${padNumber(sectionIndex, 2)}_${cleanSectionName}`
+          : cleanSectionName
+        filePath = `${cleanCourseName}/${sectionFolderName}/${filePath}`
         break
       default:
         break

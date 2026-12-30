@@ -35,7 +35,7 @@ export function parseCourseShortcut(document: Document, options: ExtensionOption
   if (options.customSelectorCourseShortcut) {
     const customSelectorResult = queryCustomSelector(document, options.customSelectorCourseShortcut)
     if (customSelectorResult) {
-      const textContent = customSelectorResult?.textContent?.trim()
+      const textContent = customSelectorResult.textContent?.trim()
       if (textContent) {
         return textContent
       }
@@ -44,7 +44,7 @@ export function parseCourseShortcut(document: Document, options: ExtensionOption
 
   const shortcutNode = document.querySelector("a[aria-current='page']")
   if (shortcutNode) {
-    const textContent = shortcutNode?.textContent?.trim()
+    const textContent = shortcutNode.textContent?.trim()
     if (textContent) {
       return textContent
     }
@@ -62,7 +62,7 @@ export function parseCourseNameFromCoursePage(
   if (options.customSelectorCourseName) {
     const customSelectorResult = queryCustomSelector(document, options.customSelectorCourseName)
     if (customSelectorResult) {
-      const textContent = customSelectorResult?.textContent?.trim()
+      const textContent = customSelectorResult.textContent?.trim()
       if (textContent) {
         return textContent
       }
@@ -79,12 +79,12 @@ export function parseCourseNameFromCoursePage(
 
   const shortcutNode = document.querySelector<HTMLAnchorElement>("a[aria-current='page']")
   if (shortcutNode) {
-    const title = shortcutNode?.title?.trim()
+    const title = shortcutNode.title?.trim()
     if (title) {
       return title
     }
 
-    const textContent = shortcutNode?.textContent?.trim()
+    const textContent = shortcutNode.textContent?.trim()
     if (textContent) {
       return textContent
     }
@@ -94,7 +94,7 @@ export function parseCourseNameFromCoursePage(
   if (mainHTML) {
     const firstHeader = mainHTML.querySelector("h1")
     if (firstHeader) {
-      const textContent = firstHeader?.textContent?.trim()
+      const textContent = firstHeader.textContent?.trim()
       if (textContent) {
         return textContent
       }
@@ -102,14 +102,12 @@ export function parseCourseNameFromCoursePage(
   }
 
   const possibleTitleContainers = document.querySelectorAll("#page, #page-header, #page-navbar")
-  if (possibleTitleContainers) {
-    for (const container of Array.from(possibleTitleContainers)) {
-      const titleElement = container.querySelector("h1")
-      if (titleElement) {
-        const textContent = titleElement?.textContent?.trim()
-        if (textContent) {
-          return textContent
-        }
+  for (const container of Array.from(possibleTitleContainers)) {
+    const titleElement = container.querySelector("h1")
+    if (titleElement) {
+      const textContent = titleElement.textContent?.trim()
+      if (textContent) {
+        return textContent
       }
     }
   }
@@ -189,7 +187,7 @@ export function parseCourseNameFromNavBar(document: Document, options: Extension
   if (options.customSelectorCourseName) {
     const customSelectorResult = queryCustomSelector(document, options.customSelectorCourseName)
     if (customSelectorResult) {
-      const textContent = customSelectorResult?.textContent?.trim()
+      const textContent = customSelectorResult.textContent?.trim()
       if (textContent) {
         return textContent
       }
@@ -216,7 +214,7 @@ export function parseCourseShortcutFromNavBar(
   if (options.customSelectorCourseShortcut) {
     const customSelectorResult = queryCustomSelector(document, options.customSelectorCourseShortcut)
     if (customSelectorResult) {
-      const textContent = customSelectorResult?.textContent?.trim()
+      const textContent = customSelectorResult.textContent?.trim()
       if (textContent) {
         return textContent
       }
@@ -487,7 +485,7 @@ export function parseURLFromNode(
       return (mediaTag as HTMLSourceElement).src
     }
 
-    if (mediaTags.includes(node?.tagName ?? "")) {
+    if (mediaTags.includes(node.tagName)) {
       return (node as HTMLSourceElement).src
     }
   }
@@ -525,7 +523,7 @@ export function parseFileNameFromNode(node: HTMLElement): string {
   if (contentNode) {
     const { firstChild } = contentNode
     if (firstChild) {
-      const textContent = firstChild?.textContent?.trim()
+      const textContent = firstChild.textContent?.trim()
       if (textContent) {
         return textContent
       }
@@ -535,7 +533,7 @@ export function parseFileNameFromNode(node: HTMLElement): string {
   // PluginFiles
   contentNode = node.querySelector(".fp-filename")
   if (contentNode) {
-    const textContent = contentNode?.textContent?.trim()
+    const textContent = contentNode.textContent?.trim()
     if (textContent) {
       return textContent
     }
@@ -547,7 +545,7 @@ export function parseFileNameFromNode(node: HTMLElement): string {
     return activityName.trim()
   }
 
-  const textContent = node?.textContent?.trim()
+  const textContent = node.textContent?.trim()
   if (textContent) {
     return textContent
   }
@@ -628,7 +626,7 @@ export function parseActivityNameFromNode(node: HTMLElement): string {
   if (contentNode) {
     const { firstChild } = contentNode
     if (firstChild) {
-      const textContent = firstChild?.textContent?.trim()
+      const textContent = firstChild.textContent?.trim()
       if (textContent) {
         return textContent
       }
@@ -671,7 +669,7 @@ export function parseActivityTypeFromNode(node: HTMLElement): string {
   if (contentNode) {
     const { firstChild } = contentNode
     if (firstChild) {
-      const textContent = firstChild?.textContent?.trim()
+      const textContent = firstChild.textContent?.trim()
       if (textContent) {
         return textContent
       }
@@ -718,7 +716,7 @@ export function parseSectionName(
   if (options.customSelectorSectionName) {
     const customSelectorResult = queryCustomSelector(section, options.customSelectorSectionName)
     if (customSelectorResult) {
-      const textContent = customSelectorResult?.textContent?.trim()
+      const textContent = customSelectorResult.textContent?.trim()
       if (textContent) {
         return textContent
       }
@@ -735,7 +733,7 @@ export function parseSectionName(
   if (ariaLabelledBy) {
     const label = document.getElementById(ariaLabelledBy.value)
     if (label) {
-      const textContent = label?.textContent?.trim()
+      const textContent = label.textContent?.trim()
       if (textContent) {
         return textContent
       }
@@ -744,7 +742,7 @@ export function parseSectionName(
 
   const sectionNameElement = section.querySelector(".sectionname")
   if (sectionNameElement) {
-    const textContent = sectionNameElement?.textContent?.trim()
+    const textContent = sectionNameElement.textContent?.trim()
     if (textContent) {
       return textContent
     }
@@ -753,7 +751,7 @@ export function parseSectionName(
   // Tiles format section title
   const tileTitle = section.querySelector("h3")
   if (tileTitle) {
-    const textContent = tileTitle?.textContent?.trim()
+    const textContent = tileTitle.textContent?.trim()
     if (textContent) {
       return textContent
     }
