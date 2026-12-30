@@ -1,9 +1,8 @@
 import { expect, test } from "../support/fixtures"
 import type { FakeMoodle } from "../support/fakeMoodle"
 import type { Extension } from "../support/extension"
+import { FORMULA_SHEET, STATISTICS_COURSE } from "../support/moodleFixture"
 
-const COURSE = "/course/view.php?id=102"
-const FORMULA = "/pluginfile.php/6021/mod_resource/content/1/formula-sheet.pdf"
 const DATASET = "/pluginfile.php/6022/mod_resource/content/1/dataset-description.xlsx"
 const FORMULA_NAME = "Formula sheet"
 const FOLDER = "Statistics Basics"
@@ -18,9 +17,9 @@ const BOTH_OPTIONS = { detectFileUpdates: true, prependLastModifiedToFileName: t
 async function firstVisit(extension: Extension, moodle: FakeMoodle, options = BOTH_OPTIONS) {
   expect((await extension.storage()).courseData).toEqual({})
   await extension.setOptions(options)
-  moodle.setLastModified(FORMULA, ORIGINAL)
+  moodle.setLastModified(FORMULA_SHEET, ORIGINAL)
   moodle.setLastModified(DATASET, ORIGINAL)
-  const page = await extension.openMoodlePage(COURSE)
+  const page = await extension.openMoodlePage(STATISTICS_COURSE)
   const popup = await extension.openPopup(page)
   const { resources } = await popup.scanResult()
   const formula = resources.find((file) => file.name === FORMULA_NAME)
@@ -66,7 +65,7 @@ test.describe("Last-Modified in downloaded filenames", () => {
     await extension.expectDownloads(originals)
     await popup.page.close()
 
-    moodle.setLastModified(FORMULA, UPDATED)
+    moodle.setLastModified(FORMULA_SHEET, UPDATED)
     await extension.reload(page)
     const next = await extension.openPopup(page)
     const { resources } = await next.scanResult()
@@ -86,10 +85,10 @@ test.describe("Last-Modified in downloaded filenames", () => {
     ["HEAD is rejected", { status: HEAD_NOT_ALLOWED }],
   ] as const) {
     test(`first download uses the file response when ${label}`, async ({ extension, moodle }) => {
-      moodle.override(FORMULA, { method: "HEAD", ...response })
+      moodle.override(FORMULA_SHEET, { method: "HEAD", ...response })
       const { popup, scanDate } = await firstVisit(extension, moodle)
       expect(scanDate).toBeUndefined()
-      expect(moodle.requestsTo(FORMULA).map((request) => request.method)).toContain("HEAD")
+      expect(moodle.requestsTo(FORMULA_SHEET).map((request) => request.method)).toContain("HEAD")
       await popup.download()
       await extension.expectDownloads(expectedFiles(FIRST_PREFIX, FIRST_PREFIX))
     })
@@ -99,7 +98,7 @@ test.describe("Last-Modified in downloaded filenames", () => {
     extension,
     moodle,
   }) => {
-    moodle.override(FORMULA, { method: "GET", ...PDF_RESPONSE })
+    moodle.override(FORMULA_SHEET, { method: "GET", ...PDF_RESPONSE })
     const { popup, scanDate } = await firstVisit(extension, moodle)
     expect(scanDate).toBe(ORIGINAL)
     await popup.download()
@@ -110,7 +109,7 @@ test.describe("Last-Modified in downloaded filenames", () => {
     extension,
     moodle,
   }) => {
-    moodle.override(FORMULA, PDF_RESPONSE)
+    moodle.override(FORMULA_SHEET, PDF_RESPONSE)
     const { popup, scanDate } = await firstVisit(extension, moodle)
     expect(scanDate).toBeUndefined()
     await popup.download()

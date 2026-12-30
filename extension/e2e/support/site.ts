@@ -5,6 +5,10 @@ import path from "node:path"
 export const MOODLE_HOST = "moodle.test"
 export const MOODLE_ORIGIN = `http://${MOODLE_HOST}`
 
+export function moodleUrl(pathAndQuery: string): string {
+  return `${MOODLE_ORIGIN}${pathAndQuery}`
+}
+
 export type PageType =
   "course" | "activity" | "folder" | "dashboard" | "videoservice" | "unsupported"
 

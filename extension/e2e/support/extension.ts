@@ -10,6 +10,7 @@ import type {
   Message,
 } from "../../src/types"
 import { COMMANDS } from "../../src/shared/constants"
+import { DASHBOARD } from "./moodleFixture"
 import { PopupPage } from "./popup"
 import { MOODLE_ORIGIN } from "./site"
 
@@ -212,6 +213,15 @@ export class Extension {
     await popup.setViewportSize({ width: 400, height: 700 })
     await popup.goto(this.url(`popup/index.html?tabId=${tabId}`))
     return new PopupPage(popup, this)
+  }
+
+  /** First visit of the dashboard: the extension gets to know its courses. */
+  async watchDashboardCourses(): Promise<void> {
+    const dashboard = await this.openMoodlePage(DASHBOARD)
+    const dashboardPopup = await this.openPopup(dashboard)
+    await dashboardPopup.waitForCourses()
+    await dashboardPopup.page.close()
+    await dashboard.close()
   }
 
   async openOptionsPage(): Promise<Page> {

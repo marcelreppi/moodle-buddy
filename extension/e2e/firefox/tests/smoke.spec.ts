@@ -5,8 +5,7 @@ import { listFiles } from "../../support/extension"
 import { createZip, dummyFileContent, EXTERNAL_HOST } from "../../support/fakeMoodle"
 import { MOODLE_HOST } from "../../support/site"
 import { expect, test } from "../support/fixtures"
-
-const COURSE = "/course/view.php?id=101"
+import { MARINE_BIOLOGY_COURSE } from "../../support/moodleFixture"
 
 const COURSE_FOLDER = "Marine Biology 101"
 const FOLDER_ARCHIVE = "/mod/folder/download_folder.php?id=1005"
@@ -33,7 +32,7 @@ test("scans a course and saves its files", async ({ extension, moodle }) => {
   })
 
   const popup = await test.step("scan", async () => {
-    const coursePopup = await extension.openPopupOn(COURSE)
+    const coursePopup = await extension.openPopupOn(MARINE_BIOLOGY_COURSE)
     await expect.poll(() => coursePopup.text()).toContain("8 resources available for download")
     return coursePopup
   })

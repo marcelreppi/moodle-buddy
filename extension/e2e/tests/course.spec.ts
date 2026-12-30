@@ -1,13 +1,10 @@
 import { expect, test } from "../support/fixtures"
-import { MOODLE_ORIGIN } from "../support/site"
-
-const moodle = (path: string) => `${MOODLE_ORIGIN}${path}`
+import { moodleUrl } from "../support/site"
+import { MARINE_BIOLOGY_COURSE } from "../support/moodleFixture"
 
 test.describe("course page", () => {
-  const COURSE = "/course/view.php?id=101"
-
   test("lists exactly the files, folders and activities of the course", async ({ extension }) => {
-    const page = await extension.openMoodlePage(COURSE)
+    const page = await extension.openMoodlePage(MARINE_BIOLOGY_COURSE)
     const popup = await extension.openPopup(page)
 
     expect(await popup.waitForScan()).toBe(8)
@@ -21,28 +18,31 @@ test.describe("course page", () => {
 
     await popup.openDetailedSelection()
     expect(await popup.listedFiles()).toEqual([
-      { name: "Course syllabus", href: moodle("/mod/resource/view.php?id=1002") },
-      { name: "Lecture 1 slides", href: moodle("/mod/resource/view.php?id=1003") },
-      { name: "Plankton diagram", href: moodle("/mod/resource/view.php?id=1004") },
-      { name: "Tide table", href: moodle("/mod/url/view.php?id=1007") },
-      { name: "Lecture 2 slides", href: moodle("/mod/resource/view.php?id=1010") },
+      { name: "Course syllabus", href: moodleUrl("/mod/resource/view.php?id=1002") },
+      { name: "Lecture 1 slides", href: moodleUrl("/mod/resource/view.php?id=1003") },
+      { name: "Plankton diagram", href: moodleUrl("/mod/resource/view.php?id=1004") },
+      { name: "Tide table", href: moodleUrl("/mod/url/view.php?id=1007") },
+      { name: "Lecture 2 slides", href: moodleUrl("/mod/resource/view.php?id=1010") },
       {
         name: "field-guide.pdf",
-        href: moodle("/pluginfile.php/6008/mod_label/intro/field-guide.pdf"),
+        href: moodleUrl("/pluginfile.php/6008/mod_label/intro/field-guide.pdf"),
       },
-      { name: "reef-dive.mp4", href: moodle("/pluginfile.php/6014/mod_label/intro/reef-dive.mp4") },
+      {
+        name: "reef-dive.mp4",
+        href: moodleUrl("/pluginfile.php/6014/mod_label/intro/reef-dive.mp4"),
+      },
     ])
     expect(await popup.listedFolders()).toEqual([
-      { name: "Reading pack", href: moodle("/mod/folder/view.php?id=1005") },
+      { name: "Reading pack", href: moodleUrl("/mod/folder/view.php?id=1005") },
     ])
 
     // The popup only shows activities when they are new, so read them from the scan result
     const { resources, activities } = await popup.scanResult()
     expect(activities.map((a) => [a.name, a.activityType, a.section, a.href])).toEqual([
-      ["Announcements", "forum", "General", moodle("/mod/forum/view.php?id=1001")],
-      ["Essay: Food webs", "assign", "Week 1: Plankton", moodle("/mod/assign/view.php?id=1006")],
-      ["Reef quiz", "quiz", "Week 2: Coral reefs", moodle("/mod/quiz/view.php?id=1012")],
-      ["Field trip info", "page", "Week 2: Coral reefs", moodle("/mod/page/view.php?id=1013")],
+      ["Announcements", "forum", "General", moodleUrl("/mod/forum/view.php?id=1001")],
+      ["Essay: Food webs", "assign", "Week 1: Plankton", moodleUrl("/mod/assign/view.php?id=1006")],
+      ["Reef quiz", "quiz", "Week 2: Coral reefs", moodleUrl("/mod/quiz/view.php?id=1012")],
+      ["Field trip info", "page", "Week 2: Coral reefs", moodleUrl("/mod/page/view.php?id=1013")],
     ])
     expect(resources.map((r) => [r.name, r.type, r.section, r.sectionIndex])).toEqual([
       ["Course syllabus", "file", "General", 1],
@@ -58,23 +58,23 @@ test.describe("course page", () => {
   })
 
   test("remembers the scanned course in the extension storage", async ({ extension }) => {
-    const page = await extension.openMoodlePage(COURSE)
+    const page = await extension.openMoodlePage(MARINE_BIOLOGY_COURSE)
     const popup = await extension.openPopup(page)
     await popup.waitForScan()
 
     const { courseData, options } = await extension.storage()
-    expect(Object.keys(courseData)).toEqual([moodle(COURSE)])
-    expect(courseData[moodle(COURSE)].seenResources).toHaveLength(8)
-    expect(courseData[moodle(COURSE)].seenActivities).toHaveLength(4)
-    expect(courseData[moodle(COURSE)].newResources).toEqual([])
-    expect(courseData[moodle(COURSE)].newActivities).toEqual([])
+    expect(Object.keys(courseData)).toEqual([moodleUrl(MARINE_BIOLOGY_COURSE)])
+    expect(courseData[moodleUrl(MARINE_BIOLOGY_COURSE)].seenResources).toHaveLength(8)
+    expect(courseData[moodleUrl(MARINE_BIOLOGY_COURSE)].seenActivities).toHaveLength(4)
+    expect(courseData[moodleUrl(MARINE_BIOLOGY_COURSE)].newResources).toEqual([])
+    expect(courseData[moodleUrl(MARINE_BIOLOGY_COURSE)].newActivities).toEqual([])
     // Visiting a Moodle page teaches the extension where the user's Moodle lives
-    expect(options.defaultMoodleURL).toBe(moodle("/my"))
+    expect(options.defaultMoodleURL).toBe(moodleUrl("/my"))
     expect(await extension.badgeText(page)).toBe("")
   })
 
   test("shows the selected resources in the detail overlay", async ({ extension }) => {
-    const page = await extension.openMoodlePage(COURSE)
+    const page = await extension.openMoodlePage(MARINE_BIOLOGY_COURSE)
     const popup = await extension.openPopup(page)
     await popup.waitForScan()
 
@@ -89,7 +89,7 @@ test.describe("course page", () => {
   })
 
   test("filters the detailed selection with the search field", async ({ extension }) => {
-    const page = await extension.openMoodlePage(COURSE)
+    const page = await extension.openMoodlePage(MARINE_BIOLOGY_COURSE)
     const popup = await extension.openPopup(page)
     await popup.waitForScan()
     await popup.openDetailedSelection()
@@ -104,7 +104,7 @@ test.describe("course page", () => {
   })
 
   test("selects only the listed files with All after a search", async ({ extension }) => {
-    const page = await extension.openMoodlePage(COURSE)
+    const page = await extension.openMoodlePage(MARINE_BIOLOGY_COURSE)
     const popup = await extension.openPopup(page)
     await popup.waitForScan()
     await popup.openDetailedSelection()
@@ -122,7 +122,7 @@ test.describe("course page", () => {
   test("selects a file although the mouse moves a little during the click", async ({
     extension,
   }) => {
-    const page = await extension.openMoodlePage(COURSE)
+    const page = await extension.openMoodlePage(MARINE_BIOLOGY_COURSE)
     const popup = await extension.openPopup(page)
     await popup.waitForScan()
     await popup.openDetailedSelection()
@@ -133,7 +133,7 @@ test.describe("course page", () => {
   })
 
   test("selects the files that the pressed mouse is dragged over", async ({ extension }) => {
-    const page = await extension.openMoodlePage(COURSE)
+    const page = await extension.openMoodlePage(MARINE_BIOLOGY_COURSE)
     const popup = await extension.openPopup(page)
     await popup.waitForScan()
     await popup.openDetailedSelection()
@@ -149,7 +149,7 @@ test.describe("course page", () => {
   })
 
   test("selects no file when the search text is marked with the mouse", async ({ extension }) => {
-    const page = await extension.openMoodlePage(COURSE)
+    const page = await extension.openMoodlePage(MARINE_BIOLOGY_COURSE)
     const popup = await extension.openPopup(page)
     await popup.waitForScan()
     await popup.openDetailedSelection()
@@ -166,7 +166,7 @@ test.describe("course page", () => {
   test("stores the file type that Moodle shows as an icon with every file", async ({
     extension,
   }) => {
-    const page = await extension.openMoodlePage(COURSE)
+    const page = await extension.openMoodlePage(MARINE_BIOLOGY_COURSE)
     const popup = await extension.openPopup(page)
 
     const { resources } = await popup.scanResult()
@@ -184,7 +184,7 @@ test.describe("course page", () => {
   })
 
   test("shows the type of every listed file and folder as an icon", async ({ extension }) => {
-    const page = await extension.openMoodlePage(COURSE)
+    const page = await extension.openMoodlePage(MARINE_BIOLOGY_COURSE)
     const popup = await extension.openPopup(page)
     await popup.waitForScan()
     await popup.openDetailedSelection()
@@ -204,7 +204,7 @@ test.describe("course page", () => {
   test("finds files by their type although their names have no extension", async ({
     extension,
   }) => {
-    const page = await extension.openMoodlePage(COURSE)
+    const page = await extension.openMoodlePage(MARINE_BIOLOGY_COURSE)
     const popup = await extension.openPopup(page)
     await popup.waitForScan()
     await popup.openDetailedSelection()
@@ -241,7 +241,7 @@ test.describe("course page", () => {
   })
 
   test("searches only the names without the prefix type:", async ({ extension }) => {
-    const page = await extension.openMoodlePage(COURSE)
+    const page = await extension.openMoodlePage(MARINE_BIOLOGY_COURSE)
     const popup = await extension.openPopup(page)
     await popup.waitForScan()
     await popup.openDetailedSelection()
@@ -255,7 +255,7 @@ test.describe("course page", () => {
   })
 
   test("explains the search by type on the guide page", async ({ extension }) => {
-    const page = await extension.openMoodlePage(COURSE)
+    const page = await extension.openMoodlePage(MARINE_BIOLOGY_COURSE)
     const popup = await extension.openPopup(page)
     await popup.waitForScan()
     await popup.openDetailedSelection()
@@ -275,7 +275,7 @@ test.describe("course page", () => {
   })
 
   test("downloads the files found by type under their own names", async ({ extension }) => {
-    const page = await extension.openMoodlePage(COURSE)
+    const page = await extension.openMoodlePage(MARINE_BIOLOGY_COURSE)
     const popup = await extension.openPopup(page)
     await popup.waitForScan()
     await popup.openDetailedSelection()
@@ -325,7 +325,7 @@ test.describe("section page", () => {
     const popup = await extension.openPopup(page)
     await popup.waitForScan()
 
-    expect(Object.keys((await extension.storage()).courseData)).toEqual([moodle(SECTION)])
+    expect(Object.keys((await extension.storage()).courseData)).toEqual([moodleUrl(SECTION)])
 
     await popup.foldersCheckbox.uncheck()
     await popup.download()
@@ -350,17 +350,17 @@ test.describe("activity page", () => {
     expect(await popup.listedFiles()).toEqual([
       {
         name: "marking-rubric.pdf",
-        href: moodle("/pluginfile.php/6006/mod_assign/intro/marking-rubric.pdf"),
+        href: moodleUrl("/pluginfile.php/6006/mod_assign/intro/marking-rubric.pdf"),
       },
       {
         name: "essay-guidelines.pdf",
-        href: moodle(
+        href: moodleUrl(
           "/pluginfile.php/6006/mod_assign/introattachment/0/essay-guidelines.pdf?forcedownload=1"
         ),
       },
     ])
     expect(await popup.listedFolders()).toEqual([])
-    expect(Object.keys((await extension.storage()).courseData)).toEqual([moodle(ASSIGNMENT)])
+    expect(Object.keys((await extension.storage()).courseData)).toEqual([moodleUrl(ASSIGNMENT)])
 
     await popup.page.getByText("Simple", { exact: true }).click()
     await popup.download()
@@ -373,9 +373,8 @@ test.describe("activity page", () => {
 
   test("saves the files into the section the course page lists the assignment in", async ({
     extension,
-    moodle: site,
+    moodle,
   }) => {
-    const COURSE = "/course/view.php?id=101"
     await extension.setOptions({
       folderStructure: "CourseSectionFile",
       prependSectionIndexToFolderName: true,
@@ -389,8 +388,8 @@ test.describe("activity page", () => {
       ["marking-rubric.pdf", "Week 1: Plankton", 2],
       ["essay-guidelines.pdf", "Week 1: Plankton", 2],
     ])
-    expect(site.requestsTo(COURSE)).toHaveLength(1)
-    expect(Object.keys((await extension.storage()).courseData)).toEqual([moodle(ASSIGNMENT)])
+    expect(moodle.requestsTo(MARINE_BIOLOGY_COURSE)).toHaveLength(1)
+    expect(Object.keys((await extension.storage()).courseData)).toEqual([moodleUrl(ASSIGNMENT)])
 
     await popup.download()
     await extension.expectDownloads([
@@ -403,14 +402,14 @@ test.describe("activity page", () => {
     await expect
       .poll(async () => (await extension.messages("SCAN_RESULT")).length)
       .toBeGreaterThan(scansBefore)
-    expect(site.requestsTo(COURSE)).toHaveLength(1)
+    expect(moodle.requestsTo(MARINE_BIOLOGY_COURSE)).toHaveLength(1)
   })
 
   test("saves the files without a known section when the course page cannot be read", async ({
     extension,
-    moodle: site,
+    moodle,
   }) => {
-    site.override("/course/view.php?id=101", { status: 500 })
+    moodle.override(MARINE_BIOLOGY_COURSE, { status: 500 })
     await extension.setOptions({
       folderStructure: "CourseSectionFile",
       prependSectionIndexToFolderName: true,
@@ -442,7 +441,7 @@ test.describe("folder shown inline on the course page", () => {
 
   test("is downloaded as one ZIP file when all its files are selected", async ({
     extension,
-    moodle: site,
+    moodle,
   }) => {
     const page = await extension.openMoodlePage(COURSE)
     const popup = await extension.openPopup(page)
@@ -456,13 +455,10 @@ test.describe("folder shown inline on the course page", () => {
     await popup.download()
     await extension.expectDownloads(["Oceanography Lab/Lab data.zip"])
     expect(extension.readDownload("Oceanography Lab/Lab data.zip").startsWith("PK")).toBe(true)
-    expect(site.requestsTo(FOLDER_ARCHIVE).length).toBeGreaterThan(0)
+    expect(moodle.requestsTo(FOLDER_ARCHIVE).length).toBeGreaterThan(0)
   })
 
-  test("saves a single selected file of the folder on its own", async ({
-    extension,
-    moodle: site,
-  }) => {
+  test("saves a single selected file of the folder on its own", async ({ extension, moodle }) => {
     const page = await extension.openMoodlePage(COURSE)
     const popup = await extension.openPopup(page)
     await popup.waitForScan()
@@ -471,7 +467,7 @@ test.describe("folder shown inline on the course page", () => {
     await popup.selectResource("transect-a.csv")
     await popup.download()
     await extension.expectDownloads(["Oceanography Lab/Lab data/transect-a.csv"])
-    expect(site.requestsTo(FOLDER_ARCHIVE)).toEqual([])
+    expect(moodle.requestsTo(FOLDER_ARCHIVE)).toEqual([])
   })
 
   test("is downloaded file by file when ZIP downloads are switched off", async ({ extension }) => {

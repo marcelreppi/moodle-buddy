@@ -1,30 +1,24 @@
 import { expect, test } from "../support/fixtures"
 import { MOODLE_ORIGIN } from "../support/site"
-
-const COURSE = "/course/view.php?id=101"
+import {
+  MARINE_BIOLOGY_COURSE,
+  MARINE_BIOLOGY_DOWNLOADS,
+  STATISTICS_COURSE,
+} from "../support/moodleFixture"
 
 test.describe("download all", () => {
   test("saves every file of the course into a folder named after the course", async ({
     extension,
     moodle,
   }) => {
-    const page = await extension.openMoodlePage(COURSE)
+    const page = await extension.openMoodlePage(MARINE_BIOLOGY_COURSE)
     const popup = await extension.openPopup(page)
     await popup.waitForScan()
 
     await popup.download()
     await expect(popup.page.locator("summary")).toHaveCount(0)
 
-    await extension.expectDownloads([
-      "Marine Biology 101/Course syllabus.pdf",
-      "Marine Biology 101/Lecture 1 slides.pdf",
-      "Marine Biology 101/Lecture 2 slides.pdf",
-      "Marine Biology 101/Plankton diagram.png",
-      "Marine Biology 101/Reading pack.zip",
-      "Marine Biology 101/Tide table.pdf",
-      "Marine Biology 101/field-guide.pdf",
-      "Marine Biology 101/reef-dive.mp4",
-    ])
+    await extension.expectDownloads(MARINE_BIOLOGY_DOWNLOADS)
 
     // Every dummy file names the URL it came from: check that names and contents belong together
     const source = (file: string) => extension.readDownload(`Marine Biology 101/${file}`)
@@ -51,7 +45,7 @@ test.describe("download all", () => {
       saveToMoodleFolder: true,
       prependSectionIndexToFolderName: true,
     })
-    const page = await extension.openMoodlePage(COURSE)
+    const page = await extension.openMoodlePage(MARINE_BIOLOGY_COURSE)
     const popup = await extension.openPopup(page)
     await popup.waitForScan()
 
@@ -79,7 +73,7 @@ test.describe("download all", () => {
       folderStructure: "None",
       downloadFolderAsZip: false,
     })
-    const page = await extension.openMoodlePage(COURSE)
+    const page = await extension.openMoodlePage(MARINE_BIOLOGY_COURSE)
     const popup = await extension.openPopup(page)
     await popup.waitForScan()
 
@@ -105,7 +99,7 @@ test.describe("download all", () => {
 
 test.describe("download a selection", () => {
   test("saves only the resources ticked on the detailed tab", async ({ extension }) => {
-    const page = await extension.openMoodlePage(COURSE)
+    const page = await extension.openMoodlePage(MARINE_BIOLOGY_COURSE)
     const popup = await extension.openPopup(page)
     await popup.waitForScan()
     await popup.openDetailedSelection()
@@ -122,7 +116,7 @@ test.describe("download a selection", () => {
   })
 
   test("saves only files when folders are unticked on the simple tab", async ({ extension }) => {
-    const page = await extension.openMoodlePage(COURSE)
+    const page = await extension.openMoodlePage(MARINE_BIOLOGY_COURSE)
     const popup = await extension.openPopup(page)
     await popup.waitForScan()
 
@@ -142,7 +136,7 @@ test.describe("download a selection", () => {
 
   test("applies the file name options chosen in the popup", async ({ extension }) => {
     await extension.setOptions({ showDownloadOptions: true })
-    const page = await extension.openMoodlePage(COURSE)
+    const page = await extension.openMoodlePage(MARINE_BIOLOGY_COURSE)
     const popup = await extension.openPopup(page)
     await popup.waitForScan()
 
@@ -167,7 +161,7 @@ test.describe("download problems", () => {
     extension,
     moodle,
   }) => {
-    const page = await extension.openMoodlePage(COURSE)
+    const page = await extension.openMoodlePage(MARINE_BIOLOGY_COURSE)
     const popup = await extension.openPopup(page)
     await popup.waitForScan()
     let release!: () => void
@@ -218,7 +212,7 @@ test.describe("download problems", () => {
     holdAndFail("/mod/resource/view.php?id=1022")
     const [failOtherCourse, ...failOwnFiles] = releases
 
-    const otherPage = await extension.openMoodlePage(COURSE)
+    const otherPage = await extension.openMoodlePage(MARINE_BIOLOGY_COURSE)
     const otherPopup = await extension.openPopup(otherPage)
     await otherPopup.waitForScan()
     await otherPopup.openDetailedSelection()
@@ -228,7 +222,7 @@ test.describe("download problems", () => {
     // The browser closes a popup as soon as the student clicks anywhere else
     await otherPopup.page.close()
 
-    const page = await extension.openMoodlePage("/course/view.php?id=102")
+    const page = await extension.openMoodlePage(STATISTICS_COURSE)
     const popup = await extension.openPopup(page)
     await popup.waitForScan()
     await popup.downloadButton.click()
@@ -244,7 +238,7 @@ test.describe("download problems", () => {
     // A tab that is loading in the background reports its scan to the open popup, too
     const scanResults = async () => (await extension.messages("SCAN_RESULT")).length
     const scansBefore = await scanResults()
-    await extension.openMoodlePage(COURSE)
+    await extension.openMoodlePage(MARINE_BIOLOGY_COURSE)
     await expect.poll(scanResults).toBeGreaterThan(scansBefore)
     await expect(popup.page.getByLabel("2 file(s)")).toBeVisible()
 
@@ -257,7 +251,7 @@ test.describe("download problems", () => {
     moodle,
   }) => {
     moodle.override("/pluginfile.php/6010/mod_resource/content/1/lecture-02.pdf", { status: 404 })
-    const page = await extension.openMoodlePage(COURSE)
+    const page = await extension.openMoodlePage(MARINE_BIOLOGY_COURSE)
     const popup = await extension.openPopup(page)
     await popup.waitForScan()
 
@@ -288,7 +282,7 @@ test.describe("download problems", () => {
   }) => {
     const never = new Promise<void>(() => {})
     moodle.override("/mod/resource/view.php?id=1002", { status: 404, waitFor: never })
-    const page = await extension.openMoodlePage(COURSE)
+    const page = await extension.openMoodlePage(MARINE_BIOLOGY_COURSE)
     const popup = await extension.openPopup(page)
     await popup.waitForScan()
     await popup.downloadButton.click()
@@ -320,7 +314,7 @@ test.describe("download problems", () => {
     moodle.override("/pluginfile.php/6008/mod_label/intro/field-guide.pdf", {
       redirect: `${MOODLE_ORIGIN}/login/index.php`,
     })
-    const page = await extension.openMoodlePage(COURSE)
+    const page = await extension.openMoodlePage(MARINE_BIOLOGY_COURSE)
     const popup = await extension.openPopup(page)
     await popup.waitForScan()
 
@@ -362,7 +356,7 @@ test.describe("download problems", () => {
     // file URL. When that request fails (connection lost, Moodle down for a moment) the file
     // counts as failed and the download still ends.
     moodle.override("/mod/resource/view.php?id=1010", { networkError: true })
-    const page = await extension.openMoodlePage(COURSE)
+    const page = await extension.openMoodlePage(MARINE_BIOLOGY_COURSE)
     const popup = await extension.openPopup(page)
     await popup.waitForScan()
 
@@ -389,7 +383,7 @@ test.describe("download problems", () => {
     })
     const slowFile = "/pluginfile.php/6008/mod_label/intro/field-guide.pdf"
     moodle.override(slowFile, { waitFor, body: "late", contentType: "application/pdf" })
-    const page = await extension.openMoodlePage(COURSE)
+    const page = await extension.openMoodlePage(MARINE_BIOLOGY_COURSE)
     const popup = await extension.openPopup(page)
     await popup.waitForScan()
     await popup.openDetailedSelection()

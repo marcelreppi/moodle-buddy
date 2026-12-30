@@ -1,7 +1,13 @@
 import { expect, test } from "../support/fixtures"
 import { MOODLE_ORIGIN } from "../support/site"
+import {
+  DASHBOARD,
+  MARINE_BIOLOGY_COURSE,
+  MARINE_BIOLOGY_DOWNLOADS,
+  STATISTICS_COURSE,
+  STATISTICS_COURSE_UPDATE,
+} from "../support/moodleFixture"
 
-const DASHBOARD = "/my/"
 const courseLink = (id: number) => `${MOODLE_ORIGIN}/course/view.php?id=${id}`
 
 test("lists the courses of the dashboard on the first visit", async ({ extension, moodle }) => {
@@ -20,7 +26,7 @@ test("lists the courses of the dashboard on the first visit", async ({ extension
 
   // Every course page is fetched once, although the dashboard links to it several times.
   // The link inside a hidden part of the dashboard is ignored.
-  expect(moodle.requestsTo("/course/view.php?id=101")).toHaveLength(1)
+  expect(moodle.requestsTo(MARINE_BIOLOGY_COURSE)).toHaveLength(1)
   expect(moodle.requestsTo("/course/view.php?id=199")).toEqual([])
 
   const storage = await extension.storage()
@@ -36,14 +42,10 @@ test("lists the courses of the dashboard on the first visit", async ({ extension
 test.describe("on a later visit", () => {
   test.beforeEach(async ({ extension, moodle }) => {
     // First visit: the extension gets to know the three courses
-    const page = await extension.openMoodlePage(DASHBOARD)
-    const popup = await extension.openPopup(page)
-    await popup.waitForCourses()
-    await popup.page.close()
-    await page.close()
+    await extension.watchDashboardCourses()
 
     // Then "Exercise sheet 3" is added to Statistics Basics
-    moodle.override("/course/view.php?id=102", { file: "course-102.update.html" })
+    moodle.override(STATISTICS_COURSE, { file: STATISTICS_COURSE_UPDATE })
   })
 
   test("shows the course with a new file first and downloads just that file", async ({
@@ -124,14 +126,7 @@ test.describe("on a later visit", () => {
     await popup.page.getByRole("button", { name: "Download all" }).click()
 
     await extension.expectDownloads([
-      "Marine Biology 101/Course syllabus.pdf",
-      "Marine Biology 101/Lecture 1 slides.pdf",
-      "Marine Biology 101/Lecture 2 slides.pdf",
-      "Marine Biology 101/Plankton diagram.png",
-      "Marine Biology 101/Reading pack.zip",
-      "Marine Biology 101/Tide table.pdf",
-      "Marine Biology 101/field-guide.pdf",
-      "Marine Biology 101/reef-dive.mp4",
+      ...MARINE_BIOLOGY_DOWNLOADS,
       "Statistics Basics/Dataset description.xlsx",
       "Statistics Basics/Exercise sheet 3.pdf",
       "Statistics Basics/Formula sheet.pdf",
