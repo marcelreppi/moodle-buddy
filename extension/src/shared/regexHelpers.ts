@@ -26,10 +26,15 @@ const allRegexes: Record<URLRegexType, RegExp> = {
   url: /\/mod\/url\/view\.php\?id=[0-9]*/gi,
   activity: /\/mod\/(?!resource|folder)[A-z]*\/.*\.php.*/gi,
 }
+
+// A port and the folder Moodle is installed in. Limited to characters of a URL path and stopped
+// before the start of another address, so that a match in HTML stays inside one address.
+const PATH_BEFORE_PAGE_REGEX = /(?:(?!https?:\/\/)[-a-zA-Z0-9._~%!$&()*+,;=:@\/])*/
+
 export function getURLRegex(type: URLRegexType): RegExp {
   const baseUrlRegex = validURLRegex.source
   const typeSpecificRegex = allRegexes[type].source
-  const regex = `${baseUrlRegex}.*${typeSpecificRegex}`
+  const regex = `${baseUrlRegex}${PATH_BEFORE_PAGE_REGEX.source}${typeSpecificRegex}`
   return new RegExp(regex, "gi")
 }
 
