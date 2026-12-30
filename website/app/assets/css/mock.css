@@ -206,40 +206,6 @@
   stroke-linejoin: round;
 }
 
-/* Download progress */
-.mb-progress {
-  width: 83.333%;
-  margin-top: 1.25em;
-}
-
-.mb-progress-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 0.875em;
-}
-
-.mb-progress-head > span:last-child {
-  font-size: 0.857em;
-  font-weight: 600;
-}
-
-.mb-progress-track {
-  height: 1em;
-  margin-top: 0.25em;
-  overflow: hidden;
-  border-radius: 1em;
-  background: color-mix(in srgb, var(--mb-green) 20%, #fff);
-}
-
-.mb-progress-track > span {
-  display: block;
-  width: var(--mb-progress, 58%);
-  height: 100%;
-  border-radius: 1em;
-  background: var(--mb-green);
-}
-
 /* Detailed selection */
 .mb-detailed {
   width: 83.333%;

@@ -14,7 +14,6 @@
       <p class="text-muted mt-2.5 text-base">
         <slot name="text" />
       </p>
-      <slot name="extra" />
     </div>
     <div class="card-visual">
       <slot />

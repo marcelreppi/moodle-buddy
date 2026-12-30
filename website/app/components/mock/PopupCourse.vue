@@ -76,20 +76,13 @@
         <span class="mb-sublink">Show details on selected resources</span>
       </template>
 
-      <div v-if="view === 'downloading'" class="mb-progress">
-        <div class="mb-progress-head">
-          <span>Downloading... 4/7</span>
-          <span>Cancel</span>
-        </div>
-        <div class="mb-progress-track"><span /></div>
-      </div>
-      <span v-else class="mb-btn">Download</span>
+      <span class="mb-btn">Download</span>
     </div>
   </MockPopupShell>
 </template>
 
 <script setup lang="ts">
-type View = "simple" | "detailed" | "downloading"
+type View = "simple" | "detailed"
 
 withDefaults(
   defineProps<{
@@ -107,8 +100,6 @@ const LABELS: Record<View, string> = {
     "Moodle Buddy popup on a course page: 7 resources are available for download, 1 new resource was added since the last visit, with a Download button.",
   detailed:
     "Moodle Buddy popup in the detailed view: a searchable list of the course's files and folders with a checkbox for each one.",
-  downloading:
-    "Moodle Buddy popup while downloading: a progress bar shows that 4 of 7 resources are done.",
 }
 
 const FILES = [

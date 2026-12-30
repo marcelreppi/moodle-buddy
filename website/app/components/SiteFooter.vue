@@ -47,7 +47,6 @@
           trademark of Moodle Pty Ltd.
         </p>
         <p v-if="minimal" class="flex shrink-0 gap-5">
-          <slot />
           <NuxtLink to="/privacy" class="hover:text-ink underline underline-offset-4">
             Privacy Statement
           </NuxtLink>
