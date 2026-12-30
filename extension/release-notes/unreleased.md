@@ -10,6 +10,7 @@
 ## Changed
 
 - If you already include section numbers in file or folder names, downloads from the course page keep the old numbering. If you turn both options off and later turn either one back on, or enable numbering for the first time, Moodle Buddy counts the general section as 1 and includes empty sections in the count. You may see gaps in the numbers.
+- In Firefox, Moodle Buddy now asks before sending usage data or error reports.
 
 ## Fixed
 
