@@ -6,6 +6,7 @@ import { expect, test } from "../support/fixtures"
 import { MOODLE_ORIGIN } from "../support/site"
 import {
   DASHBOARD,
+  MARINE_BIOLOGY_COURSE,
   MARINE_BIOLOGY_COURSE_UPDATE,
   STATISTICS_COURSE,
   STATISTICS_COURSE_UPDATE,
@@ -75,7 +76,7 @@ test("scans on request while a browser page without content scripts is active", 
   const website = await extension.context.newPage()
   await website.goto(EXTERNAL_ORIGIN)
   await extension.waitForContentScript(website)
-  moodle.override(`${COURSE_PATH}?id=102`, { file: STATISTICS_COURSE_UPDATE })
+  moodle.override(STATISTICS_COURSE, { file: STATISTICS_COURSE_UPDATE })
 
   const browserPage = await extension.context.newPage()
   await browserPage.goto(BROWSER_PAGE)
@@ -99,12 +100,12 @@ test("shows the result of a background scan in a popup that is already open", as
   const updateCount = popup.page.getByText(/There is\s+1\s+update\s+to your courses/)
   await expect(updateCount).toBeHidden()
 
-  moodle.override(`${COURSE_PATH}?id=102`, { file: STATISTICS_COURSE_UPDATE })
+  moodle.override(STATISTICS_COURSE, { file: STATISTICS_COURSE_UPDATE })
   await extension.triggerBackgroundScan()
   await expect(updateCount).toBeVisible({ timeout: SCAN_TIMEOUT_MS })
 
   moodle.loggedOut = true
-  moodle.override(`${COURSE_PATH}?id=102`, { redirect: `${MOODLE_ORIGIN}/login/index.php` })
+  moodle.override(STATISTICS_COURSE, { redirect: `${MOODLE_ORIGIN}/login/index.php` })
   await extension.triggerBackgroundScan()
   await expect(popup.backgroundScanLoginHint).toBeVisible({ timeout: SCAN_TIMEOUT_MS })
   await expect(updateCount).toBeVisible()
@@ -115,7 +116,7 @@ test("reads the courses in another tab when the first one is closed meanwhile", 
   moodle,
 }) => {
   await extension.watchDashboardCourses()
-  moodle.override(`${COURSE_PATH}?id=102`, { file: STATISTICS_COURSE_UPDATE })
+  moodle.override(STATISTICS_COURSE, { file: STATISTICS_COURSE_UPDATE })
   await openWebsite(extension)
   const busyWebsite = await openWebsite(extension)
   await busyWebsite.bringToFront()
@@ -139,7 +140,7 @@ test("does not read a course in another tab after the scan has ended", async ({
   moodle,
 }) => {
   await extension.watchDashboardCourses()
-  moodle.override(`${COURSE_PATH}?id=102`, { file: STATISTICS_COURSE_UPDATE })
+  moodle.override(STATISTICS_COURSE, { file: STATISTICS_COURSE_UPDATE })
   moodle.override(`${COURSE_PATH}?id=103`, { redirect: `${MOODLE_ORIGIN}${LOGIN_PATH}` })
   const website = await openWebsite(extension)
   const busyWebsite = await openWebsite(extension)
@@ -244,8 +245,8 @@ test.describe("expired Moodle session", () => {
 
     // The student logs in and opens a course. Meanwhile a file was added to another course.
     moodle.loggedOut = false
-    moodle.override(`${COURSE_PATH}?id=102`, { file: STATISTICS_COURSE_UPDATE })
-    const course = await extension.openMoodlePage(`${COURSE_PATH}?id=101`)
+    moodle.override(STATISTICS_COURSE, { file: STATISTICS_COURSE_UPDATE })
+    const course = await extension.openMoodlePage(MARINE_BIOLOGY_COURSE)
     await course.bringToFront()
 
     await expect
@@ -373,13 +374,13 @@ test("warns when Moodle shows the courses to a guest after the session expired",
   await popup.page.close()
 
   // A guest opening a course is not a reason to scan again, a student who logged in is
-  await extension.openMoodlePage(`${COURSE_PATH}?id=101`)
+  await extension.openMoodlePage(MARINE_BIOLOGY_COURSE)
   await website.waitForTimeout(1500)
   expect(moodle.requestsTo(COURSE_PATH)).toHaveLength(courseRequests + 2)
   expect((await extension.storage()).backgroundScanNeedsLogin).toBe(true)
 
   moodle.showsPagesToGuest = false
-  await extension.openMoodlePage(`${COURSE_PATH}?id=101`)
+  await extension.openMoodlePage(MARINE_BIOLOGY_COURSE)
   await expect
     .poll(async () => (await extension.storage()).backgroundScanNeedsLogin, {
       timeout: SCAN_TIMEOUT_MS,
@@ -407,10 +408,10 @@ test("skips enrolment redirects with a login URL in the query string", async ({
 }) => {
   await extension.watchDashboardCourses()
   // One course asks to enrol again and names the login page only as a parameter
-  moodle.override(`${COURSE_PATH}?id=101`, {
+  moodle.override(MARINE_BIOLOGY_COURSE, {
     redirect: `${MOODLE_ORIGIN}/enrol/index.php?id=101&next=/login/index.php`,
   })
-  moodle.override(`${COURSE_PATH}?id=102`, { file: STATISTICS_COURSE_UPDATE })
+  moodle.override(STATISTICS_COURSE, { file: STATISTICS_COURSE_UPDATE })
   await extension.setStorage({ lastBackgroundScanMillis: 0 })
 
   const page = await extension.openMoodlePage(UNSUPPORTED_MOODLE_PAGE)
@@ -464,8 +465,8 @@ test("does not ask for a login when Moodle cannot be reached", async ({ extensio
 })
 
 test.describe("updates found in several courses", () => {
-  const COURSE_WITH_TWO_UPDATES = `${COURSE_PATH}?id=101`
-  const COURSE_WITH_ONE_UPDATE = `${COURSE_PATH}?id=102`
+  const COURSE_WITH_TWO_UPDATES = MARINE_BIOLOGY_COURSE
+  const COURSE_WITH_ONE_UPDATE = STATISTICS_COURSE
   const COURSE_WITHOUT_UPDATES = `${COURSE_PATH}?id=103`
   const UNWATCHED_COURSE = `${COURSE_PATH}?id=104`
   const SECTION_OF_COURSE = `${COURSE_WITH_TWO_UPDATES}&section=1`
