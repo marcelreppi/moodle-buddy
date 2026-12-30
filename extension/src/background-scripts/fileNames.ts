@@ -30,7 +30,7 @@ export interface FileNameRules {
   isWindows: boolean
 }
 
-export const UNKNOWN_FILE_NAME = "Unknown File"
+const UNKNOWN_FILE_NAME = "Unknown File"
 
 // Limit of common file systems for one segment: bytes on Linux and macOS, characters on Windows
 export const MAX_SEGMENT_LENGTH = 255

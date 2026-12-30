@@ -142,7 +142,6 @@ export interface DownloadMessage extends Message {
   courseLink: string
   courseName: string
   courseShortcut: string
-  activityName?: string
   resources: Resource[]
   options: CrawlOptions
 }
@@ -166,12 +165,6 @@ export interface DownloadProgressMessage extends Message {
   loginRequired?: boolean
   // Only the newly failed item, so progress messages stay small on large courses.
   failure?: DownloadFailure
-}
-
-export interface VideoDownloadProgressMessage extends Message {
-  command: typeof COMMANDS.VIDEO_DOWNLOAD_PROGRESS
-  completed: number
-  total: number
 }
 
 export interface CheckBackgroundScanMessage extends Message {

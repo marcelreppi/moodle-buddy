@@ -16,7 +16,6 @@ import {
   Resource,
   VideoServiceResource,
 } from "types"
-import { isDebug } from "@shared/helpers"
 import { browserName } from "detect-browser"
 
 import {
@@ -263,7 +262,6 @@ export class Downloader {
   resources: Resource[]
   options: ExtensionOptions
 
-  private createdAt: number
   private sentData: boolean
   private isCancelled: boolean
   private fileCount: number
@@ -299,7 +297,6 @@ export class Downloader {
     this.resources = resources
     this.options = options
 
-    this.createdAt = Date.now()
     this.sentData = false
     this.isCancelled = false
     this.fileCount = 0
@@ -355,10 +352,6 @@ export class Downloader {
 
   isDone() {
     return this.finished.length === this.fileCount
-  }
-
-  isMostRecent() {
-    return this.createdAt === Math.max(...Object.values(downloaders).map((d) => d.createdAt))
   }
 
   async onCompleted(id: number) {
@@ -618,12 +611,6 @@ export class Downloader {
     } catch (err) {
       await this.onFailure(err, href, name, fileName)
       return
-    }
-
-    // logger.debug(filePath)
-    // logger.debug(href)
-    if (isDebug) {
-      // return
     }
 
     const startDownload = async () => {

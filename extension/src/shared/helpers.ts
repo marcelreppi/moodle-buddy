@@ -75,7 +75,7 @@ export async function getActiveTab(): Promise<chrome.tabs.Tab | undefined> {
 
 export const isFirefox = browserName(navigator?.userAgent) === "firefox"
 
-export function getUpdatesFromCourses(courses: MoodlePage[]): number {
+function getUpdatesFromCourses(courses: MoodlePage[]): number {
   return courses.reduce((sum, course) => sum + countUpdates(course), 0)
 }
 
