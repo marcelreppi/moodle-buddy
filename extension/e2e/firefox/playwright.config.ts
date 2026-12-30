@@ -8,7 +8,6 @@ export default defineConfig({
   globalSetup: "./support/globalSetup.ts",
   workers: 1,
   forbidOnly: isCI,
-  retries: 0,
   timeout: 120_000,
   expect: { timeout: 30_000 },
   reporter: isCI ? [["list"], ["github"]] : [["list"]],

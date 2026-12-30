@@ -15,14 +15,12 @@ export default defineConfig({
   fullyParallel: true,
   workers: 2,
   forbidOnly: isCI,
-  retries: 0,
   timeout: 60_000,
   expect: { timeout: 15_000 },
   reporter: isCI
     ? [["list"], ["github"], ["html", { outputFolder: "./playwright-report", open: "never" }]]
     : [["list"]],
   use: {
-    headless: true,
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },
