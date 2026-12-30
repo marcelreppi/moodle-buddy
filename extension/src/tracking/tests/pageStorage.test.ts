@@ -18,8 +18,9 @@ afterEach(() => {
 
 describe("chromePageStorage", () => {
   it("reads and writes one page entry without touching the others", async () => {
+    const storedOptions = { ...defaultExtensionOptions, includeImage: true }
     const local: Record<string, unknown> = {
-      options: defaultExtensionOptions,
+      options: storedOptions,
       courseData: { "other-page": data },
     }
     vi.stubGlobal("chrome", {
@@ -31,7 +32,7 @@ describe("chromePageStorage", () => {
       },
     })
 
-    expect(await chromePageStorage.getOptions()).toBe(defaultExtensionOptions)
+    expect(await chromePageStorage.getOptions()).toBe(storedOptions)
     expect(await chromePageStorage.getPageData("page")).toBeUndefined()
 
     await chromePageStorage.setPageData("page", data)
