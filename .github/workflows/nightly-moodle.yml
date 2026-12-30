@@ -1,0 +1,37 @@
+name: Nightly Moodle source check
+
+on:
+  schedule:
+    - cron: "47 4 * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      changed: ${{ steps.diff.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Compare extension source with yesterday's main
+        id: diff
+        run: |
+          cutoff=$(date -u --date="yesterday 04:47" --iso-8601=seconds)
+          baseline=$(git rev-list --first-parent -1 --before="$cutoff" HEAD)
+          test -n "$baseline"
+          changes=$(git diff --name-only --no-renames "$baseline" HEAD -- extension/src/ ':(exclude,glob)extension/src/**/tests/**')
+          if [[ -n "$changes" ]]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            echo "$changes"
+          fi
+
+  real-moodle:
+    needs: changes
+    if: needs.changes.outputs.changed == 'true'
+    uses: ./.github/workflows/real-moodle-e2e.yml

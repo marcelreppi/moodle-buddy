@@ -175,7 +175,10 @@ can be read. Websites outside of Moodle cannot be reached: a link activity that 
 elsewhere fails, which the tests expect.
 
 These tests are not part of `npm run verify`. In CI the "Real Moodle E2E" workflow runs them
-against several versions every Monday, for every release pull request and on demand.
+against several versions for release pull requests and on demand. Ordinary pull requests
+do not trigger it. At 04:47 UTC each day, the nightly check compares `main` with its state
+at 04:47 UTC the previous day. It calls Real Moodle E2E only when `extension/src/` has
+a net change outside `tests/` directories.
 
 ## Firefox
 
