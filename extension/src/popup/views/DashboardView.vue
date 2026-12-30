@@ -51,6 +51,8 @@ import { COMMANDS } from "@shared/constants"
 import { isFromOtherTab } from "../messageSender"
 import { countUpdates } from "../../tracking/tracking"
 
+const COMPLETED_DOWNLOAD_DISPLAY_MS = 2000
+
 const courses = ref<DashboardCourseData[]>()
 
 const progressBar = ref<InstanceType<typeof ProgressBar> | null>(null)
@@ -119,7 +121,7 @@ async function onDownloadAll() {
 
   setTimeout(() => {
     downloadAllInProgress.value = false
-  }, 2000)
+  }, COMPLETED_DOWNLOAD_DISPLAY_MS)
 }
 
 function resetDownloadState(coursesToDownload: DashboardCourseData[]) {
@@ -203,7 +205,7 @@ chrome.runtime.onMessage.addListener(async (message: Message, sender) => {
           Object.assign(downloadState, {
             [downloadProgressMessage.courseLink]: undefined,
           }),
-        2000
+        COMPLETED_DOWNLOAD_DISPLAY_MS
       )
     }
   }

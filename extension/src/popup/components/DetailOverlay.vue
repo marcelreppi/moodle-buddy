@@ -23,7 +23,7 @@
 <script setup lang="ts">
 import { Resource } from "types"
 import { computed } from "vue"
-import { isFile, isFolder, isVideoServiceVideo } from "@shared/resourceHelpers"
+import { getVisibleResourceGroups } from "../resourceGroups"
 import { XMarkIcon } from "@heroicons/vue/24/outline"
 
 const props = defineProps<{
@@ -31,15 +31,7 @@ const props = defineProps<{
   toggleDetails: () => void
 }>()
 
-const visibleGroups = computed(() => {
-  const files = props.resources.filter((r) => isFile(r) || isVideoServiceVideo(r))
-  const folders = props.resources.filter(isFolder)
-  const groups = [
-    { name: "Files", resources: files },
-    { name: "Folders", resources: folders },
-  ]
-  return groups.filter((group) => group.resources.length > 0)
-})
+const visibleGroups = computed(() => getVisibleResourceGroups(props.resources))
 
 const getHintText = (r: Resource) => {
   if (r.isNew) return "(new)"

@@ -72,8 +72,8 @@ const nSelectableFolders = computed(() => {
 const disableFilesCb = computed(() => nSelectableFiles.value === 0)
 const disableFoldersCb = computed(() => nSelectableFolders.value === 0)
 const setCheckboxState = () => {
-  downloadFiles.value = nSelectableFiles.value !== 0
-  downloadFolders.value = nSelectableFolders.value !== 0
+  downloadFiles.value = !disableFilesCb.value
+  downloadFolders.value = !disableFoldersCb.value
 }
 const setSelected = (isOfType: (resource: Resource) => boolean, isChecked: boolean) =>
   resources.value.filter(isOfType).forEach((r) => {

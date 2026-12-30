@@ -72,8 +72,8 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from "vue"
 import type { Resource } from "types"
-import { isFile, isFolder, isVideoServiceVideo } from "@shared/resourceHelpers"
 import { getResourceMatcher } from "@shared/resourceSearch"
+import { getVisibleResourceGroups } from "../resourceGroups"
 import ResourceTypeIcon from "./ResourceTypeIcon.vue"
 import useNavigation from "../composables/useNavigation"
 import { onlyNewResources } from "../state"
@@ -97,17 +97,7 @@ const filteredResources = computed(() =>
   })
 )
 
-const visibleGroups = computed(() => {
-  const files = filteredResources.value.filter(
-    (resource) => isFile(resource) || isVideoServiceVideo(resource)
-  )
-  const folders = filteredResources.value.filter(isFolder)
-  const groups = [
-    { name: "Files", resources: files },
-    { name: "Folders", resources: folders },
-  ]
-  return groups.filter((group) => group.resources.length > 0)
-})
+const visibleGroups = computed(() => getVisibleResourceGroups(filteredResources.value))
 
 function areAllSelected(resources: Resource[]): boolean {
   return resources.every((resource) => resource.selected)
