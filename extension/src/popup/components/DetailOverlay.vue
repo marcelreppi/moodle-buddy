@@ -7,21 +7,12 @@
       @click="toggleDetails"
     ></XMarkIcon>
     <div class="pl-8 pr-12 space-y-2 overflow-auto scrollbar">
-      <div v-if="files.length > 0">
-        <div class="font-bold">Files</div>
+      <div v-for="group in visibleGroups" :key="group.name">
+        <div class="font-bold">{{ group.name }}</div>
         <div class="pl-3 break-normal">
-          <div v-for="(file, i) in files" :key="i">
+          <div v-for="(resource, i) in group.resources" :key="i">
             <div class="inline-block right-arrow"></div>
-            {{ file.name }} {{ getHintText(file) }}
-          </div>
-        </div>
-      </div>
-      <div v-if="folders.length > 0">
-        <div class="font-bold">Folders</div>
-        <div class="pl-3 break-normal">
-          <div v-for="(folder, i) in folders" :key="i">
-            <div class="inline-block right-arrow"></div>
-            {{ folder.name }} {{ getHintText(folder) }}
+            {{ resource.name }} {{ getHintText(resource) }}
           </div>
         </div>
       </div>
@@ -40,10 +31,15 @@ const props = defineProps<{
   toggleDetails: () => void
 }>()
 
-const files = computed<Resource[]>(() =>
-  props.resources.filter((r) => isFile(r) || isVideoServiceVideo(r))
-)
-const folders = computed<Resource[]>(() => props.resources.filter(isFolder))
+const visibleGroups = computed(() => {
+  const files = props.resources.filter((r) => isFile(r) || isVideoServiceVideo(r))
+  const folders = props.resources.filter(isFolder)
+  const groups = [
+    { name: "Files", resources: files },
+    { name: "Folders", resources: folders },
+  ]
+  return groups.filter((group) => group.resources.length > 0)
+})
 
 const getHintText = (r: Resource) => {
   if (r.isNew) return "(new)"

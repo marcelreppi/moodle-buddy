@@ -28,7 +28,7 @@ import { sendEvent } from "@shared/helpers"
 import { VideoServiceResource, Message, VideoScanResultMessage, Resource } from "@types"
 import FilesViewLayout from "../components/FilesViewLayout.vue"
 import DetailedResourceSelection from "../components/DetailedResourceSelection.vue"
-import { activeTab, currentSelectionTab } from "../state"
+import { currentSelectionTab, sendToActiveTab } from "../state"
 import { COMMANDS } from "@shared/constants"
 import { isFromOtherTab } from "../messageSender"
 
@@ -70,9 +70,7 @@ chrome.runtime.onMessage.addListener(async (message: Message, sender) => {
   }
 })
 
-if (activeTab.value?.id) {
-  chrome.tabs.sendMessage(activeTab.value.id, {
-    command: COMMANDS.INIT_SCAN,
-  } satisfies Message)
-}
+sendToActiveTab({
+  command: COMMANDS.INIT_SCAN,
+} satisfies Message)
 </script>

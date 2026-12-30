@@ -113,7 +113,7 @@ import {
 import { sendEvent } from "@shared/helpers"
 import { isFile, isFolder, isActivity } from "@shared/resourceHelpers"
 import useNavigation from "../composables/useNavigation"
-import { activeTab, options } from "../state"
+import { options, sendToActiveTab } from "../state"
 import type { DownloadFailure } from "@shared/downloadFailure"
 import DownloadFailures from "./DownloadFailures.vue"
 import ProgressBar from "./ProgressBar.vue"
@@ -213,24 +213,20 @@ function onDownloadCourse() {
   sendEvent("dashboard-download-course-full", true, {
     numberOfFiles: props.course.resources.length,
   })
-  if (activeTab.value?.id) {
-    chrome.tabs.sendMessage(activeTab.value.id, {
-      command: COMMANDS.DASHBOARD_DOWNLOAD_COURSE,
-      link: props.course.link,
-    } satisfies DashboardDownloadCourseMessage)
-  }
+  sendToActiveTab({
+    command: COMMANDS.DASHBOARD_DOWNLOAD_COURSE,
+    link: props.course.link,
+  } satisfies DashboardDownloadCourseMessage)
 }
 
 const onDownloadNewClick = (e: Event) => {
   sendEvent("download-dashboard-page", true, { numberOfFiles: downloadCount.value })
   const target = e.target as HTMLButtonElement
   target.disabled = true
-  if (activeTab.value?.id) {
-    chrome.tabs.sendMessage(activeTab.value.id, {
-      command: COMMANDS.DASHBOARD_DOWNLOAD_NEW,
-      link: props.course.link,
-    } satisfies DashboardDownloadCourseMessage)
-  }
+  sendToActiveTab({
+    command: COMMANDS.DASHBOARD_DOWNLOAD_NEW,
+    link: props.course.link,
+  } satisfies DashboardDownloadCourseMessage)
 }
 
 const onMarkAsSeenClick = () => {
@@ -246,12 +242,10 @@ const onMarkAsSeenClick = () => {
     activity.isReappeared = false
   })
 
-  if (activeTab.value?.id) {
-    chrome.tabs.sendMessage(activeTab.value.id, {
-      command: COMMANDS.MARK_AS_SEEN,
-      link: props.course.link,
-    } satisfies MarkAsSeenMessage)
-  }
+  sendToActiveTab({
+    command: COMMANDS.MARK_AS_SEEN,
+    link: props.course.link,
+  } satisfies MarkAsSeenMessage)
 
   emit("mark-as-seen")
 }

@@ -14,7 +14,7 @@
           :key="course.link"
           :course="course"
           :download-state="downloadState[course.link]"
-          :failures="getFailures(course)"
+          :failures="getFailuresOfLink(course.link)"
           :login-required="isLoginRequired(course)"
           @mark-as-seen="sortCoursesByNewestResourcesAndActivities"
         />
@@ -35,6 +35,7 @@ import { reactive, ref } from "vue"
 import { getCourseDownloadId, sendEvent } from "@shared/helpers"
 import {
   DashboardCourseData,
+  DashboardDownloadCourseMessage,
   DashboardUpdateCourseMessage,
   DashboardScanResultMessage,
   DownloadProgressMessage,
@@ -44,11 +45,11 @@ import {
 import type { DownloadFailure } from "@shared/downloadFailure"
 import CourseCard from "../components/CourseCard.vue"
 import ProgressBar from "../components/ProgressBar.vue"
-import { activeTab } from "../state"
+import { activeTab, sendToActiveTab } from "../state"
 import logger from "@shared/logger"
 import { COMMANDS } from "@shared/constants"
 import { isFromOtherTab } from "../messageSender"
-import { hasUpdate } from "../../tracking/tracking"
+import { countUpdates } from "../../tracking/tracking"
 
 const courses = ref<DashboardCourseData[]>()
 
@@ -62,10 +63,6 @@ let downloadState = reactive<Record<string, DownloadProgressMessage | undefined>
 
 function getFailuresOfLink(courseLink: string): DownloadFailure[] {
   return failuresByCourseLink.value[courseLink] ?? []
-}
-
-function getFailures(course: DashboardCourseData): DownloadFailure[] {
-  return getFailuresOfLink(course.link)
 }
 
 function isLoginRequired(course: DashboardCourseData): boolean {
@@ -90,12 +87,9 @@ function rememberFailures(progress: DownloadProgressMessage) {
 }
 
 const sortCoursesByNewestResourcesAndActivities = () => {
-  const getTotalCourseUpdates = (course: DashboardCourseData) =>
-    [...course.resources, ...course.activities].filter(hasUpdate).length
-
   courses.value?.sort((c1: DashboardCourseData, c2: DashboardCourseData) => {
-    const c1Updates = getTotalCourseUpdates(c1)
-    const c2Updates = getTotalCourseUpdates(c2)
+    const c1Updates = countUpdates(c1)
+    const c2Updates = countUpdates(c2)
 
     if (c1Updates > c2Updates) return -1
     if (c1Updates < c2Updates) return 1
@@ -108,7 +102,7 @@ function isDownloadDone(course: DashboardCourseData) {
 }
 
 async function onDownloadAll() {
-  if (!activeTab?.value?.id) {
+  if (!activeTab.value?.id) {
     logger.debug("Failed to get active tab id")
     return
   }
@@ -120,14 +114,22 @@ async function onDownloadAll() {
 
   sendEvent("dashboard-download-all")
 
-  // Initialize download state
+  resetDownloadState(courses.value)
+  await downloadCoursesOneByOne(activeTab.value.id, courses.value)
+
+  setTimeout(() => {
+    downloadAllInProgress.value = false
+  }, 2000)
+}
+
+function resetDownloadState(coursesToDownload: DashboardCourseData[]) {
   downloadAllInProgress.value = true
   coursesRequiringLogin.clear()
   failuresByCourseLink.value = {}
   Object.keys(downloadState).forEach((key) => {
     Object.assign(downloadState, { [key]: undefined })
   })
-  courses.value.forEach((course) => {
+  coursesToDownload.forEach((course) => {
     const initialDownloadState: DownloadProgressMessage = {
       command: COMMANDS.DOWNLOAD_PROGRESS,
       id: getCourseDownloadId(COMMANDS.DASHBOARD_DOWNLOAD_COURSE, course),
@@ -141,9 +143,10 @@ async function onDownloadAll() {
     }
     Object.assign(downloadState, { [course.link]: initialDownloadState })
   })
+}
 
-  // Trigger download one by one
-  for (const course of courses.value) {
+async function downloadCoursesOneByOne(tabId: number, coursesToDownload: DashboardCourseData[]) {
+  for (const course of coursesToDownload) {
     let courseDownloadState = downloadState[course.link]
     if (!courseDownloadState) {
       logger.error(`Failed to get download state for course ${course.name}`)
@@ -153,10 +156,10 @@ async function onDownloadAll() {
     courseDownloadState.isPending = false
     Object.assign(downloadState, { [course.link]: courseDownloadState })
 
-    chrome.tabs.sendMessage(activeTab.value.id, {
+    chrome.tabs.sendMessage(tabId, {
       command: COMMANDS.DASHBOARD_DOWNLOAD_COURSE,
       link: course.link,
-    } as Message)
+    } satisfies DashboardDownloadCourseMessage)
 
     while (!isDownloadDone(course)) {
       logger.debug(`Waiting for download to complete ${courseDownloadState.id}`)
@@ -164,10 +167,6 @@ async function onDownloadAll() {
     }
     logger.info(`Download complete ${courseDownloadState.id}`)
   }
-
-  setTimeout(() => {
-    downloadAllInProgress.value = false
-  }, 2000)
 }
 
 chrome.runtime.onMessage.addListener(async (message: Message, sender) => {
@@ -224,9 +223,7 @@ chrome.runtime.onMessage.addListener(async (message: Message, sender) => {
   }
 })
 
-if (activeTab.value?.id) {
-  chrome.tabs.sendMessage(activeTab.value.id, {
-    command: COMMANDS.INIT_SCAN,
-  } satisfies Message)
-}
+sendToActiveTab({
+  command: COMMANDS.INIT_SCAN,
+} satisfies Message)
 </script>

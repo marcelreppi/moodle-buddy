@@ -221,7 +221,7 @@ import {
   Message,
   Resource,
 } from "@types"
-import { activeTab, options, onlyNewResources } from "../state"
+import { options, onlyNewResources, sendToActiveTab } from "../state"
 import { toMessagePayload } from "../messagePayload"
 import { replaceFilesWithFolderArchives } from "@shared/folderArchive"
 import { COMMANDS } from "@shared/constants"
@@ -300,11 +300,9 @@ const onMarkAsSeenClick = () => {
   onlyNewResources.value = false
   emit("mark-as-seen")
 
-  if (activeTab.value?.id) {
-    chrome.tabs.sendMessage(activeTab.value.id, {
-      command: COMMANDS.MARK_AS_SEEN,
-    } satisfies Message)
-  }
+  sendToActiveTab({
+    command: COMMANDS.MARK_AS_SEEN,
+  } satisfies Message)
 }
 
 const selectionTabs = [
@@ -354,9 +352,9 @@ const onDownloadCancel = () => {
     command: COMMANDS.CANCEL_DOWNLOAD,
     courseLink: props.courseLink,
   } satisfies CancelDownloadMessage)
-  if (props.view === "videoservice" && activeTab.value?.id) {
+  if (props.view === "videoservice") {
     // The page opens one video after the other before the download starts
-    chrome.tabs.sendMessage(activeTab.value.id, {
+    sendToActiveTab({
       command: COMMANDS.CANCEL_DOWNLOAD,
       courseLink: props.courseLink,
     } satisfies CancelDownloadMessage)
@@ -384,30 +382,28 @@ const onDownload = () => {
 
   emit("download", selectedResources.value)
 
-  if (activeTab.value?.id) {
-    chrome.tabs.sendMessage(activeTab.value.id, {
-      command: COMMANDS.COURSE_CRAWL,
-      selectedResources: toMessagePayload(selectedResources.value),
-      options: {
-        useMoodleFileName: useMoodleFileName ?? defaultExtensionOptions.useMoodleFileName,
-        prependCourseNameToFileName:
-          prependCourseNameToFileName.value ?? defaultExtensionOptions.prependCourseNameToFileName,
-        prependCourseShortcutToFileName:
-          prependCourseShortcutToFileName.value ??
-          defaultExtensionOptions.prependCourseShortcutToFileName,
-        prependSectionToFileName:
-          prependSectionToFileName.value ?? defaultExtensionOptions.prependSectionToFileName,
-        prependSectionIndexToFileName:
-          prependSectionIndexToFileName.value ??
-          defaultExtensionOptions.prependSectionIndexToFileName,
-        prependSectionIndexToFolderName:
-          prependSectionIndexToFolderName.value ??
-          defaultExtensionOptions.prependSectionIndexToFolderName,
-        prependFileIndexToFileName:
-          prependFileIndexToFileName.value ?? defaultExtensionOptions.prependFileIndexToFileName,
-      },
-    } satisfies CourseCrawlMessage)
-  }
+  sendToActiveTab({
+    command: COMMANDS.COURSE_CRAWL,
+    selectedResources: toMessagePayload(selectedResources.value),
+    options: {
+      useMoodleFileName: useMoodleFileName ?? defaultExtensionOptions.useMoodleFileName,
+      prependCourseNameToFileName:
+        prependCourseNameToFileName.value ?? defaultExtensionOptions.prependCourseNameToFileName,
+      prependCourseShortcutToFileName:
+        prependCourseShortcutToFileName.value ??
+        defaultExtensionOptions.prependCourseShortcutToFileName,
+      prependSectionToFileName:
+        prependSectionToFileName.value ?? defaultExtensionOptions.prependSectionToFileName,
+      prependSectionIndexToFileName:
+        prependSectionIndexToFileName.value ??
+        defaultExtensionOptions.prependSectionIndexToFileName,
+      prependSectionIndexToFolderName:
+        prependSectionIndexToFolderName.value ??
+        defaultExtensionOptions.prependSectionIndexToFolderName,
+      prependFileIndexToFileName:
+        prependFileIndexToFileName.value ?? defaultExtensionOptions.prependFileIndexToFileName,
+    },
+  } satisfies CourseCrawlMessage)
 }
 
 chrome.runtime.onMessage.addListener(async (message: Message, sender) => {
