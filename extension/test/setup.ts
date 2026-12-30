@@ -26,11 +26,11 @@ vi.stubGlobal("chrome", {
     setBadgeBackgroundColor: vi.fn(),
   },
   downloads: {
-    download: vi.fn().mockResolvedValue(1),
-    search: vi.fn().mockResolvedValue([{ fileSize: 0 }]),
-    cancel: vi.fn().mockResolvedValue(undefined),
-    removeFile: vi.fn().mockResolvedValue(undefined),
-    erase: vi.fn().mockResolvedValue([]),
+    download: vi.fn(),
+    search: vi.fn(),
+    cancel: vi.fn(),
+    removeFile: vi.fn(),
+    erase: vi.fn(),
     onChanged: {
       addListener: vi.fn(),
     },
@@ -45,28 +45,34 @@ vi.stubGlobal("chrome", {
   },
   storage: {
     local: {
-      get: vi.fn().mockResolvedValue({}),
-      set: vi.fn().mockResolvedValue(undefined),
+      get: vi.fn(),
+      set: vi.fn(),
     },
   },
 })
 vi.stubGlobal("fetch", vi.fn())
 
-// clearMocks only clears recorded calls, so reset the behaviour tests may have changed
 let nextDownloadId = 1
-beforeEach(() => {
-  // Some test files replace the global browser API with their own
-  if (typeof chrome === "undefined" || !chrome.downloads || !vi.isMockFunction(fetch)) return
-
+function applyDefaultBrowserBehaviour() {
   nextDownloadId = 1
   vi.mocked(chrome.downloads.download).mockImplementation(async () => nextDownloadId++)
   vi.mocked(chrome.downloads.search).mockImplementation(async () => [
     { fileSize: 0 } as chrome.downloads.DownloadItem,
   ])
+  vi.mocked(chrome.downloads.cancel).mockImplementation(async () => undefined)
   vi.mocked(chrome.downloads.removeFile).mockImplementation(async () => undefined)
   vi.mocked(chrome.downloads.erase).mockImplementation(async () => [])
   vi.mocked(chrome.storage.local.get).mockImplementation(async () => ({}))
   vi.mocked(chrome.storage.local.set).mockImplementation(async () => undefined)
+}
+applyDefaultBrowserBehaviour()
+
+// clearMocks only clears recorded calls, so reset the behaviour tests may have changed
+beforeEach(() => {
+  // Some test files replace the global browser API with their own
+  if (typeof chrome === "undefined" || !chrome.downloads || !vi.isMockFunction(fetch)) return
+
+  applyDefaultBrowserBehaviour()
   vi.mocked(fetch).mockImplementation(async (input) => {
     throw new TypeError(`Unexpected request in test: ${String(input)}`)
   })
