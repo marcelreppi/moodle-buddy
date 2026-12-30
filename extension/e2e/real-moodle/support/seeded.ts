@@ -9,8 +9,8 @@ import path from "node:path"
 
 import {
   SITE_ORIGIN,
-  content,
   expectedContent,
+  seedCourse,
   seededModule,
   visibleSectionKeys,
   type ExpectedContent,
@@ -61,9 +61,7 @@ export function onDisk(name: string): string {
 
 /** The folder a course is saved to. */
 export function courseFolder(courseKey: CourseKey): string {
-  const course = content.courses.find((c) => c.key === courseKey)
-  if (!course) throw new Error(`Course ${courseKey} is not part of the seed`)
-  return onDisk(course.fullname)
+  return onDisk(seedCourse(courseKey).fullname)
 }
 
 export interface SeededFolderFile {
