@@ -1,5 +1,6 @@
 import { COMMANDS } from "@shared/constants"
 import { EventMessage } from "types"
+import { showExtensionVersion } from "../extensionVersion"
 
 document.querySelector("#imprint-link")?.addEventListener("click", () => {
   chrome.runtime.sendMessage({
@@ -50,9 +51,4 @@ document.querySelectorAll(".contact-link")?.forEach((n) => {
   })
 })
 
-const versionSpan = document.querySelector<HTMLSpanElement>("#version")
-if (versionSpan) {
-  versionSpan.textContent = `(v. ${chrome.runtime.getManifest().version})`
-}
-
-export {}
+showExtensionVersion()
