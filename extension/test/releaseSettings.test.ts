@@ -13,7 +13,7 @@ function workflowSteps(file: string, job: string) {
 
 const settings = Object.keys(parseEnv(readFileSync(".env.example", "utf8")))
 const testValues = parseEnv(readFileSync(".env.e2e", "utf8"))
-const preview = workflowSteps("ci", "extension").find((step) => step.env?.RELEASE_BRANCH)
+const preview = workflowSteps("ci", "verify").find((step) => step.env?.RELEASE_BRANCH)
 
 it("declares the public extension settings in .env.example", () => {
   expect(settings.length).toBeGreaterThan(0)
