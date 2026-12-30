@@ -3,7 +3,7 @@ name: CI
 # Runs for every pull request, including pull requests from forks, and for every push to main.
 # It needs no secrets and only reads the repository.
 #
-# Both jobs always run, so they can be set as required status checks in the branch
+# Extension and Website always run, so they can be set as required status checks in the branch
 # protection of main. A check that is skipped by a path filter would block the merge.
 
 on:
@@ -19,8 +19,12 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  extension:
-    name: Extension
+  real-moodle:
+    if: &release-pr github.event_name == 'pull_request' && github.base_ref == 'main' && startsWith(github.head_ref, 'release/v') && github.event.pull_request.head.repo.full_name == github.repository
+    uses: ./.github/workflows/real-moodle-e2e.yml
+
+  verify:
+    name: Verify extension
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -48,7 +52,7 @@ jobs:
         run: npm run verify
 
       - name: Preview the release PR without store credentials
-        if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'release/v') && github.event.pull_request.head.repo.full_name == github.repository
+        if: *release-pr
         env:
           RELEASE_BRANCH: ${{ github.head_ref }}
           API_URL: http://backend.moodlebuddy.test
@@ -58,11 +62,24 @@ jobs:
           npm run release -- "$version" --skip-store-check
 
       - uses: actions/upload-artifact@v7
-        if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'release/v') && github.event.pull_request.head.repo.full_name == github.repository
+        if: *release-pr
         with:
           name: release-preview
           path: extension/dist/release
           if-no-files-found: error
+
+  extension:
+    name: Extension
+    needs: [verify, real-moodle]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require extension verification
+        run: test "${{ needs.verify.result }}" = success
+      - name: Require all Real Moodle E2E versions for release PRs
+        if: *release-pr
+        run: test "${{ needs.real-moodle.result }}" = success
 
   website:
     name: Website
