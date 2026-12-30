@@ -14,29 +14,17 @@ type URLRegexType =
   | "url"
   | "activity"
 
-const loginPageRegex = /\/login\/index.php/gi
-const dashboardPageRegex = /\/my/gi
-const coursePageRegex = /\/course\/(view|section)\.php\?id=[0-9]*/gi
-const courseResourcesPageRegex = /\/course\/resources\.php\?id=[0-9]*/gi
-const videoServicePageRegex = /\/mod\/videoservice\/view\.php/gi
-
-const fileRegex = /\/mod\/resource\/view\.php\?id=[0-9]*/gi
-const folderRegex = /\/mod\/folder\/view\.php\?id=[0-9]*/gi
-const pluginFileRegex = /\/pluginfile\.php([-a-zA-Z0-9()@:%_\+.~#?&//=]*)/
-const urlRegex = /\/mod\/url\/view\.php\?id=[0-9]*/gi
-const activityRegex = /\/mod\/(?!resource|folder)[A-z]*\/.*\.php.*/gi
-
 const allRegexes: Record<URLRegexType, RegExp> = {
-  login: loginPageRegex,
-  dashboard: dashboardPageRegex,
-  course: coursePageRegex,
-  courseResources: courseResourcesPageRegex,
-  videoservice: videoServicePageRegex,
-  file: fileRegex,
-  folder: folderRegex,
-  pluginfile: pluginFileRegex,
-  url: urlRegex,
-  activity: activityRegex,
+  login: /\/login\/index.php/gi,
+  dashboard: /\/my/gi,
+  course: /\/course\/(view|section)\.php\?id=[0-9]*/gi,
+  courseResources: /\/course\/resources\.php\?id=[0-9]*/gi,
+  videoservice: /\/mod\/videoservice\/view\.php/gi,
+  file: /\/mod\/resource\/view\.php\?id=[0-9]*/gi,
+  folder: /\/mod\/folder\/view\.php\?id=[0-9]*/gi,
+  pluginfile: /\/pluginfile\.php([-a-zA-Z0-9()@:%_\+.~#?&//=]*)/,
+  url: /\/mod\/url\/view\.php\?id=[0-9]*/gi,
+  activity: /\/mod\/(?!resource|folder)[A-z]*\/.*\.php.*/gi,
 }
 export function getURLRegex(type: URLRegexType): RegExp {
   const baseUrlRegex = validURLRegex.source

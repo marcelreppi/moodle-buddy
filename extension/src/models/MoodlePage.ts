@@ -73,17 +73,13 @@ abstract class MoodlePage {
     this.options = options
     this.name = this.parseCourseName(HTMLDocument, options)
     this.shortcut = this.parseCourseShortcut(HTMLDocument, options)
-    this.title = this.parsePageTitle(HTMLDocument, options)
+    this.title = parser.parseCourseNameFromCoursePage(HTMLDocument, options)
     this.isFirstScan = true
     this.isCoursePage = !!link.match(courseURLRegex)
 
     this.resources = []
     this.activities = []
     this.sectionNumbering = SECTION_NUMBERING.MOODLE
-  }
-
-  protected parsePageTitle(HTMLDocument: Document, options: ExtensionOptions): string {
-    return parser.parsePageTitle(HTMLDocument, options)
   }
 
   protected parseCourseName(HTMLDocument: Document, options: ExtensionOptions): string {
@@ -136,10 +132,6 @@ abstract class MoodlePage {
     }
   }
 
-  protected addResource(resource: Resource): void {
-    this.resources.push(resource)
-  }
-
   private getFileTypeOfModule(node: HTMLElement, name: string): FileType | undefined {
     const iconName = parser.parseFileIconNameFromNode(node)
     const fileTypeOfIcon = iconName === undefined ? undefined : getFileTypeOfMoodleIcon(iconName)
@@ -167,7 +159,7 @@ abstract class MoodlePage {
       lastModified: await this.getLastModifiedHeader(href),
     }
 
-    this.addResource(resource)
+    this.resources.push(resource)
   }
 
   /** The ZIP file of a folder that contains the file and is to be saved in its place. */
@@ -242,7 +234,7 @@ abstract class MoodlePage {
       lastModified: await this.getLastModifiedHeader(href),
     }
 
-    this.addResource(resource)
+    this.resources.push(resource)
   }
 
   /**
@@ -289,7 +281,7 @@ abstract class MoodlePage {
       lastModified: await this.getLastModifiedHeader(href),
     }
 
-    this.addResource(resource)
+    this.resources.push(resource)
   }
 
   private async addFolder(node: HTMLElement) {
@@ -330,10 +322,6 @@ abstract class MoodlePage {
       sectionIndex,
     }
 
-    this.addActivity(activity)
-  }
-
-  protected addActivity(activity: Activity) {
     this.activities.push(activity)
   }
 

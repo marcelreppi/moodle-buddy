@@ -28,7 +28,6 @@ import { addDevLogEntry } from "@shared/devLog"
 import logger from "@shared/logger"
 import { COMMANDS } from "@shared/constants"
 
-const defaultOptions = defaultExtensionOptions
 const WEBSITE_INSTALL_REF = "moodle-buddy-extension"
 const WEBSITE_INSTALL_PAGE_URL = "https://moodlebuddy.com/install"
 const LOCAL_INSTALL_PAGE_URL = "/pages/install/install.html"
@@ -38,7 +37,7 @@ const FIRST_VERSION_WITH_FIREFOX_CONSENT = "1.60.0"
 const WEBSITE_UNINSTALL_PAGE_URL = "https://moodlebuddy.com/uninstall"
 
 const initialStorage: ExtensionStorage = {
-  options: defaultOptions,
+  options: defaultExtensionOptions,
   browserId: uuidv4(),
   overviewCourseLinks: [], // Used for background scanning
   nUpdates: 0, // Used for storing updates from background scan
@@ -112,7 +111,7 @@ async function onUpdate(previousVersion: string) {
   const localOptions = localStorage.options
 
   // Merge existing options
-  let updatedOptions = { ...defaultOptions }
+  let updatedOptions = { ...defaultExtensionOptions }
   if (localOptions) {
     updatedOptions = { ...updatedOptions, ...localOptions }
   }
@@ -145,7 +144,7 @@ async function onUpdate(previousVersion: string) {
   if (isDev) {
     await chrome.storage.local.set({
       ...initialStorage,
-      options: defaultOptions,
+      options: defaultExtensionOptions,
       browserId: localStorage.browserId,
     } satisfies ExtensionStorage)
   }

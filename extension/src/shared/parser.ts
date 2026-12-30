@@ -233,10 +233,6 @@ export function parseCourseShortcutFromNavBar(
   return courseBreadcrumb?.textContent?.trim() || UNKNOWN_COURSE_SHORTCUT
 }
 
-export function parsePageTitle(document: Document, options: ExtensionOptions): string {
-  return parseCourseNameFromCoursePage(document, options)
-}
-
 const ACTIVITY_NAME_ATTRIBUTE = "data-activityname"
 const ACTIVITY_NAME_SELECTORS = ["#region-main h2", ".page-header-headings h1"]
 const ACTIVITY_DESCRIPTION_SELECTOR = "#intro"
