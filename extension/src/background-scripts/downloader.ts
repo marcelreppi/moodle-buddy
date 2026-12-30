@@ -741,7 +741,6 @@ export class Downloader {
       return
     }
 
-    let downloadURL = file.url
     let fileName = file.fileName
     const fileParts = fileName.split(".")
     let fileType = fileParts.pop()
@@ -757,10 +756,8 @@ export class Downloader {
       fileName = `${sanitizeFileName(resource.name)}.${fileType}`
     }
 
-    downloadURL = downloadURL.replace(/\"\ onclick.*/gi, "") // Fix trailing %22%20onclick issue
-
     const lastModified = file.lastModified ?? resource.lastModified
-    await this.download(downloadURL, fileName, { ...resource, lastModified })
+    await this.download(file.url, fileName, { ...resource, lastModified })
   }
 
   // Requests the Moodle page of a file or link activity and finds out what to download.

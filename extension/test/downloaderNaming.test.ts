@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import type { ExtensionOptions, VideoServiceResource } from "../src/types"
 import {
+  COURSE_LINK,
   MOODLE,
   downloadedURLs,
   expectFileNames,
@@ -207,6 +208,19 @@ describe("Download file names: resource types", () => {
           </div>
         `),
       },
+    })
+
+    await expectFileNames([fileResource()], {}, ["Physics/Lecture notes.docx"])
+    expect(downloadedURLs()).toEqual([documentURL])
+  })
+
+  it("downloads the file of a Moodle file page that is written on a single line", async () => {
+    const documentURL = `${MOODLE}/pluginfile.php/21/mod_resource/content/1/handout.docx`
+    const minifiedMainRegion =
+      `<a href="${COURSE_LINK}">Back to the course</a>` +
+      `<span role="link" data-url="${documentURL}" onclick="window.open('${documentURL}'); return false;">handout.docx</span>`
+    mockFetch({
+      [fileResource().href]: { body: htmlPage(minifiedMainRegion) },
     })
 
     await expectFileNames([fileResource()], {}, ["Physics/Lecture notes.docx"])
