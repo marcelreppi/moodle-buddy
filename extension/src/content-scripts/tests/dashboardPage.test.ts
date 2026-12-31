@@ -61,6 +61,8 @@ function createMoodle(setup: MoodleSetup) {
   const moodle = {
     lastModifiedByHref: { ...setup.lastModifiedByHref },
     isLoggedOut: false,
+    /** Some sites tell the date of a file only with the file itself. */
+    isDateOnlySentWithFile: false,
     requests: [] as { link: string; method: string }[],
     /** Requests for the date of a file wait for this, like on a slow connection. */
     dateRequestsMayBeAnswered: Promise.resolve(),
@@ -86,7 +88,8 @@ function createMoodle(setup: MoodleSetup) {
       }
       const headers = new Headers({ "content-type": "application/pdf" })
       const lastModified = moodle.lastModifiedByHref[link]
-      if (lastModified !== undefined) {
+      const isDateWithheld = method === "HEAD" && moodle.isDateOnlySentWithFile
+      if (lastModified !== undefined && !isDateWithheld) {
         headers.set("last-modified", lastModified)
       }
       const fileAnswer = {
@@ -791,6 +794,24 @@ describe("dashboard scan", () => {
     expect(dashboard.browser.storage().overviewCourseLinks).toEqual(courseLinks)
     expect(commandsOf(await dashboard.openPopup())).toEqual([COMMANDS.SCAN_RESULT])
   })
+
+  it.each([{ isDateOnlySentWithFile: false }, { isDateOnlySentWithFile: true }])(
+    "forgets an update that a failed download found once the course is marked as seen, date only with the file: $isDateOnlySentWithFile",
+    async ({ isDateOnlySentWithFile }) => {
+      const dateOfChangedFile = "Wed, 03 Jun 2026 08:00:00 GMT"
+      const dashboard = await openDashboardWithEveryKindOfUpdate()
+      dashboard.moodle.isDateOnlySentWithFile = isDateOnlySentWithFile
+      dashboard.moodle.lastModifiedByHref[SEEN_FILE] = dateOfChangedFile
+      await startDownloadOfFirstCourse(dashboard, COMMANDS.DASHBOARD_DOWNLOAD_COURSE)
+      const messages = await dashboard.failDownloads(1, 2, 3, 4)
+      expect(announcedHrefs(courseUpdateOf(messages))).toContain(SEEN_FILE)
+
+      await dashboard.send({ command: COMMANDS.MARK_AS_SEEN, link: courseLinks[0] } as Message)
+
+      expect(dashboard.storedCourseData(courseLinks[0]).unseenRevisions).toEqual({})
+      expect(dashboard.browser.storage().nUpdatesByCourseLink[courseLinks[0]]).toBe(0)
+    }
+  )
 
   it("keeps the number of updates of a course that could not be read this time", async () => {
     const dashboard = await openDashboard({

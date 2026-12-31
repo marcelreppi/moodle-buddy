@@ -135,6 +135,25 @@ function failNextWriteOfTrackingData() {
   })
 }
 
+/** Lets the next change of the tracking data wait, like a slow disk, until the result is called. */
+function holdBackNextWriteOfTrackingData(): () => void {
+  const { set } = browser.chrome.storage.local
+  const write = set.getMockImplementation()
+  let release!: () => void
+  const isReleased = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  let isHeldBack = false
+  set.mockImplementation(async (items) => {
+    if (!isHeldBack && "courseData" in items) {
+      isHeldBack = true
+      await isReleased
+    }
+    await write?.(items)
+  })
+  return release
+}
+
 async function expectEnd(expected: { completed: number; errors: number }) {
   await vi.waitFor(() => expect(lastProgress()).toMatchObject({ isDone: true, ...expected }))
 }
@@ -792,6 +811,98 @@ describe("the revisions of a file that scans and downloads find on Moodle", () =
     expect((await scanOfFolderFinds(TUESDAY)).resources[0].isUpdated).toBe(false)
     expect(storedCourse().lastModifiedHeaders).toEqual({ [notes.href]: TUESDAY })
     expect(updateCount()).toBe(0)
+  })
+
+  describe("of two files that are saved while a change of the stored data is still pending", () => {
+    const slides = fileResource({ href: `${MOODLE}/mod/resource/view.php?id=22`, name: "Slides" })
+    const bothSeenOnMonday: CourseData = {
+      ...unseen([], []),
+      seenResources: [notes.href, slides.href],
+      lastModifiedHeaders: { [notes.href]: MONDAY, [slides.href]: MONDAY },
+    }
+    const answerOnTuesday = (name: string) => ({
+      url: `${MOODLE}/pluginfile.php/21/mod_resource/content/2/${name}`,
+      contentType: "application/pdf",
+      lastModified: TUESDAY,
+    })
+    const scanOfBoth = (lastModified: string | undefined) =>
+      storeScan(COURSE_LINK, {
+        items: {
+          resources: [
+            { ...notes, lastModified },
+            { ...slides, lastModified },
+          ],
+          activities: [],
+        },
+        hrefsWithUnknownDate: [],
+        detectFileUpdates: lastModified !== undefined,
+      })
+
+    async function expectBothSeenOnTuesday() {
+      expect(storedCourse().lastModifiedHeaders).toEqual({
+        [notes.href]: TUESDAY,
+        [slides.href]: TUESDAY,
+      })
+      expect(storedCourse().unseenRevisions).toEqual({})
+      const { resources } = await scanOfBoth(TUESDAY)
+      expect(resources.map(({ isUpdated }) => isUpdated)).toEqual([false, false])
+      expect(updateCount()).toBe(0)
+    }
+
+    it("has seen both when the dates of files are not compared", async () => {
+      await startBackground({ [COURSE_LINK]: bothSeenOnMonday }, counted)
+      await scanOfBoth(MONDAY)
+      await scanOfBoth(undefined)
+      mockFetch({
+        [notes.href]: answerOnTuesday("notes.pdf"),
+        [slides.href]: answerOnTuesday("slides.pdf"),
+      })
+      const message = downloadMessage({ listed: [notes, slides], activities: [] })
+      const seenAfterDownload = { ...message.seenAfterDownload!, detectFileUpdates: false }
+      await browser.sendFromPage({ ...message, seenAfterDownload })
+      await vi.waitFor(() => expect(browser.downloads).toHaveLength(2))
+      await settle()
+      const releaseWrite = holdBackNextWriteOfTrackingData()
+
+      await browser.completeDownload(1)
+      const end = browser.completeDownload(2)
+      await settle()
+      releaseWrite()
+      await end
+      await settle()
+
+      await expectBothSeenOnTuesday()
+    })
+
+    it("has seen both when the second file is requested after the first one was saved", async () => {
+      await startBackground({ [COURSE_LINK]: bothSeenOnMonday }, counted)
+      await scanOfBoth(MONDAY)
+      let answerRequestOfSlides!: () => void
+      const isRequestOfSlidesAnswered = new Promise<void>((resolve) => {
+        answerRequestOfSlides = resolve
+      })
+      mockFetch({
+        [notes.href]: answerOnTuesday("notes.pdf"),
+        [slides.href]: async () => {
+          await isRequestOfSlidesAnswered
+          return answerOnTuesday("slides.pdf")
+        },
+      })
+      const releaseWrite = holdBackNextWriteOfTrackingData()
+      await browser.sendFromPage(downloadMessage({ listed: [notes, slides], activities: [] }))
+      await vi.waitFor(() => expect(browser.downloads).toHaveLength(1))
+
+      await browser.completeDownload(1)
+      answerRequestOfSlides()
+      await vi.waitFor(() => expect(browser.downloads).toHaveLength(2))
+      const end = browser.completeDownload(2)
+      await settle()
+      releaseWrite()
+      await end
+      await settle()
+
+      await expectBothSeenOnTuesday()
+    })
   })
 
   it("leaves the revisions alone for a page that does not compare the dates of its files", async () => {

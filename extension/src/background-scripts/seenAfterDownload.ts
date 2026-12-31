@@ -6,6 +6,26 @@ import { storeFoundRevision, storeSeenMarking } from "./trackingStore"
 
 type TrackedDownload = Pick<DownloadMessage, "courseLink" | "seenAfterDownload">
 
+interface SavedResource {
+  /** The first resource that was saved has 1. */
+  order: number
+  /** What the page lists in place of the saved resource. */
+  seenResources: Resource[]
+  href: string
+  /** The revision that the downloader found, when it is not stored yet. */
+  foundRevision?: string
+}
+
+function getFoundRevisions(saved: SavedResource[]): Record<string, string> {
+  const foundRevisions: Record<string, string> = {}
+  for (const { href, foundRevision } of saved) {
+    if (foundRevision !== undefined) {
+      foundRevisions[href] = foundRevision
+    }
+  }
+  return foundRevisions
+}
+
 /**
  * Marks what a download saves as seen on the page it was started from. Done in the background
  * script and not in the page, because the page can be closed long before the last file is saved.
@@ -15,10 +35,11 @@ type TrackedDownload = Pick<DownloadMessage, "courseLink" | "seenAfterDownload">
  */
 class SeenMarker implements DownloadObserver {
   // What is seen but not stored yet. It stays here when storing fails, for the next attempt.
-  private unstoredResources: Resource[] = []
+  private unstoredResources: SavedResource[] = []
+  private savedCount = 0
   private unstoredActivityHrefs: string[]
   // A page that does not compare dates announces no update, so the revision that the request
-  // of a file found is stored only once the file is saved
+  // of a file found is stored only together with the saved file
   private revisionsFoundWithoutComparing = new Map<string, string>()
   private storing: Promise<void> = Promise.resolve()
 
@@ -41,10 +62,6 @@ class SeenMarker implements DownloadObserver {
       this.revisionsFoundWithoutComparing.set(href, lastModified)
       return
     }
-    this.storeFoundRevision(href, lastModified)
-  }
-
-  private storeFoundRevision(href: string, lastModified: string) {
     this.storing = this.storing.then(async () => {
       try {
         await storeFoundRevision(this.pageLink, href, lastModified)
@@ -55,11 +72,13 @@ class SeenMarker implements DownloadObserver {
   }
 
   onResourceSaved(resource: Resource) {
-    const revisionFoundWithoutComparing = this.revisionsFoundWithoutComparing.get(resource.href)
-    if (revisionFoundWithoutComparing !== undefined) {
-      this.storeFoundRevision(resource.href, revisionFoundWithoutComparing)
-    }
-    this.unstoredResources.push(...this.getSeenResourcesOf(resource))
+    this.savedCount++
+    this.unstoredResources.push({
+      order: this.savedCount,
+      seenResources: this.getSeenResourcesOf(resource),
+      href: resource.href,
+      foundRevision: this.revisionsFoundWithoutComparing.get(resource.href),
+    })
     this.storeUnstored()
   }
 
@@ -82,26 +101,31 @@ class SeenMarker implements DownloadObserver {
     return filesOfArchive.length > 0 ? filesOfArchive : [savedResource]
   }
 
-  // What is seen while the previous marks are stored goes into one change
+  /**
+   * Stores what is seen at this moment. What is saved later is left to the change that is
+   * asked for then: the revision that was found of it may not be stored yet.
+   */
   private storeUnstored() {
+    const savedUntilNow = this.savedCount
     this.storing = this.storing.then(async () => {
-      const seenResources = this.unstoredResources
+      const saved = this.unstoredResources.filter(({ order }) => order <= savedUntilNow)
       const seenActivityHrefs = this.unstoredActivityHrefs
-      if (seenResources.length === 0 && seenActivityHrefs.length === 0) {
+      if (saved.length === 0 && seenActivityHrefs.length === 0) {
         return
       }
 
-      this.unstoredResources = []
+      this.unstoredResources = this.unstoredResources.filter((r) => !saved.includes(r))
       this.unstoredActivityHrefs = []
       try {
         await storeSeenMarking(this.pageLink, {
           items: this.seenAfterDownload.items,
-          seenResources,
+          seenResources: saved.flatMap(({ seenResources }) => seenResources),
           seenActivityHrefs,
+          foundRevisions: getFoundRevisions(saved),
         })
       } catch (err) {
         logger.error(err)
-        this.unstoredResources.unshift(...seenResources)
+        this.unstoredResources.unshift(...saved)
         this.unstoredActivityHrefs.unshift(...seenActivityHrefs)
       }
     })

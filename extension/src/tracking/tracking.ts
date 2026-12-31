@@ -270,6 +270,11 @@ export interface SeenMarking {
   seenResources?: Resource[]
   /** Missing when every new and reappeared activity was seen. */
   seenActivityHrefs?: string[]
+  /**
+   * The revisions that the downloader found of saved files, on a page that does not compare
+   * the dates of its files and therefore did not store them when they were found.
+   */
+  foundRevisions?: Record<string, string>
 }
 
 /** Applies a marking to the data that is stored at this moment. */
@@ -280,6 +285,9 @@ export function trackSeenMarking(stored: CourseData, marking: SeenMarking): Cour
   const unlistedResources = seenResources?.filter(({ href }) => !listedHrefs.has(href)) ?? []
 
   let data = stored
+  for (const [href, lastModified] of Object.entries(marking.foundRevisions ?? {})) {
+    data = trackFoundRevision(data, href, lastModified)
+  }
   // Nothing to do, and the list of a download can be older than the stored one
   const marksResources = seenResources === undefined || seenResources.length > 0
   if (marksResources) {
@@ -347,14 +355,21 @@ function getStoredUpdateFlags(stored: CourseData | undefined) {
   }
 }
 
-/** Shows the items of a page as they are announced by what is stored now. */
+/**
+ * Shows the items of a page as they are announced by what is stored now. A file carries the
+ * revision that is to be seen, so that marking it as seen means that revision.
+ */
 export function showStoredUpdates<R extends Resource>(
   items: PageItems<R>,
   stored: CourseData | undefined
 ): PageItems<R> {
   const flags = getStoredUpdateFlags(stored)
   return {
-    resources: items.resources.map((r) => ({ ...r, ...flags.ofResource(r.href) })),
+    resources: items.resources.map((r) => ({
+      ...r,
+      ...flags.ofResource(r.href),
+      lastModified: stored?.unseenRevisions?.[r.href] ?? r.lastModified,
+    })),
     activities: items.activities.map((a) => ({ ...a, ...flags.ofActivity(a.href) })),
   }
 }
