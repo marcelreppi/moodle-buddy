@@ -443,16 +443,8 @@ abstract class MoodlePage {
   }
 
   async scan(storage: PageStorage = chromePageStorage): Promise<void> {
-    const storedPageData = await storage.getPageData(this.link)
-
-    if (storedPageData) {
-      this.isFirstScan = false
-      logger.debug(storedPageData, "Page was found in local storage")
-    } else {
-      logger.debug(`New page detected ${this.link}`)
-    }
-
     if (!this.mainHTML) {
+      this.isFirstScan = (await storage.getPageData(this.link)) === undefined
       return
     }
 
@@ -468,6 +460,10 @@ abstract class MoodlePage {
     await this.beforeDetection(storage)
     await this.detectResourcesAndActivities(await storage.getOptions())
     await this.afterDetection(storage)
+
+    const storedPageData = await storage.getPageData(this.link)
+
+    this.isFirstScan = storedPageData === undefined
 
     // A file whose date could not be looked up this time is not reported as updated: it keeps
     // the date that is known from earlier scans.

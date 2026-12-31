@@ -6,7 +6,7 @@ import { parseHTML } from "linkedom"
 import {
   CancelDownloadMessage,
   DownloadMessage,
-  MoodleDiagnostics,
+  DownloadFinishedMessage,
   DownloadProgressMessage,
   Message,
   ExtensionOptions,
@@ -42,6 +42,7 @@ import {
   sanitizeFilePath,
   toPlainFilePath,
 } from "./fileNames"
+import { markDownloadedResources } from "./markDownloadedResources"
 import { keepAliveDuringDownloads } from "./keepAlive"
 import { sendLog, sendDownloadData } from "./tracker"
 import logger from "@shared/logger"
@@ -132,6 +133,7 @@ export function getWrongContentReason(
 }
 
 interface RunningDownload {
+  resource: Resource
   url: string
   name: string
 }
@@ -250,13 +252,15 @@ function toAbsoluteURL(value: string | null | undefined, baseURL: string): strin
   }
 }
 
-export class Downloader {
-  id: string
-  courseLink: string
-  courseName: string
-  courseShortcut: string
-  resources: Resource[]
+type DownloadRequest = Omit<DownloadMessage, "command" | "options"> & {
   options: ExtensionOptions
+  tabId?: number
+}
+
+export class Downloader {
+  readonly id: string
+  readonly courseLink: string
+  private readonly options: ExtensionOptions
 
   private sentData: boolean
   private isCancelled: boolean
@@ -269,28 +273,18 @@ export class Downloader {
   private interruptReasons: Record<string, number>
   // The running downloads of the browser, each with the address it was started with
   private inProgress: Map<number, RunningDownload>
-  private finished: number[]
+  private finished: Resource[]
+  private readonly remainingInFolder = new Map<Resource, number>()
   // Moodle answered a request for a file with its login page
   private loginRequired: boolean
 
   private prepLimit: LimitFunction
   private downloadLimit: LimitFunction
 
-  constructor(
-    id: string,
-    courseLink: string,
-    courseName: string,
-    courseShortcut: string,
-    resources: Resource[],
-    options: ExtensionOptions,
-    private readonly diagnostics: MoodleDiagnostics = {}
-  ) {
-    this.id = id
-    this.courseLink = courseLink
-    this.courseName = courseName
-    this.courseShortcut = courseShortcut
-    this.resources = resources
-    this.options = options
+  constructor(private readonly request: DownloadRequest) {
+    this.id = request.id
+    this.courseLink = request.courseLink
+    this.options = request.options
 
     this.sentData = false
     this.isCancelled = false
@@ -327,7 +321,7 @@ export class Downloader {
       this.finished.length -
       this.inProgress.size
 
-    this.removeFiles(remainingFiles)
+    await this.removeFiles(remainingFiles)
   }
 
   private async cancelBrowserDownload(id: number) {
@@ -362,7 +356,11 @@ export class Downloader {
     }
 
     this.byteCount += details.fileSize ?? 0
-    this.finished.push(id)
+    this.finished.push(file.resource)
+    const remaining = this.remainingInFolder.get(file.resource)
+    if (remaining !== undefined) {
+      this.remainingInFolder.set(file.resource, remaining - 1)
+    }
 
     await this.onUpdate()
   }
@@ -384,7 +382,7 @@ export class Downloader {
     await this.discard(id)
     const errorMessage = `Got a web page instead of the file: ${reason}`
     logger.error(errorMessage)
-    sendLog({ ...this.diagnostics, errorMessage, url: file.url })
+    sendLog({ ...this.request.diagnostics, errorMessage, url: file.url })
     await this.onError({ name: file.name, reason: getResolutionFailureReason(reason) })
   }
 
@@ -436,7 +434,7 @@ export class Downloader {
     // A cancelled download has already written off all of its remaining files
     if (this.isCancelled) return
 
-    sendLog({ ...this.diagnostics, errorMessage: getErrorMessage(err), url, fileName })
+    sendLog({ ...this.request.diagnostics, errorMessage: getErrorMessage(err), url, fileName })
     await this.onError({ name, reason: this.getFailureReason(err, fileName) })
   }
 
@@ -455,9 +453,9 @@ export class Downloader {
   }
 
   private async start() {
-    this.addFiles(this.resources.length)
+    this.addFiles(this.request.resources.length)
 
-    for (const r of this.resources) {
+    for (const r of this.request.resources) {
       this.prepLimit(() => this.prepare(r))
     }
   }
@@ -521,9 +519,32 @@ export class Downloader {
     await this.onUpdate()
   }
 
+  private async markSavedResources() {
+    const { listedResources, courseLink, tabId } = this.request
+    if (!listedResources) return
+
+    const saved = this.finished.filter((resource) => !this.remainingInFolder.get(resource))
+    const savedHrefs = await markDownloadedResources(courseLink, listedResources, saved)
+    if (tabId === undefined) return
+
+    // The originating tab may already be closed.
+    void chrome.tabs
+      .sendMessage(tabId, {
+        command: COMMANDS.DOWNLOAD_FINISHED,
+        courseLink,
+        savedHrefs,
+      } satisfies DownloadFinishedMessage)
+      .catch((err) => logger.debug(err))
+  }
+
   private async onUpdate(failure?: DownloadFailure) {
     if (this.isDone() && !this.sentData) {
       this.sentData = true
+      try {
+        await this.markSavedResources()
+      } catch (err) {
+        logger.error(err)
+      }
       const fileCount = this.fileCount
       sendDownloadData({
         fileCount,
@@ -570,7 +591,7 @@ export class Downloader {
         command: COMMANDS.DOWNLOAD_PROGRESS,
         id: this.id,
         courseLink: this.courseLink,
-        courseName: this.courseName,
+        courseName: this.request.courseName,
         completed: this.finished.length,
         total: this.fileCount,
         errors,
@@ -614,7 +635,7 @@ export class Downloader {
             return
           }
           logger.debug(`Started download with id ${id} ${filePath}`)
-          await this.onDownloadStart(id, { url: href, name })
+          await this.onDownloadStart(id, { url: href, name, resource })
         } catch (err) {
           await this.onFailure(err, href, name, filePath)
         }
@@ -642,7 +663,7 @@ export class Downloader {
 
       // Report the refused path, so that the rule behind it can be added to the sanitizer
       logger.error(err)
-      sendLog({ ...this.diagnostics, errorMessage: err.message, url, fileName: filePath })
+      sendLog({ ...this.request.diagnostics, errorMessage: err.message, url, fileName: filePath })
 
       return await chrome.downloads.download({ url, filename: plainFilePath })
     }
@@ -653,8 +674,8 @@ export class Downloader {
 
     // Remove illegal characters from possible filename parts
     const cleanCourseShortcut =
-      sanitizeFileName(this.courseShortcut, "_") || UNKNOWN_COURSE_SHORTCUT
-    const cleanCourseName = sanitizeFileName(this.courseName, "") || UNKNOWN_COURSE_NAME
+      sanitizeFileName(this.request.courseShortcut, "_") || UNKNOWN_COURSE_SHORTCUT
+    const cleanCourseName = sanitizeFileName(this.request.courseName, "") || UNKNOWN_COURSE_NAME
     const cleanSectionName = sanitizeFileName(section) || UNKNOWN_SECTION_NAME
     // The placeholders for folders are replaced at the end
     const cleanFileName = sanitizeLongFileName(fileName)
@@ -937,6 +958,7 @@ export class Downloader {
       )
 
       // The folder itself is replaced by its files. An empty folder is just removed.
+      this.remainingInFolder.set(resource, fileNodes.length)
       await this.replaceFile(fileNodes.length)
 
       for (const fileNode of Array.from(fileNodes)) {
@@ -987,12 +1009,11 @@ async function onCancel({ courseLink }: CancelDownloadMessage) {
   )
   for (const downloader of cancelledDownloaders) {
     await downloader.cancel()
-    delete downloaders[downloader.id]
   }
 }
 
-async function onDownload(message: DownloadMessage) {
-  const { id, courseLink, courseName, courseShortcut, resources, options: userOptions } = message
+async function onDownload(message: DownloadMessage, tabId?: number) {
+  const { id } = message
   logger.debug(`Received download message with id ${id}`)
 
   if (downloaders[id]) {
@@ -1003,18 +1024,9 @@ async function onDownload(message: DownloadMessage) {
   const { options: storageOptions } = (await chrome.storage.local.get(
     "options"
   )) as ExtensionStorage
-  const options = { ...storageOptions, ...userOptions }
+  const options = { ...storageOptions, ...message.options }
 
-  const downloader = new Downloader(
-    id,
-    courseLink,
-    courseName,
-    courseShortcut,
-    resources,
-    options,
-    message.diagnostics
-  )
-  downloaders[downloader.id] = downloader
+  downloaders[id] = new Downloader({ ...message, options, tabId })
   keepAliveDuringDownloads(hasDownloaders, isOwnDownload)
 }
 
@@ -1054,14 +1066,14 @@ chrome.downloads.onChanged.addListener(async (downloadDelta) => {
   }
 })
 
-chrome.runtime.onMessage.addListener(async (message: Message) => {
+chrome.runtime.onMessage.addListener(async (message: Message, sender) => {
   const { command } = message
   switch (command) {
     case COMMANDS.CANCEL_DOWNLOAD:
       await onCancel(message as CancelDownloadMessage)
       break
     case COMMANDS.DOWNLOAD:
-      await onDownload(message as DownloadMessage)
+      await onDownload(message as DownloadMessage, sender?.tab?.id)
       break
     default:
       break

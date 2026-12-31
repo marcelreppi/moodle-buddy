@@ -138,7 +138,14 @@ export interface DownloadMessage extends Message {
   courseName: string
   courseShortcut: string
   resources: Resource[]
+  listedResources?: Resource[]
   options: CrawlOptions
+}
+
+export interface DownloadFinishedMessage extends Message {
+  command: typeof COMMANDS.DOWNLOAD_FINISHED
+  courseLink: string
+  savedHrefs: string[]
 }
 
 export interface CancelDownloadMessage extends Message {

@@ -9,6 +9,7 @@ import {
   DashboardScanResultMessage,
   DashboardUpdateCourseMessage,
   DownloadMessage,
+  DownloadFinishedMessage,
   Message,
 } from "types"
 
@@ -193,6 +194,28 @@ function downloadOfFirstCourse(
   return { command, link: courseLinks[0] }
 }
 
+async function downloadSuccessfully(
+  dashboard: Awaited<ReturnType<typeof openDashboard>>,
+  request: DashboardDownloadCourseMessage
+) {
+  const messages = await dashboard.send(request)
+  const download = downloadOf(messages)
+  if (!download?.listedResources) throw new Error("Missing resources for download")
+  const { markDownloadedResources } =
+    await import("../../background-scripts/markDownloadedResources")
+  const savedHrefs = await markDownloadedResources(
+    download.courseLink,
+    download.listedResources,
+    download.resources
+  )
+  const result: DownloadFinishedMessage = {
+    command: COMMANDS.DOWNLOAD_FINISHED,
+    courseLink: download.courseLink,
+    savedHrefs,
+  }
+  return [...messages, ...(await dashboard.send(result))]
+}
+
 const COMMANDS_OF_A_DOWNLOAD = [
   COMMANDS.DOWNLOAD,
   COMMANDS.SET_BADGE,
@@ -344,10 +367,10 @@ describe("dashboard scan", () => {
     }
     expect(scanResult.courses[0].resources.map((r) => r.isNew)).toEqual([true])
 
-    const messages = await dashboard.send({
-      command: COMMANDS.DASHBOARD_DOWNLOAD_COURSE,
-      link: courseLinks[0],
-    } as Message)
+    const messages = await downloadSuccessfully(
+      dashboard,
+      downloadOfFirstCourse(COMMANDS.DASHBOARD_DOWNLOAD_COURSE)
+    )
 
     expect(messages.find((message) => message.command === COMMANDS.DOWNLOAD)).toMatchObject({
       diagnostics: { courseFormat: "weeks" },
@@ -363,7 +386,10 @@ describe("dashboard scan", () => {
   it("downloads only the new and updated files of a course and keeps the other updates", async () => {
     const dashboard = await openDashboardWithEveryKindOfUpdate()
 
-    const messages = await dashboard.send(downloadOfFirstCourse(COMMANDS.DASHBOARD_DOWNLOAD_NEW))
+    const messages = await downloadSuccessfully(
+      dashboard,
+      downloadOfFirstCourse(COMMANDS.DASHBOARD_DOWNLOAD_NEW)
+    )
 
     expect(commandsOf(messages)).toEqual(COMMANDS_OF_A_DOWNLOAD)
     expect(downloadOf(messages)).toMatchObject({
@@ -375,7 +401,7 @@ describe("dashboard scan", () => {
     expect(downloadOf(messages)?.resources.map((r) => r.href)).toEqual([NEW_FILE, UPDATED_FILE])
     expect(announcedHrefs(courseUpdateOf(messages))).toEqual([REAPPEARED_FILE])
     expect(dashboard.storedCourseData(courseLinks[0])).toMatchObject({
-      seenResources: FILES_OF_COURSE,
+      seenResources: [SEEN_FILE, UPDATED_FILE, REAPPEARED_FILE, NEW_FILE],
       newResources: [],
       reappearedResources: [REAPPEARED_FILE],
       seenActivities: [NEW_ACTIVITY],
@@ -387,7 +413,10 @@ describe("dashboard scan", () => {
   it("downloads every file of a course and keeps no update", async () => {
     const dashboard = await openDashboardWithEveryKindOfUpdate()
 
-    const messages = await dashboard.send(downloadOfFirstCourse(COMMANDS.DASHBOARD_DOWNLOAD_COURSE))
+    const messages = await downloadSuccessfully(
+      dashboard,
+      downloadOfFirstCourse(COMMANDS.DASHBOARD_DOWNLOAD_COURSE)
+    )
 
     expect(commandsOf(messages)).toEqual(COMMANDS_OF_A_DOWNLOAD)
     expect(downloadOf(messages)).toMatchObject({
@@ -400,7 +429,7 @@ describe("dashboard scan", () => {
     expect(announcedHrefs(courseUpdateOf(messages))).toEqual([])
     const storedCourseData = dashboard.storedCourseData(courseLinks[0])
     expect(storedCourseData).toMatchObject({
-      seenResources: FILES_OF_COURSE,
+      seenResources: [SEEN_FILE, UPDATED_FILE, REAPPEARED_FILE, NEW_FILE],
       newResources: [],
       seenActivities: [NEW_ACTIVITY],
       newActivities: [],
@@ -409,11 +438,15 @@ describe("dashboard scan", () => {
     expect(storedCourseData.reappearedResources).toBeUndefined()
   })
 
-  it("marks the files as seen without waiting for the result of the download", async () => {
+  it("keeps files outstanding until saved and acknowledges activities immediately", async () => {
     const dashboard = await openDashboardWithEveryKindOfUpdate()
 
     await dashboard.send(downloadOfFirstCourse(COMMANDS.DASHBOARD_DOWNLOAD_NEW))
 
-    expect(dashboard.storedCourseData(courseLinks[0]).newResources).toEqual([])
+    expect(dashboard.storedCourseData(courseLinks[0])).toMatchObject({
+      newResources: [NEW_FILE],
+      seenActivities: [NEW_ACTIVITY],
+      lastModifiedHeaders: { [UPDATED_FILE]: DATE_AT_LAST_VISIT },
+    })
   })
 })

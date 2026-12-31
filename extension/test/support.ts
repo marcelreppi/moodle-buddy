@@ -126,14 +126,14 @@ export function startDownload(
   options: Partial<ExtensionOptions> = {},
   course: { name?: string; shortcut?: string } = {}
 ): Downloader {
-  return new Downloader(
-    "download-id",
-    COURSE_LINK,
-    course.name ?? "Physics",
-    course.shortcut ?? "PHY",
+  return new Downloader({
+    id: "download-id",
+    courseLink: COURSE_LINK,
+    courseName: course.name ?? "Physics",
+    courseShortcut: course.shortcut ?? "PHY",
     resources,
-    { ...defaultExtensionOptions, ...options }
-  )
+    options: { ...defaultExtensionOptions, ...options },
+  })
 }
 
 // Registered once when the downloader module is loaded, before recorded calls are cleared
@@ -142,7 +142,7 @@ export const onMessage = vi.mocked(chrome.runtime.onMessage.addListener).mock
   .calls[0][0] as unknown as (message: unknown) => Promise<void>
 
 type DownloadMessageOverrides = Pick<DownloadMessage, "id"> &
-  Partial<Pick<DownloadMessage, "courseLink" | "diagnostics">>
+  Partial<Pick<DownloadMessage, "courseLink" | "diagnostics" | "listedResources">>
 
 export async function sendDownloadMessage(
   resources: Resource[],

@@ -27,8 +27,8 @@
 <script setup lang="ts">
 import { ref, computed, watch } from "vue"
 import { sendEvent } from "@shared/helpers"
-import { isFile, isFolder } from "@shared/resourceHelpers"
-import { Resource, Activity, Message, PageScanResultMessage } from "@types"
+import { clearUpdates, isFile, isFolder } from "@shared/resourceHelpers"
+import { Resource, Activity, Message, DownloadFinishedMessage, PageScanResultMessage } from "@types"
 import FilesViewLayout from "../components/FilesViewLayout.vue"
 import DetailedResourceSelection from "../components/DetailedResourceSelection.vue"
 import { options, currentSelectionTab, onlyNewResources, sendToActiveTab } from "../state"
@@ -130,16 +130,23 @@ const onDownload = (selectedResources: Resource[]) => {
 // Mark as seen
 const onMarkAsSeen = () => {
   sendEvent("mark-as-seen-course-page", true)
-  resources.value.forEach((r) => {
-    r.isNew = false
-    r.isUpdated = false
-    r.isReappeared = false
-  })
+  clearUpdates(resources.value)
 }
 
 chrome.runtime.onMessage.addListener(async (message: Message, sender) => {
   const { command } = message
-  if (command === COMMANDS.SCAN_RESULT && !isFromOtherTab(sender)) {
+  if (isFromOtherTab(sender)) return
+  if (command === COMMANDS.DOWNLOAD_FINISHED) {
+    const result = message as DownloadFinishedMessage
+    if (result.courseLink !== courseLink.value) return
+    clearUpdates(resources.value, result.savedHrefs)
+    if (nNewAndUpdatedResources.value === 0) {
+      onlyNewResources.value = false
+    }
+    deselectHiddenResources()
+  }
+
+  if (command === COMMANDS.SCAN_RESULT) {
     const {
       resources: detectedResources,
       activities: detectedActivities,

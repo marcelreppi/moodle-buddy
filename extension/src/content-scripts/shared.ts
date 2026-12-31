@@ -1,5 +1,12 @@
+import { clearUpdates } from "@shared/resourceHelpers"
 import MoodlePage from "@/models/MoodlePage"
-import { CourseCrawlMessage, DownloadMessage, Message, PageScanResultMessage } from "@/types"
+import {
+  CourseCrawlMessage,
+  DownloadFinishedMessage,
+  DownloadMessage,
+  Message,
+  PageScanResultMessage,
+} from "@/types"
 import { COMMANDS } from "@shared/constants"
 import { replaceFilesWithFolderArchives } from "@shared/folderArchive"
 import {
@@ -63,7 +70,7 @@ function initMoodlePage(page: MoodlePage) {
 
     if (command === COMMANDS.UPDATE_ACTIVITIES) {
       await page.updateStoredActivities()
-      await page.scan()
+      clearUpdates(page.activities)
       updateIconFromPage(page)
       return
     }
@@ -78,13 +85,18 @@ function initMoodlePage(page: MoodlePage) {
         courseName: page.name,
         courseShortcut: page.shortcut,
         courseLink: page.link,
+        listedResources: page.resources,
         resources: replaceFilesWithFolderArchives(page.resources, selectedResources),
         options,
       } satisfies DownloadMessage)
+    }
 
-      await page.updateStoredResources(selectedResources)
-      await page.scan()
-      updateIconFromPage(page)
+    if (command === COMMANDS.DOWNLOAD_FINISHED) {
+      const { courseLink, savedHrefs } = message as DownloadFinishedMessage
+      if (courseLink !== page.link) return
+      clearUpdates(page.resources, savedHrefs)
+      showUpdatesOnTabBadge([page])
+      chrome.runtime.sendMessage(message)
     }
 
     if (command === COMMANDS.ENSURE_CORRECT_BADGE) {

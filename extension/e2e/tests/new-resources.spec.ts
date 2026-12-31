@@ -9,13 +9,46 @@ import {
   MARINE_BIOLOGY_COURSE,
   MARINE_BIOLOGY_COURSE_UPDATE,
   STATISTICS_COURSE,
+  STATISTICS_COURSE_UPDATE,
 } from "../support/moodleFixture"
 
 const COURSE_KEY = MOODLE_ORIGIN + MARINE_BIOLOGY_COURSE
+const STATISTICS_KEY = MOODLE_ORIGIN + STATISTICS_COURSE
 const COURSE_FOLDER = "Marine Biology 101"
 const SECTION_VIEW = MARINE_BIOLOGY_COURSE + "&section=1"
 const SECTION_FIXTURE = "section-5101.html"
 const COURSE_FIXTURE = "course-101.html"
+const EXERCISE_SHEET_3 = "/mod/resource/view.php?id=1024"
+
+test("a new file whose download failed stays new, the saved files do not", async ({
+  extension,
+  moodle,
+}) => {
+  const page = await extension.openMoodlePage(STATISTICS_COURSE)
+  await expect.poll(() => extension.messages("SCAN_RESULT")).toHaveLength(1)
+  moodle.override(STATISTICS_COURSE, { file: STATISTICS_COURSE_UPDATE })
+  moodle.override(EXERCISE_SHEET_3, { status: 404 })
+  await extension.reload(page)
+  const popup = await extension.openPopup(page)
+  expect(await popup.waitForScan()).toBe(3)
+  await expect(popup.page.getByText(/Since last visit\s+1\s+new\s+resource/)).toBeVisible()
+
+  await popup.download()
+
+  await extension.expectDownloads([
+    "Statistics Basics/Dataset description.xlsx",
+    "Statistics Basics/Formula sheet.pdf",
+  ])
+  await expect(popup.page.locator("summary")).toContainText("1 file couldn't be downloaded")
+  await expect.poll(() => extension.badgeText(page)).toBe("1")
+
+  await extension.reload(page)
+  const nextPopup = await extension.openPopup(page)
+  const { resources } = await nextPopup.scanResult()
+  expect(resources.filter((r) => r.isNew).map((r) => r.name)).toEqual(["Exercise sheet 3"])
+  await expect(nextPopup.page.getByText(/Since last visit\s+1\s+new\s+resource/)).toBeVisible()
+  await expect(nextPopup.onlyNewCheckbox).toBeVisible()
+})
 
 test("adding a personal file to the download folder leaves course tracking intact", async ({
   extension,
@@ -267,6 +300,10 @@ test("a file added since the last visit is the one new resource", async ({ exten
   await expect(popup.foldersCheckbox).toBeDisabled()
   await popup.download()
   await extension.expectDownloads([`${COURSE_FOLDER}/Lecture 3 slides.pdf`])
+
+  await expect(popup.downloadButton).toBeVisible()
+  await expect(popup.page.getByText(/new\s+resource/)).toBeHidden()
+  await expect(popup.onlyNewCheckbox).toBeHidden()
 
   // The downloaded file and the activity shown in the popup count as seen from now on
   await expect.poll(() => extension.badgeText(page)).toBe("")

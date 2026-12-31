@@ -14,6 +14,7 @@
 
 ## Fixed
 
+- Files that fail to download or are cancelled stay marked as new or updated so you can try again.
 - In courses that use the Tiles format, a locked tile no longer prevents Moodle Buddy from listing files in the other tiles.
 - On older Moodle sites and sites using the Classic theme, downloads from activity and section pages now use the course folder. If you previously found files under "Unknown Course" or the section title, look in the course folder for new downloads. Existing files stay where they are. File names that include the course shortcut now use the shortcut instead of "Dashboard".
 - Moodle Buddy now recognizes course pages on sites where Moodle is installed in a folder such as `/mymoodle`. It used to mistake them for the dashboard.
