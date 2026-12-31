@@ -53,7 +53,40 @@ async function expectDone(expected: { completed: number; errors: number }) {
   })
 }
 
+function storeNewResources(resources: Resource[]) {
+  const course = {
+    seenResources: [],
+    newResources: resources.map((resource) => resource.href),
+    seenActivities: [],
+    newActivities: [],
+  }
+  vi.mocked(chrome.storage.local.get).mockImplementation(async () => ({
+    courseData: { [COURSE_LINK]: course },
+  }))
+}
+
 describe("Downloader completion", () => {
+  it("marks the completed file but leaves the interrupted file new on cancel", async () => {
+    const saved = pluginFile({ isNew: true })
+    const cancelled = pluginFile({ href: MOODLE + "/cancelled.pdf", isNew: true })
+    const listedResources = [saved, cancelled]
+    storeNewResources(listedResources)
+    await sendDownloadMessage(listedResources, { id: "partial-cancel", listedResources })
+    await waitForDownloads(2)
+    await downloadChange(1, "complete")
+    await onMessage({ command: COMMANDS.CANCEL_DOWNLOAD, courseLink: COURSE_LINK })
+    await downloadChange(2, "interrupted", "USER_CANCELED")
+    await expectDone({ completed: 1, errors: 0 })
+    expect(chrome.storage.local.set).toHaveBeenCalledWith({
+      courseData: {
+        [COURSE_LINK]: expect.objectContaining({
+          seenResources: [saved.href],
+          newResources: [cancelled.href],
+        }),
+      },
+    })
+  })
+
   it("allows another attempt on the same course after every request failed before saving", async () => {
     const resource = fileResource()
     mockFetch({ [resource.href]: { status: 404 } })
@@ -152,7 +185,9 @@ describe("Downloader completion", () => {
       },
     })
 
-    await startDownloadByMessage([folderResource()])
+    const folder = folderResource({ isNew: true })
+    storeNewResources([folder])
+    await sendDownloadMessage([folder], { id: "partial-folder", listedResources: [folder] })
     await waitForDownloads(1)
     expect(downloadedFileNames()).toEqual(["Physics/Exercises/sheet.pdf"])
     expect(lastProgress()).toMatchObject({ isDone: false, total: 1, errors: 1 })
@@ -160,6 +195,14 @@ describe("Downloader completion", () => {
     await downloadChange(1, "complete")
 
     await expectDone({ completed: 1, errors: 1 })
+    expect(chrome.storage.local.set).toHaveBeenCalledWith({
+      courseData: {
+        [COURSE_LINK]: expect.objectContaining({
+          seenResources: [],
+          newResources: [folder.href],
+        }),
+      },
+    })
   })
 
   it("does not report a folder as done before its files were started", async () => {

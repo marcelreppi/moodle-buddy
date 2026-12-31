@@ -3,7 +3,10 @@
     <div class="flex items-start justify-between">
       <div>
         {{ course.name }}
-        <div v-if="hasUpdates" class="inline-block w-1.5 h-1.5 mb-2 rounded-full bg-mb-red" />
+        <div
+          v-if="hasUpdates && !isDownloadInProgress"
+          class="inline-block w-1.5 h-1.5 mb-2 rounded-full bg-mb-red"
+        />
         <button
           ref="downloadCourseButton"
           v-if="!isDownloadInProgress"
@@ -111,7 +114,7 @@ import {
   Resource,
 } from "types"
 import { sendEvent } from "@shared/helpers"
-import { isFile, isFolder, isActivity } from "@shared/resourceHelpers"
+import { clearUpdates, isFile, isFolder, isActivity } from "@shared/resourceHelpers"
 import useNavigation from "../composables/useNavigation"
 import { options, sendToActiveTab } from "../state"
 import type { DownloadFailure } from "@shared/downloadFailure"
@@ -232,15 +235,8 @@ const onDownloadNewClick = (e: Event) => {
 const onMarkAsSeenClick = () => {
   sendEvent("mark-as-seen-dashboard-page", true)
 
-  props.course.resources.forEach((resource) => {
-    resource.isNew = false
-    resource.isUpdated = false
-    resource.isReappeared = false
-  })
-  props.course.activities.forEach((activity) => {
-    activity.isNew = false
-    activity.isReappeared = false
-  })
+  clearUpdates(props.course.resources)
+  clearUpdates(props.course.activities)
 
   sendToActiveTab({
     command: COMMANDS.MARK_AS_SEEN,

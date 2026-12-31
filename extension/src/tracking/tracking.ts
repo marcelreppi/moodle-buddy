@@ -140,9 +140,7 @@ export function markResourcesAsSeen(
   const toBeMerged = downloadedResources ?? newResources
 
   const seenResources = new Set(stored.seenResources.concat(toBeMerged.map((r) => r.href)))
-  const stillNewResources = newResources
-    .filter((r) => !seenResources.has(r.href))
-    .map((r) => r.href)
+  const stillNewResources = stored.newResources.filter((href) => !seenResources.has(href))
 
   let lastModifiedHeaders = stored.lastModifiedHeaders
   if (lastModifiedHeaders) {

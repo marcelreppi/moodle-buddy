@@ -15,3 +15,13 @@ export function isFolder(resource: Resource) {
 export function isActivity(resource: Resource) {
   return resource.type === "activity"
 }
+
+export function clearUpdates(resources: Resource[], savedHrefs?: string[]) {
+  const saved = savedHrefs && new Set(savedHrefs)
+  for (const resource of resources) {
+    if (saved && !saved.has(resource.href)) continue
+    resource.isNew = false
+    resource.isUpdated = false
+    resource.isReappeared = false
+  }
+}

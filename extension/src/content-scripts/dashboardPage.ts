@@ -1,7 +1,9 @@
+import { clearUpdates } from "@shared/resourceHelpers"
 import {
   DashboardDownloadCourseMessage,
   DashboardScanResultMessage,
   DownloadMessage,
+  DownloadFinishedMessage,
   MarkAsSeenMessage,
   Message,
   SupportedPage,
@@ -81,17 +83,6 @@ function courseToDashboardCourseData(course: CoursePage): DashboardCourseData {
     resources: course.resources,
     activities: course.activities,
   } satisfies DashboardCourseData
-}
-
-/** Tells the popup that a course was scanned again, e.g. after its files were downloaded. */
-function sendCourseUpdate(course: CoursePage) {
-  // Send request for an update only after timeout to allow the downloader to send the first progress message
-  setTimeout(() => {
-    chrome.runtime.sendMessage({
-      command: COMMANDS.DASHBOARD_UPDATE_COURSE,
-      course: courseToDashboardCourseData(course),
-    } satisfies DashboardUpdateCourseMessage)
-  }, 500)
 }
 
 function sendScanResults() {
@@ -203,13 +194,6 @@ function getCourseByLink(link: string): CoursePage {
   return course
 }
 
-async function markAsSeenAndRescan(course: CoursePage, downloadedResources?: Resource[]) {
-  await course.updateStoredResources(downloadedResources)
-  await course.updateStoredActivities()
-  await course.scan()
-  updateIconFromCourses(courses)
-}
-
 type ResourceSelection = (course: CoursePage) => Resource[]
 
 function getNewAndUpdatedResources(course: CoursePage): Resource[] {
@@ -233,12 +217,13 @@ function sendDownload(
     courseLink: course.link,
     courseName: course.name,
     courseShortcut: course.shortcut,
+    listedResources: course.resources,
     resources: replaceFilesWithFolderArchives(course.resources, selectedResources),
     options,
   } satisfies DownloadMessage)
 }
 
-async function downloadAndMarkAsSeen(
+async function downloadCourse(
   { command, link }: DashboardDownloadCourseMessage,
   getSelectedResources: ResourceSelection
 ) {
@@ -246,9 +231,15 @@ async function downloadAndMarkAsSeen(
   const options = await loadOptions()
   const selectedResources = getSelectedResources(course)
 
+  if (course.activities.some((activity) => activity.isNew || activity.isReappeared)) {
+    try {
+      await course.updateStoredActivities()
+      clearUpdates(course.activities)
+    } catch (error) {
+      logger.error(error)
+    }
+  }
   sendDownload(command, course, selectedResources, options)
-  await markAsSeenAndRescan(course, selectedResources)
-  sendCourseUpdate(course)
 }
 
 chrome.runtime.onMessage.addListener(async (message: Message) => {
@@ -291,12 +282,27 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
       return
     }
 
-    await markAsSeenAndRescan(course)
+    await course.updateStoredResources()
+    await course.updateStoredActivities()
+    await course.scan()
+    updateIconFromCourses(courses)
+  }
+
+  if (command === COMMANDS.DOWNLOAD_FINISHED) {
+    const { courseLink, savedHrefs } = message as DownloadFinishedMessage
+    const course = courses.find((c) => c.link === courseLink)
+    if (!course) return
+    clearUpdates(course.resources, savedHrefs)
+    showUpdatesOnTabBadge(courses)
+    chrome.runtime.sendMessage({
+      command: COMMANDS.DASHBOARD_UPDATE_COURSE,
+      course: courseToDashboardCourseData(course),
+    } satisfies DashboardUpdateCourseMessage)
   }
 
   if (command === COMMANDS.DASHBOARD_DOWNLOAD_NEW) {
     const downloadMessage = message as DashboardDownloadCourseMessage
-    await downloadAndMarkAsSeen(downloadMessage, getNewAndUpdatedResources)
+    await downloadCourse(downloadMessage, getNewAndUpdatedResources)
   }
 
   if (command === COMMANDS.ENSURE_CORRECT_BADGE) {
@@ -305,6 +311,6 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
 
   if (command === COMMANDS.DASHBOARD_DOWNLOAD_COURSE) {
     const downloadMessage = message as DashboardDownloadCourseMessage
-    await downloadAndMarkAsSeen(downloadMessage, getAllResources)
+    await downloadCourse(downloadMessage, getAllResources)
   }
 })
