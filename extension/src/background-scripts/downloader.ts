@@ -7,7 +7,6 @@ import {
   CancelDownloadMessage,
   DownloadMessage,
   DownloadFinishedMessage,
-  MoodleDiagnostics,
   DownloadProgressMessage,
   Message,
   ExtensionOptions,
@@ -253,13 +252,15 @@ function toAbsoluteURL(value: string | null | undefined, baseURL: string): strin
   }
 }
 
-export class Downloader {
-  id: string
-  courseLink: string
-  courseName: string
-  courseShortcut: string
-  resources: Resource[]
+type DownloadRequest = Omit<DownloadMessage, "command" | "options"> & {
   options: ExtensionOptions
+  tabId?: number
+}
+
+export class Downloader {
+  readonly id: string
+  readonly courseLink: string
+  private readonly options: ExtensionOptions
 
   private sentData: boolean
   private isCancelled: boolean
@@ -280,22 +281,10 @@ export class Downloader {
   private prepLimit: LimitFunction
   private downloadLimit: LimitFunction
 
-  constructor(
-    id: string,
-    courseLink: string,
-    courseName: string,
-    courseShortcut: string,
-    resources: Resource[],
-    options: ExtensionOptions,
-    private readonly diagnostics: MoodleDiagnostics = {},
-    private readonly onFinished?: (saved: Resource[]) => Promise<void>
-  ) {
-    this.id = id
-    this.courseLink = courseLink
-    this.courseName = courseName
-    this.courseShortcut = courseShortcut
-    this.resources = resources
-    this.options = options
+  constructor(private readonly request: DownloadRequest) {
+    this.id = request.id
+    this.courseLink = request.courseLink
+    this.options = request.options
 
     this.sentData = false
     this.isCancelled = false
@@ -393,7 +382,7 @@ export class Downloader {
     await this.discard(id)
     const errorMessage = `Got a web page instead of the file: ${reason}`
     logger.error(errorMessage)
-    sendLog({ ...this.diagnostics, errorMessage, url: file.url })
+    sendLog({ ...this.request.diagnostics, errorMessage, url: file.url })
     await this.onError({ name: file.name, reason: getResolutionFailureReason(reason) })
   }
 
@@ -445,7 +434,7 @@ export class Downloader {
     // A cancelled download has already written off all of its remaining files
     if (this.isCancelled) return
 
-    sendLog({ ...this.diagnostics, errorMessage: getErrorMessage(err), url, fileName })
+    sendLog({ ...this.request.diagnostics, errorMessage: getErrorMessage(err), url, fileName })
     await this.onError({ name, reason: this.getFailureReason(err, fileName) })
   }
 
@@ -464,9 +453,9 @@ export class Downloader {
   }
 
   private async start() {
-    this.addFiles(this.resources.length)
+    this.addFiles(this.request.resources.length)
 
-    for (const r of this.resources) {
+    for (const r of this.request.resources) {
       this.prepLimit(() => this.prepare(r))
     }
   }
@@ -530,12 +519,29 @@ export class Downloader {
     await this.onUpdate()
   }
 
+  private async markSavedResources() {
+    const { listedResources, courseLink, tabId } = this.request
+    if (!listedResources) return
+
+    const saved = this.finished.filter((resource) => !this.remainingInFolder.get(resource))
+    const savedHrefs = await markDownloadedResources(courseLink, listedResources, saved)
+    if (tabId === undefined) return
+
+    // The originating tab may already be closed.
+    void chrome.tabs
+      .sendMessage(tabId, {
+        command: COMMANDS.DOWNLOAD_FINISHED,
+        courseLink,
+        savedHrefs,
+      } satisfies DownloadFinishedMessage)
+      .catch((err) => logger.debug(err))
+  }
+
   private async onUpdate(failure?: DownloadFailure) {
     if (this.isDone() && !this.sentData) {
       this.sentData = true
       try {
-        const saved = this.finished.filter((resource) => !this.remainingInFolder.get(resource))
-        await this.onFinished?.(saved)
+        await this.markSavedResources()
       } catch (err) {
         logger.error(err)
       }
@@ -585,7 +591,7 @@ export class Downloader {
         command: COMMANDS.DOWNLOAD_PROGRESS,
         id: this.id,
         courseLink: this.courseLink,
-        courseName: this.courseName,
+        courseName: this.request.courseName,
         completed: this.finished.length,
         total: this.fileCount,
         errors,
@@ -657,7 +663,7 @@ export class Downloader {
 
       // Report the refused path, so that the rule behind it can be added to the sanitizer
       logger.error(err)
-      sendLog({ ...this.diagnostics, errorMessage: err.message, url, fileName: filePath })
+      sendLog({ ...this.request.diagnostics, errorMessage: err.message, url, fileName: filePath })
 
       return await chrome.downloads.download({ url, filename: plainFilePath })
     }
@@ -668,8 +674,8 @@ export class Downloader {
 
     // Remove illegal characters from possible filename parts
     const cleanCourseShortcut =
-      sanitizeFileName(this.courseShortcut, "_") || UNKNOWN_COURSE_SHORTCUT
-    const cleanCourseName = sanitizeFileName(this.courseName, "") || UNKNOWN_COURSE_NAME
+      sanitizeFileName(this.request.courseShortcut, "_") || UNKNOWN_COURSE_SHORTCUT
+    const cleanCourseName = sanitizeFileName(this.request.courseName, "") || UNKNOWN_COURSE_NAME
     const cleanSectionName = sanitizeFileName(section) || UNKNOWN_SECTION_NAME
     // The placeholders for folders are replaced at the end
     const cleanFileName = sanitizeLongFileName(fileName)
@@ -1007,7 +1013,7 @@ async function onCancel({ courseLink }: CancelDownloadMessage) {
 }
 
 async function onDownload(message: DownloadMessage, tabId?: number) {
-  const { id, courseLink, courseName, courseShortcut, resources, options: userOptions } = message
+  const { id } = message
   logger.debug(`Received download message with id ${id}`)
 
   if (downloaders[id]) {
@@ -1018,31 +1024,9 @@ async function onDownload(message: DownloadMessage, tabId?: number) {
   const { options: storageOptions } = (await chrome.storage.local.get(
     "options"
   )) as ExtensionStorage
-  const options = { ...storageOptions, ...userOptions }
+  const options = { ...storageOptions, ...message.options }
 
-  const downloader = new Downloader(
-    id,
-    courseLink,
-    courseName,
-    courseShortcut,
-    resources,
-    options,
-    message.diagnostics,
-    async (saved) => {
-      if (!message.listedResources) return
-      const savedHrefs = await markDownloadedResources(courseLink, message.listedResources, saved)
-      if (tabId === undefined) return
-      // The originating tab may already be closed.
-      void chrome.tabs
-        .sendMessage(tabId, {
-          command: COMMANDS.DOWNLOAD_FINISHED,
-          courseLink,
-          savedHrefs,
-        } satisfies DownloadFinishedMessage)
-        .catch((err) => logger.debug(err))
-    }
-  )
-  downloaders[downloader.id] = downloader
+  downloaders[id] = new Downloader({ ...message, options, tabId })
   keepAliveDuringDownloads(hasDownloaders, isOwnDownload)
 }
 

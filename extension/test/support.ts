@@ -126,14 +126,14 @@ export function startDownload(
   options: Partial<ExtensionOptions> = {},
   course: { name?: string; shortcut?: string } = {}
 ): Downloader {
-  return new Downloader(
-    "download-id",
-    COURSE_LINK,
-    course.name ?? "Physics",
-    course.shortcut ?? "PHY",
+  return new Downloader({
+    id: "download-id",
+    courseLink: COURSE_LINK,
+    courseName: course.name ?? "Physics",
+    courseShortcut: course.shortcut ?? "PHY",
     resources,
-    { ...defaultExtensionOptions, ...options }
-  )
+    options: { ...defaultExtensionOptions, ...options },
+  })
 }
 
 // Registered once when the downloader module is loaded, before recorded calls are cleared
