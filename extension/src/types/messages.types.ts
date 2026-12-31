@@ -130,6 +130,13 @@ export interface StateMessage extends Message {
   state: StateData
 }
 
+// What the end of a download marks as seen on the page it was started from
+export interface SeenAfterDownload {
+  // Everything the page lists. A ZIP file of a folder stands for the files listed in its place.
+  listedResources: Resource[]
+  includesActivities: boolean
+}
+
 export interface DownloadMessage extends Message {
   command: typeof COMMANDS.DOWNLOAD
   diagnostics?: MoodleDiagnostics
@@ -139,6 +146,13 @@ export interface DownloadMessage extends Message {
   courseShortcut: string
   resources: Resource[]
   options: CrawlOptions
+  // Missing for pages that do not remember what was seen, such as the video service
+  seenAfterDownload?: SeenAfterDownload
+}
+
+export interface DownloadMarkedAsSeenMessage extends Message {
+  command: typeof COMMANDS.DOWNLOAD_MARKED_AS_SEEN
+  pageLink: string
 }
 
 export interface CancelDownloadMessage extends Message {

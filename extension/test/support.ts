@@ -1,6 +1,6 @@
 import { expect, vi } from "vitest"
 
-import { Downloader } from "../src/background-scripts/downloader"
+import { Downloader, type DownloadEndListener } from "../src/background-scripts/downloader"
 import defaultExtensionOptions from "../src/shared/defaultExtensionOptions"
 import { COMMANDS } from "../src/shared/constants"
 import type {
@@ -124,7 +124,8 @@ export function mockFetch(routes: Record<string, Route>) {
 export function startDownload(
   resources: Resource[],
   options: Partial<ExtensionOptions> = {},
-  course: { name?: string; shortcut?: string } = {}
+  course: { name?: string; shortcut?: string } = {},
+  onEnd?: DownloadEndListener
 ): Downloader {
   return new Downloader(
     "download-id",
@@ -132,8 +133,26 @@ export function startDownload(
     course.name ?? "Physics",
     course.shortcut ?? "PHY",
     resources,
-    { ...defaultExtensionOptions, ...options }
+    { ...defaultExtensionOptions, ...options },
+    {},
+    onEnd
   )
+}
+
+/** Starts a download and collects the resources it reports as saved when it ends. */
+export function startDownloadAndWatchEnd(
+  resources: Resource[],
+  options: Partial<ExtensionOptions> = {}
+) {
+  const onEnd = vi.fn<DownloadEndListener>(async () => {})
+  const downloader = startDownload(resources, options, {}, onEnd)
+  return {
+    downloader,
+    onEnd,
+    savedHrefs(): string[] | undefined {
+      return onEnd.mock.calls[0]?.[0].map((resource) => resource.href)
+    },
+  }
 }
 
 // Registered once when the downloader module is loaded, before recorded calls are cleared

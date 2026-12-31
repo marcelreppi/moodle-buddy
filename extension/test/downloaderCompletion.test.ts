@@ -19,6 +19,8 @@ import {
   sendDownloadMessage,
   settle,
   startDownload,
+  startDownloadAndWatchEnd,
+  urlResource,
   waitForDownloads,
 } from "./support"
 
@@ -374,5 +376,168 @@ describe("Downloader completion", () => {
     await downloadChange(1, "complete")
     await expectDone({ completed: 1, errors: 0 })
     expect(lastProgress()?.courseLink).toBe(COURSE_LINK)
+  })
+
+  describe("saved resources", () => {
+    const saved = pluginFile({ name: "saved.pdf", href: `${MOODLE}/pluginfile.php/1/saved.pdf` })
+    const other = pluginFile({ name: "other.pdf", href: `${MOODLE}/pluginfile.php/2/other.pdf` })
+    const sheet = `${MOODLE}/pluginfile.php/41/mod_folder/content/2/sheet.pdf`
+    const notes = `${MOODLE}/pluginfile.php/41/mod_folder/content/2/notes.pdf`
+    const folderWithTwoFiles = {
+      body: htmlPage(`<a href="${sheet}">sheet.pdf</a><a href="${notes}">notes.pdf</a>`),
+    }
+
+    it("reports nothing before the last file has ended", async () => {
+      const { downloader, onEnd } = startDownloadAndWatchEnd([saved, other])
+      await waitForDownloads(2)
+
+      await downloader.onCompleted(1)
+      await settle()
+
+      expect(onEnd).not.toHaveBeenCalled()
+    })
+
+    it("reports a saved file and leaves out an interrupted one", async () => {
+      const { downloader, onEnd, savedHrefs } = startDownloadAndWatchEnd([saved, other])
+      await waitForDownloads(2)
+
+      await downloader.onCompleted(1)
+      await downloader.onInterrupted(2, "NETWORK_FAILED")
+
+      await expectDone({ completed: 1, errors: 1 })
+      expect(onEnd).toHaveBeenCalledOnce()
+      expect(savedHrefs()).toEqual([saved.href])
+    })
+
+    it("leaves out a file that Moodle did not send", async () => {
+      const missing = fileResource()
+      mockFetch({ [missing.href]: { status: 404 } })
+      const { downloader, savedHrefs } = startDownloadAndWatchEnd([missing, saved])
+      await waitForDownloads(1)
+
+      await downloader.onCompleted(1)
+
+      await expectDone({ completed: 1, errors: 1 })
+      expect(savedHrefs()).toEqual([saved.href])
+    })
+
+    it("leaves out a file in whose place the login page was saved", async () => {
+      vi.mocked(chrome.downloads.search).mockImplementation(async () => [
+        {
+          mime: "text/html",
+          finalUrl: `${MOODLE}/login/index.php`,
+        } as chrome.downloads.DownloadItem,
+      ])
+      const { downloader, savedHrefs } = startDownloadAndWatchEnd([saved])
+      await waitForDownloads(1)
+
+      await downloader.onCompleted(1)
+
+      await expectDone({ completed: 0, errors: 1 })
+      expect(savedHrefs()).toEqual([])
+    })
+
+    it("reports a file under the address of its resource, not of the file it led to", async () => {
+      const resource = fileResource()
+      mockFetch({
+        [resource.href]: {
+          url: `${MOODLE}/pluginfile.php/21/mod_resource/content/1/notes.pdf`,
+          contentType: "application/pdf",
+        },
+      })
+      const { downloader, savedHrefs } = startDownloadAndWatchEnd([resource])
+      await waitForDownloads(1)
+
+      await downloader.onCompleted(1)
+
+      await expectDone({ completed: 1, errors: 0 })
+      expect(savedHrefs()).toEqual([resource.href])
+    })
+
+    it("reports a folder once all of its files are saved", async () => {
+      mockFetch({ [folderResource().href]: folderWithTwoFiles })
+      const { downloader, savedHrefs } = startDownloadAndWatchEnd([folderResource()], {
+        downloadFolderAsZip: false,
+      })
+      await waitForDownloads(2)
+
+      await downloader.onCompleted(1)
+      await downloader.onCompleted(2)
+
+      await expectDone({ completed: 2, errors: 0 })
+      expect(savedHrefs()).toEqual([folderResource().href])
+    })
+
+    it("leaves out a folder of which one file failed", async () => {
+      mockFetch({ [folderResource().href]: folderWithTwoFiles })
+      const { downloader, savedHrefs } = startDownloadAndWatchEnd([folderResource(), saved], {
+        downloadFolderAsZip: false,
+      })
+      await waitForDownloads(3)
+
+      await downloader.onCompleted(1)
+      await downloader.onInterrupted(2, "NETWORK_FAILED")
+      await downloader.onCompleted(3)
+
+      await expectDone({ completed: 2, errors: 1 })
+      expect(savedHrefs()).toEqual([saved.href])
+    })
+
+    it("reports a link to a web page, for which there is nothing to save", async () => {
+      const link = urlResource()
+      mockFetch({ [link.href]: { url: "https://example.org/article" } })
+      const { savedHrefs } = startDownloadAndWatchEnd([link])
+
+      await expectDone({ completed: 0, errors: 0 })
+      expect(savedHrefs()).toEqual([link.href])
+    })
+
+    it("reports an empty folder", async () => {
+      mockFetch({ [folderResource().href]: { body: htmlPage("<p>No files</p>") } })
+      const { savedHrefs } = startDownloadAndWatchEnd([folderResource()], {
+        downloadFolderAsZip: false,
+      })
+
+      await expectDone({ completed: 0, errors: 0 })
+      expect(savedHrefs()).toEqual([folderResource().href])
+    })
+
+    it("reports only the files that were saved before the student cancelled", async () => {
+      const { downloader, onEnd, savedHrefs } = startDownloadAndWatchEnd([saved, other])
+      await waitForDownloads(2)
+      await downloader.onCompleted(1)
+
+      await downloader.cancel()
+      await downloader.onInterrupted(2, "USER_CANCELED")
+
+      await expectDone({ completed: 1, errors: 0 })
+      expect(onEnd).toHaveBeenCalledOnce()
+      expect(savedHrefs()).toEqual([saved.href])
+    })
+
+    it("tells the popup about the end only after the saved files were reported", async () => {
+      let finishReport!: () => void
+      const onEnd = vi.fn(() => new Promise<void>((resolve) => (finishReport = resolve)))
+      const downloader = startDownload([saved], {}, {}, onEnd)
+      await waitForDownloads(1)
+
+      const completion = downloader.onCompleted(1)
+      await vi.waitFor(() => expect(onEnd).toHaveBeenCalledOnce())
+      expect(lastProgress()).toMatchObject({ isDone: false })
+      finishReport()
+      await completion
+
+      await expectDone({ completed: 1, errors: 0 })
+    })
+
+    it("still tells the popup about the end when the report of the saved files fails", async () => {
+      const onEnd = vi.fn().mockRejectedValue(new Error("QUOTA_BYTES quota exceeded"))
+      const downloader = startDownload([saved], {}, {}, onEnd)
+      await waitForDownloads(1)
+
+      await downloader.onCompleted(1)
+
+      await expectDone({ completed: 1, errors: 0 })
+    })
   })
 })

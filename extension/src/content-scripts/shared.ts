@@ -1,5 +1,11 @@
 import MoodlePage from "@/models/MoodlePage"
-import { CourseCrawlMessage, DownloadMessage, Message, PageScanResultMessage } from "@/types"
+import {
+  CourseCrawlMessage,
+  DownloadMarkedAsSeenMessage,
+  DownloadMessage,
+  Message,
+  PageScanResultMessage,
+} from "@/types"
 import { COMMANDS } from "@shared/constants"
 import { replaceFilesWithFolderArchives } from "@shared/folderArchive"
 import {
@@ -80,11 +86,19 @@ function initMoodlePage(page: MoodlePage) {
         courseLink: page.link,
         resources: replaceFilesWithFolderArchives(page.resources, selectedResources),
         options,
+        seenAfterDownload: { listedResources: page.resources, includesActivities: false },
       } satisfies DownloadMessage)
+      return
+    }
 
-      await page.updateStoredResources(selectedResources)
-      await page.scan()
-      updateIconFromPage(page)
+    if (command === COMMANDS.DOWNLOAD_MARKED_AS_SEEN) {
+      const { pageLink } = message as DownloadMarkedAsSeenMessage
+      const isDownloadOfThisPage = pageLink === page.link
+      if (isDownloadOfThisPage) {
+        await page.scan()
+        updateIconFromPage(page)
+      }
+      return
     }
 
     if (command === COMMANDS.ENSURE_CORRECT_BADGE) {

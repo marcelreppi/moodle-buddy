@@ -10,6 +10,9 @@ import {
 
 const courseLink = (id: number) => `${MOODLE_ORIGIN}/course/view.php?id=${id}`
 
+const EXERCISE_SHEET_3 = "/mod/resource/view.php?id=1024"
+const EXERCISE_SHEET_3_FILE = "/pluginfile.php/6024/mod_resource/content/1/exercise-sheet-3.pdf"
+
 test("lists the courses of the dashboard on the first visit", async ({ extension, moodle }) => {
   const page = await extension.openMoodlePage(DASHBOARD)
   const popup = await extension.openPopup(page)
@@ -116,6 +119,106 @@ test.describe("on a later visit", () => {
     await expect(biology.locator("details")).toContainText("The file could not be found.")
     await expect(biology.locator("details")).toContainText("Lecture 2 slides")
     await expect(popup.courseCard("Statistics Basics").locator("summary")).toHaveCount(0)
+  })
+
+  test("keeps announcing a new file that could not be downloaded after the session expired", async ({
+    extension,
+    moodle,
+  }) => {
+    const page = await extension.openMoodlePage(DASHBOARD)
+    const popup = await extension.openPopup(page)
+    await popup.waitForCourses()
+    const statistics = popup.courseCard("Statistics Basics")
+    const downloadNew = statistics.getByRole("button", { name: "Download new resources" })
+
+    moodle.loggedOut = true
+    await downloadNew.click()
+
+    await expect(statistics.getByRole("alert")).toContainText("Moodle asked you to log in again")
+    await expect(statistics).toContainText("1 new resource")
+    await expect(downloadNew).toBeEnabled()
+    await expect.poll(() => extension.badgeText(page)).toBe("1")
+    expect(extension.downloadedFiles()).toEqual([])
+
+    // The student logs in again and comes back to the dashboard
+    moodle.loggedOut = false
+    await extension.reload(page)
+    const nextPopup = await extension.openPopup(page)
+    await nextPopup.waitForCourses()
+    const statisticsAfterLogin = nextPopup.courseCard("Statistics Basics")
+    await expect(statisticsAfterLogin).toContainText("1 new resource")
+
+    await statisticsAfterLogin.getByRole("button", { name: "Download new resources" }).click()
+    await extension.expectDownloads(["Statistics Basics/Exercise sheet 3.pdf"])
+    await expect(statisticsAfterLogin).toContainText("No new updates")
+    await expect.poll(() => extension.badgeText(page)).toBe("")
+  })
+
+  test("marks only the saved files as seen when one file of a course download fails", async ({
+    extension,
+    moodle,
+  }) => {
+    const page = await extension.openMoodlePage(DASHBOARD)
+    const popup = await extension.openPopup(page)
+    await popup.waitForCourses()
+    const statistics = popup.courseCard("Statistics Basics")
+    moodle.override(EXERCISE_SHEET_3, { status: 404 })
+
+    await statistics.getByRole("button").first().click()
+
+    await extension.expectDownloads([
+      "Statistics Basics/Dataset description.xlsx",
+      "Statistics Basics/Formula sheet.pdf",
+    ])
+    await expect(statistics.locator("summary")).toContainText("1 file couldn't be downloaded")
+    await expect(statistics).toContainText("1 new resource")
+    await expect(statistics.getByRole("button", { name: "Download new resources" })).toBeEnabled()
+    await statistics.getByText("Show details").click()
+    await expect(statistics).toContainText("Exercise sheet 3 (File)")
+    await expect.poll(() => extension.badgeText(page)).toBe("1")
+
+    await extension.reload(page)
+    const nextPopup = await extension.openPopup(page)
+    await nextPopup.waitForCourses()
+    await expect(nextPopup.courseCard("Statistics Basics")).toContainText("1 new resource")
+    const { courseData } = await extension.storage()
+    expect(courseData[courseLink(102)].newResources).toEqual([MOODLE_ORIGIN + EXERCISE_SHEET_3])
+  })
+
+  test("marks a file as seen that is saved after the dashboard was closed", async ({
+    extension,
+    moodle,
+  }) => {
+    let release!: () => void
+    const waitFor = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    moodle.override(EXERCISE_SHEET_3_FILE, {
+      waitFor,
+      body: "late",
+      contentType: "application/pdf",
+    })
+    const page = await extension.openMoodlePage(DASHBOARD)
+    const popup = await extension.openPopup(page)
+    await popup.waitForCourses()
+    const statistics = popup.courseCard("Statistics Basics")
+
+    await statistics.getByRole("button", { name: "Download new resources" }).click()
+    await expect.poll(() => moodle.requestsTo(EXERCISE_SHEET_3_FILE).length).toBeGreaterThan(0)
+    await popup.page.close()
+    await page.close()
+    const { courseData } = await extension.storage()
+    expect(courseData[courseLink(102)].newResources).toEqual([MOODLE_ORIGIN + EXERCISE_SHEET_3])
+    release()
+
+    await extension.expectDownloads(["Statistics Basics/Exercise sheet 3.pdf"])
+    await expect
+      .poll(async () => (await extension.storage()).courseData[courseLink(102)].newResources)
+      .toEqual([])
+    const nextPage = await extension.openMoodlePage(DASHBOARD)
+    const nextPopup = await extension.openPopup(nextPage)
+    await nextPopup.waitForCourses()
+    await expect(nextPopup.courseCard("Statistics Basics")).toContainText("No new updates")
   })
 
   test("downloads all courses with one click", async ({ extension }) => {

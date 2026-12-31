@@ -2,6 +2,7 @@ import { DOMParser, parseHTML } from "linkedom"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { COMMANDS } from "@shared/constants"
+import { markSavedResourcesAsSeen } from "../../background-scripts/seenAfterDownload"
 import defaultExtensionOptions from "@shared/defaultExtensionOptions"
 import {
   CourseData,
@@ -193,20 +194,42 @@ function downloadOfFirstCourse(
   return { command, link: courseLinks[0] }
 }
 
-const COMMANDS_OF_A_DOWNLOAD = [
-  COMMANDS.DOWNLOAD,
-  COMMANDS.SET_BADGE,
-  COMMANDS.DASHBOARD_UPDATE_COURSE,
-]
+const COMMANDS_AFTER_A_DOWNLOAD = [COMMANDS.DASHBOARD_UPDATE_COURSE, COMMANDS.SET_BADGE]
+
+type Dashboard = Awaited<ReturnType<typeof openDashboard>>
+
+/**
+ * Starts a download of the first course and returns what the downloader is asked to do. Nothing
+ * else may happen before the download has ended.
+ */
+async function startDownloadOfFirstCourse(
+  dashboard: Dashboard,
+  command: DashboardDownloadCourseMessage["command"]
+): Promise<DownloadMessage> {
+  const messages = await dashboard.send(downloadOfFirstCourse(command))
+  expect(commandsOf(messages)).toEqual([COMMANDS.DOWNLOAD])
+  return messages[0] as DownloadMessage
+}
+
+/**
+ * Ends a download like the downloader does: it marks the saved files as seen and tells the page.
+ * Returns what the page sent after that.
+ */
+async function endDownload(
+  dashboard: Dashboard,
+  download: DownloadMessage,
+  savedHrefs: string[] = download.resources.map((resource) => resource.href)
+): Promise<Message[]> {
+  const savedResources = download.resources.filter((r) => savedHrefs.includes(r.href))
+  await markSavedResourcesAsSeen(download, savedResources)
+  return dashboard.send({
+    command: COMMANDS.DOWNLOAD_MARKED_AS_SEEN,
+    pageLink: download.courseLink,
+  } as Message)
+}
 
 function commandsOf(messages: Message[]): string[] {
   return messages.map((message) => message.command)
-}
-
-function downloadOf(messages: Message[]): DownloadMessage | undefined {
-  return messages.find(
-    (message): message is DownloadMessage => message.command === COMMANDS.DOWNLOAD
-  )
 }
 
 function courseUpdateOf(messages: Message[]): DashboardUpdateCourseMessage | undefined {
@@ -344,18 +367,10 @@ describe("dashboard scan", () => {
     }
     expect(scanResult.courses[0].resources.map((r) => r.isNew)).toEqual([true])
 
-    const messages = await dashboard.send({
-      command: COMMANDS.DASHBOARD_DOWNLOAD_COURSE,
-      link: courseLinks[0],
-    } as Message)
+    const download = await startDownloadOfFirstCourse(dashboard, COMMANDS.DASHBOARD_DOWNLOAD_COURSE)
+    const update = courseUpdateOf(await endDownload(dashboard, download))
 
-    expect(messages.find((message) => message.command === COMMANDS.DOWNLOAD)).toMatchObject({
-      diagnostics: { courseFormat: "weeks" },
-    })
-    const update = messages.find(
-      (message): message is DashboardUpdateCourseMessage =>
-        message.command === COMMANDS.DASHBOARD_UPDATE_COURSE
-    )
+    expect(download).toMatchObject({ diagnostics: { courseFormat: "weeks" } })
     expect(update?.course.link).toBe(courseLinks[0])
     expect(update?.course.resources.map((r) => r.isNew)).toEqual([false])
   })
@@ -363,16 +378,19 @@ describe("dashboard scan", () => {
   it("downloads only the new and updated files of a course and keeps the other updates", async () => {
     const dashboard = await openDashboardWithEveryKindOfUpdate()
 
-    const messages = await dashboard.send(downloadOfFirstCourse(COMMANDS.DASHBOARD_DOWNLOAD_NEW))
+    const download = await startDownloadOfFirstCourse(dashboard, COMMANDS.DASHBOARD_DOWNLOAD_NEW)
+    const messages = await endDownload(dashboard, download)
 
-    expect(commandsOf(messages)).toEqual(COMMANDS_OF_A_DOWNLOAD)
-    expect(downloadOf(messages)).toMatchObject({
+    expect(download).toMatchObject({
       id: `${COMMANDS.DASHBOARD_DOWNLOAD_NEW}_${courseLinks[0]}`,
       courseLink: courseLinks[0],
       courseName: "Course 1",
       options: { ...defaultExtensionOptions, detectFileUpdates: true },
+      seenAfterDownload: { includesActivities: true },
     })
-    expect(downloadOf(messages)?.resources.map((r) => r.href)).toEqual([NEW_FILE, UPDATED_FILE])
+    expect(download.resources.map((r) => r.href)).toEqual([NEW_FILE, UPDATED_FILE])
+    expect(download.seenAfterDownload?.listedResources.map((r) => r.href)).toEqual(FILES_OF_COURSE)
+    expect(commandsOf(messages)).toEqual(COMMANDS_AFTER_A_DOWNLOAD)
     expect(announcedHrefs(courseUpdateOf(messages))).toEqual([REAPPEARED_FILE])
     expect(dashboard.storedCourseData(courseLinks[0])).toMatchObject({
       seenResources: FILES_OF_COURSE,
@@ -387,16 +405,17 @@ describe("dashboard scan", () => {
   it("downloads every file of a course and keeps no update", async () => {
     const dashboard = await openDashboardWithEveryKindOfUpdate()
 
-    const messages = await dashboard.send(downloadOfFirstCourse(COMMANDS.DASHBOARD_DOWNLOAD_COURSE))
+    const download = await startDownloadOfFirstCourse(dashboard, COMMANDS.DASHBOARD_DOWNLOAD_COURSE)
+    const messages = await endDownload(dashboard, download)
 
-    expect(commandsOf(messages)).toEqual(COMMANDS_OF_A_DOWNLOAD)
-    expect(downloadOf(messages)).toMatchObject({
+    expect(download).toMatchObject({
       id: `${COMMANDS.DASHBOARD_DOWNLOAD_COURSE}_${courseLinks[0]}`,
       courseLink: courseLinks[0],
       courseName: "Course 1",
       options: { ...defaultExtensionOptions, detectFileUpdates: true },
     })
-    expect(downloadOf(messages)?.resources.map((r) => r.href)).toEqual(FILES_OF_COURSE)
+    expect(download.resources.map((r) => r.href)).toEqual(FILES_OF_COURSE)
+    expect(commandsOf(messages)).toEqual(COMMANDS_AFTER_A_DOWNLOAD)
     expect(announcedHrefs(courseUpdateOf(messages))).toEqual([])
     const storedCourseData = dashboard.storedCourseData(courseLinks[0])
     expect(storedCourseData).toMatchObject({
@@ -409,11 +428,62 @@ describe("dashboard scan", () => {
     expect(storedCourseData.reappearedResources).toBeUndefined()
   })
 
-  it("marks the files as seen without waiting for the result of the download", async () => {
+  it("marks nothing as seen before the download has ended", async () => {
     const dashboard = await openDashboardWithEveryKindOfUpdate()
 
-    await dashboard.send(downloadOfFirstCourse(COMMANDS.DASHBOARD_DOWNLOAD_NEW))
+    await startDownloadOfFirstCourse(dashboard, COMMANDS.DASHBOARD_DOWNLOAD_COURSE)
 
-    expect(dashboard.storedCourseData(courseLinks[0]).newResources).toEqual([])
+    expect(dashboard.storedCourseData(courseLinks[0])).toMatchObject({
+      newResources: [NEW_FILE],
+      reappearedResources: [REAPPEARED_FILE],
+      newActivities: [NEW_ACTIVITY],
+      lastModifiedHeaders: { [UPDATED_FILE]: DATE_AT_LAST_VISIT },
+    })
+  })
+
+  it("keeps announcing the files of a course download that were not saved", async () => {
+    const dashboard = await openDashboardWithEveryKindOfUpdate()
+
+    const download = await startDownloadOfFirstCourse(dashboard, COMMANDS.DASHBOARD_DOWNLOAD_COURSE)
+    const messages = await endDownload(dashboard, download, [SEEN_FILE, UPDATED_FILE])
+
+    expect(announcedHrefs(courseUpdateOf(messages))).toEqual([NEW_FILE, REAPPEARED_FILE])
+    expect(dashboard.storedCourseData(courseLinks[0])).toMatchObject({
+      newResources: [NEW_FILE],
+      reappearedResources: [REAPPEARED_FILE],
+      seenActivities: [NEW_ACTIVITY],
+      newActivities: [],
+      lastModifiedHeaders: { [UPDATED_FILE]: DATE_NOW },
+    })
+  })
+
+  it("keeps announcing everything, activities too, when no file of a download was saved", async () => {
+    const dashboard = await openDashboardWithEveryKindOfUpdate()
+
+    const download = await startDownloadOfFirstCourse(dashboard, COMMANDS.DASHBOARD_DOWNLOAD_NEW)
+    const messages = await endDownload(dashboard, download, [])
+
+    expect(announcedHrefs(courseUpdateOf(messages))).toEqual([
+      NEW_FILE,
+      UPDATED_FILE,
+      REAPPEARED_FILE,
+      NEW_ACTIVITY,
+    ])
+    expect(dashboard.storedCourseData(courseLinks[0])).toMatchObject({
+      newResources: [NEW_FILE],
+      newActivities: [NEW_ACTIVITY],
+      lastModifiedHeaders: { [UPDATED_FILE]: DATE_AT_LAST_VISIT },
+    })
+  })
+
+  it("ignores the end of a download of a course that the dashboard does not show", async () => {
+    const dashboard = await openDashboardWithEveryKindOfUpdate()
+
+    const messages = await dashboard.send({
+      command: COMMANDS.DOWNLOAD_MARKED_AS_SEEN,
+      pageLink: courseLink(99),
+    } as Message)
+
+    expect(messages).toEqual([])
   })
 })

@@ -43,6 +43,7 @@ import {
   toPlainFilePath,
 } from "./fileNames"
 import { keepAliveDuringDownloads } from "./keepAlive"
+import { markSavedResourcesAsSeen } from "./seenAfterDownload"
 import { sendLog, sendDownloadData } from "./tracker"
 import logger from "@shared/logger"
 import { isLoginPage } from "@shared/loginPage"
@@ -134,7 +135,13 @@ export function getWrongContentReason(
 interface RunningDownload {
   url: string
   name: string
+  resourceHref: string
 }
+
+/** Called once when a download has ended, with the resources of which every file was saved. */
+export type DownloadEndListener = (savedResources: Resource[]) => Promise<void>
+
+const NO_OPEN_FILES = 0
 
 const HTTP_REASON_PREFIX = "HTTP "
 const HTTP_STATUS = {
@@ -258,7 +265,7 @@ export class Downloader {
   resources: Resource[]
   options: ExtensionOptions
 
-  private sentData: boolean
+  private hasEnded: boolean
   private isCancelled: boolean
   private fileCount: number
   private byteCount: number
@@ -272,6 +279,8 @@ export class Downloader {
   private finished: number[]
   // Moodle answered a request for a file with its login page
   private loginRequired: boolean
+  // The files of each resource that are not saved yet. A failed or cancelled file stays open.
+  private openFilesByResourceHref: Map<string, number>
 
   private prepLimit: LimitFunction
   private downloadLimit: LimitFunction
@@ -283,7 +292,8 @@ export class Downloader {
     courseShortcut: string,
     resources: Resource[],
     options: ExtensionOptions,
-    private readonly diagnostics: MoodleDiagnostics = {}
+    private readonly diagnostics: MoodleDiagnostics = {},
+    private readonly onEnd: DownloadEndListener = async () => {}
   ) {
     this.id = id
     this.courseLink = courseLink
@@ -292,7 +302,7 @@ export class Downloader {
     this.resources = resources
     this.options = options
 
-    this.sentData = false
+    this.hasEnded = false
     this.isCancelled = false
     this.fileCount = 0
     this.byteCount = 0
@@ -304,6 +314,7 @@ export class Downloader {
     this.inProgress = new Map()
     this.finished = []
     this.loginRequired = false
+    this.openFilesByResourceHref = new Map()
 
     this.prepLimit = pLimit(this.options.maxConcurrentDownloads)
     this.downloadLimit = pLimit(this.options.maxConcurrentDownloads)
@@ -363,6 +374,7 @@ export class Downloader {
 
     this.byteCount += details.fileSize ?? 0
     this.finished.push(id)
+    this.addOpenFiles(file.resourceHref, -1)
 
     await this.onUpdate()
   }
@@ -455,11 +467,25 @@ export class Downloader {
   }
 
   private async start() {
+    for (const r of this.resources) {
+      this.addOpenFiles(r.href, 1)
+    }
     this.addFiles(this.resources.length)
 
     for (const r of this.resources) {
       this.prepLimit(() => this.prepare(r))
     }
+  }
+
+  private addOpenFiles(resourceHref: string, n: number) {
+    const openFiles = this.openFilesByResourceHref.get(resourceHref) ?? NO_OPEN_FILES
+    this.openFilesByResourceHref.set(resourceHref, openFiles + n)
+  }
+
+  private getSavedResources(): Resource[] {
+    return this.resources.filter(
+      (resource) => this.openFilesByResourceHref.get(resource.href) === NO_OPEN_FILES
+    )
   }
 
   private async prepare(r: Resource) {
@@ -483,7 +509,7 @@ export class Downloader {
           break
         default:
           // Not a downloadable resource
-          await this.removeFiles(1)
+          await this.skipFile(r)
           break
       }
     } catch (err) {
@@ -500,12 +526,19 @@ export class Downloader {
 
   // Replaces one expected file (e.g. a folder) by the n files it turned out to consist of.
   // Done in one step, because removing the one file first can make the download look finished.
-  private async replaceFile(n: number) {
+  private async replaceFile(resource: Resource, n: number) {
     this.removeCount += 1
     this.addCount += n
     this.fileCount += n - 1
+    this.addOpenFiles(resource.href, n - 1)
 
     await this.onUpdate()
+  }
+
+  // There is nothing to save for the resource, which is not a failure
+  private async skipFile(resource: Resource) {
+    this.addOpenFiles(resource.href, -1)
+    await this.removeFiles(1)
   }
 
   private async removeFiles(n: number) {
@@ -522,33 +555,47 @@ export class Downloader {
   }
 
   private async onUpdate(failure?: DownloadFailure) {
-    if (this.isDone() && !this.sentData) {
-      this.sentData = true
-      const fileCount = this.fileCount
-      sendDownloadData({
-        fileCount,
-        byteCount: this.byteCount,
-        errorCount: this.errorCount,
-        interruptCount: this.interruptCount,
-        addCount: this.addCount,
-        removeCount: this.removeCount,
-        interruptReasons: { ...this.interruptReasons },
-      })
-      try {
-        const { totalDownloadedFiles } = (await chrome.storage.local.get(
-          "totalDownloadedFiles"
-        )) as ExtensionStorage
-        await chrome.storage.local.set({
-          totalDownloadedFiles: (totalDownloadedFiles ?? 0) + fileCount,
-        } satisfies Partial<ExtensionStorage>)
-      } catch (err) {
-        // The popup must learn about the end of the download even if the statistics fail
-        logger.error(err)
-      }
+    if (this.isDone() && !this.hasEnded) {
+      this.hasEnded = true
+      await this.storeStatistics()
+      await this.reportEnd()
     }
 
     this.unregisterWhenDone()
     this.sendProgress(failure)
+  }
+
+  private async storeStatistics() {
+    const fileCount = this.fileCount
+    sendDownloadData({
+      fileCount,
+      byteCount: this.byteCount,
+      errorCount: this.errorCount,
+      interruptCount: this.interruptCount,
+      addCount: this.addCount,
+      removeCount: this.removeCount,
+      interruptReasons: { ...this.interruptReasons },
+    })
+    try {
+      const { totalDownloadedFiles } = (await chrome.storage.local.get(
+        "totalDownloadedFiles"
+      )) as ExtensionStorage
+      await chrome.storage.local.set({
+        totalDownloadedFiles: (totalDownloadedFiles ?? 0) + fileCount,
+      } satisfies Partial<ExtensionStorage>)
+    } catch (err) {
+      // The popup must learn about the end of the download even if the statistics fail
+      logger.error(err)
+    }
+  }
+
+  // Before the popup learns about the end, so that the page is up to date when the popup shows it
+  private async reportEnd() {
+    try {
+      await this.onEnd(this.getSavedResources())
+    } catch (err) {
+      logger.error(err)
+    }
   }
 
   // A download can end before the browser saves anything, e.g. when every link is missing.
@@ -614,7 +661,7 @@ export class Downloader {
             return
           }
           logger.debug(`Started download with id ${id} ${filePath}`)
-          await this.onDownloadStart(id, { url: href, name })
+          await this.onDownloadStart(id, { url: href, name, resourceHref: resource.href })
         } catch (err) {
           await this.onFailure(err, href, name, filePath)
         }
@@ -737,7 +784,7 @@ export class Downloader {
 
     if (file === undefined) {
       // A link to a web page and not a file
-      await this.removeFiles(1)
+      await this.skipFile(resource)
       return
     }
 
@@ -937,7 +984,7 @@ export class Downloader {
       )
 
       // The folder itself is replaced by its files. An empty folder is just removed.
-      await this.replaceFile(fileNodes.length)
+      await this.replaceFile(resource, fileNodes.length)
 
       for (const fileNode of Array.from(fileNodes)) {
         // Each file is counted on its own from here on
@@ -991,7 +1038,7 @@ async function onCancel({ courseLink }: CancelDownloadMessage) {
   }
 }
 
-async function onDownload(message: DownloadMessage) {
+async function onDownload(message: DownloadMessage, tabId?: number) {
   const { id, courseLink, courseName, courseShortcut, resources, options: userOptions } = message
   logger.debug(`Received download message with id ${id}`)
 
@@ -1012,7 +1059,8 @@ async function onDownload(message: DownloadMessage) {
     courseShortcut,
     resources,
     options,
-    message.diagnostics
+    message.diagnostics,
+    (savedResources) => markSavedResourcesAsSeen(message, savedResources, tabId)
   )
   downloaders[downloader.id] = downloader
   keepAliveDuringDownloads(hasDownloaders, isOwnDownload)
@@ -1054,14 +1102,14 @@ chrome.downloads.onChanged.addListener(async (downloadDelta) => {
   }
 })
 
-chrome.runtime.onMessage.addListener(async (message: Message) => {
+chrome.runtime.onMessage.addListener(async (message: Message, sender) => {
   const { command } = message
   switch (command) {
     case COMMANDS.CANCEL_DOWNLOAD:
       await onCancel(message as CancelDownloadMessage)
       break
     case COMMANDS.DOWNLOAD:
-      await onDownload(message as DownloadMessage)
+      await onDownload(message as DownloadMessage, sender?.tab?.id)
       break
     default:
       break
