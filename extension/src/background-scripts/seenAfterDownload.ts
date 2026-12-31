@@ -17,6 +17,9 @@ class SeenMarker implements DownloadObserver {
   // What is seen but not stored yet. It stays here when storing fails, for the next attempt.
   private unstoredResources: Resource[] = []
   private unstoredActivityHrefs: string[]
+  // A page that does not compare dates announces no update, so the revision that the request
+  // of a file found is stored only once the file is saved
+  private revisionsFoundWithoutComparing = new Map<string, string>()
   private storing: Promise<void> = Promise.resolve()
 
   constructor(
@@ -35,8 +38,13 @@ class SeenMarker implements DownloadObserver {
   // stored in between are compared with it
   onRevisionFound({ href }: Resource, lastModified: string) {
     if (!this.seenAfterDownload.detectFileUpdates) {
+      this.revisionsFoundWithoutComparing.set(href, lastModified)
       return
     }
+    this.storeFoundRevision(href, lastModified)
+  }
+
+  private storeFoundRevision(href: string, lastModified: string) {
     this.storing = this.storing.then(async () => {
       try {
         await storeFoundRevision(this.pageLink, href, lastModified)
@@ -47,6 +55,10 @@ class SeenMarker implements DownloadObserver {
   }
 
   onResourceSaved(resource: Resource) {
+    const revisionFoundWithoutComparing = this.revisionsFoundWithoutComparing.get(resource.href)
+    if (revisionFoundWithoutComparing !== undefined) {
+      this.storeFoundRevision(resource.href, revisionFoundWithoutComparing)
+    }
     this.unstoredResources.push(...this.getSeenResourcesOf(resource))
     this.storeUnstored()
   }

@@ -73,8 +73,6 @@ describe("CoursePage", () => {
       missingActivities: ["https://moodle.example.edu/mod/assign/view.php?id=1"],
       lastModifiedHeaders: {},
       unseenRevisions: {},
-      listedResources: [],
-      listedActivities: [],
     })
   })
 

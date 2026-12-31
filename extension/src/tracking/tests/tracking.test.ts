@@ -69,8 +69,6 @@ describe("applyTracking", () => {
       seenFileKeys: { "a.pdf": JSON.stringify(["file", "Week 1", null, "a.pdf"]) },
       newResources: [],
       unseenRevisions: {},
-      listedResources: ["a.pdf"],
-      listedActivities: ["quiz"],
       seenActivities: ["quiz"],
       newActivities: [],
       lastModifiedHeaders: { "a.pdf": "Mon" },
@@ -562,13 +560,10 @@ describe("trackSeenMarking", () => {
     newActivities: ["quiz", "forum"],
     lastModifiedHeaders: {},
     unseenRevisions: {},
-    listedResources: ["a.pdf", "b.pdf"],
-    listedActivities: ["quiz", "forum"],
   })
   const afterScanThatFound = (href: string) => ({
     ...history,
     newResources: [...history.newResources, href],
-    listedResources: [...history.listedResources!, href],
   })
 
   function mark(
@@ -633,8 +628,6 @@ describe("trackSeenMarking", () => {
       ...history,
       newResources: ["b.pdf"],
       newActivities: [],
-      listedResources: ["b.pdf"],
-      listedActivities: [],
     }
 
     const data = mark(
@@ -657,8 +650,8 @@ describe("trackSeenMarking", () => {
     expect(data.newResources).toEqual([])
   })
 
-  it("does not tell the number of updates of data without what the last scan listed", () => {
-    const { listedResources: _listedResources, ...storedByEarlierVersion } = history
+  it("does not tell the number of updates of data without the revisions that are to be seen", () => {
+    const { unseenRevisions: _unseenRevisions, ...storedByEarlierVersion } = history
 
     expect(countStoredUpdates(storedByEarlierVersion)).toBeUndefined()
     expect(countStoredUpdates(mark({}, storedByEarlierVersion))).toBeUndefined()
@@ -791,4 +784,62 @@ describe("the number of updates that is counted from the stored data", () => {
     const marked = trackSeenMarking(removed.data, { items: removed })
     expect(countStoredUpdates(trackScan(marked, scanOf([])).data)).toBe(0)
   })
+})
+
+describe("the size of the stored data", () => {
+  const COURSE_COUNT = 20
+  const FILES_PER_COURSE = 300
+  const ACTIVITIES_PER_COURSE = 50
+  const MAX_GROWTH = 1.03
+  const DATE = "Mon, 01 Jun 2026 08:00:00 GMT"
+  const moodle = "https://moodle.example.edu"
+
+  function listedBy(course: number, detectFileUpdates: boolean) {
+    const resources = Array.from({ length: FILES_PER_COURSE }, (_, file) =>
+      resource(`${moodle}/mod/resource/view.php?id=${course * 1000 + file}`, {
+        name: `Lecture notes ${file}.pdf`,
+        lastModified: detectFileUpdates ? DATE : undefined,
+      })
+    )
+    const activities = Array.from({ length: ACTIVITIES_PER_COURSE }, (_, index) =>
+      activity(`${moodle}/mod/assign/view.php?id=${course * 1000 + 500 + index}`)
+    )
+    return { resources, activities }
+  }
+
+  /** What the released version has stored for a course of which everything was seen. */
+  function storedByReleasedVersion(items: ReturnType<typeof listedBy>): CourseData {
+    const dated = items.resources.filter((r) => r.lastModified !== undefined)
+    return {
+      seenResources: items.resources.map((r) => r.href),
+      seenFileKeys: Object.fromEntries(
+        items.resources.map((r) => [r.href, JSON.stringify([r.type, r.section, null, r.name])])
+      ),
+      newResources: [],
+      seenActivities: items.activities.map((a) => a.href),
+      newActivities: [],
+      lastModifiedHeaders: Object.fromEntries(dated.map((r) => [r.href, r.lastModified])),
+    }
+  }
+
+  it.each([{ detectFileUpdates: false }, { detectFileUpdates: true }])(
+    "stays close to that of the released version after a scan, detecting updates: $detectFileUpdates",
+    ({ detectFileUpdates }) => {
+      const before: Record<string, CourseData> = {}
+      const after: Record<string, CourseData> = {}
+      for (let course = 1; course <= COURSE_COUNT; course++) {
+        const items = listedBy(course, detectFileUpdates)
+        const link = `${moodle}/course/view.php?id=${course}`
+        before[link] = storedByReleasedVersion(items)
+        after[link] = trackScan(before[link], {
+          items,
+          hrefsWithUnknownDate: [],
+          detectFileUpdates,
+        }).data
+      }
+
+      const sizeBefore = JSON.stringify(before).length
+      expect(JSON.stringify(after).length).toBeLessThan(sizeBefore * MAX_GROWTH)
+    }
+  )
 })

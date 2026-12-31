@@ -61,8 +61,6 @@ function unseen(resources: Resource[], activities: Activity[] = [forum]): Course
     seenActivities: [],
     newActivities: activities.map((activity) => activity.href),
     unseenRevisions: {},
-    listedResources: resources.map((resource) => resource.href),
-    listedActivities: activities.map((activity) => activity.href),
   }
 }
 
@@ -568,7 +566,7 @@ describe("the update count of a course after a download", () => {
   })
 
   it("keeps the number of a course whose stored data does not tell what is still to be seen", async () => {
-    const { listedResources: _listedResources, ...storedByEarlierVersion } = unseen([first])
+    const { unseenRevisions: _unseenRevisions, ...storedByEarlierVersion } = unseen([first])
     await startBackground({ [COURSE_LINK]: storedByEarlierVersion }, counts)
     await startDownload({ listed: [first] }, 1)
 
@@ -600,7 +598,6 @@ describe("the revisions of a file that scans and downloads find on Moodle", () =
     ...unseen([], []),
     seenResources: [notes.href],
     lastModifiedHeaders: { [notes.href]: lastModified },
-    listedResources: [notes.href],
   })
   const neverSeen = unseen([], [])
   const seenBeforeItWentMissing: CourseData = {
@@ -743,6 +740,58 @@ describe("the revisions of a file that scans and downloads find on Moodle", () =
 
     expect(storedCourse().lastModifiedHeaders).toEqual({ [notes.href]: MONDAY })
     expect(updateCount()).toBe(1)
+  })
+
+  /** What the page stores when it is read while the dates of files are not compared. */
+  function scanWithoutDates(resources: Resource[]) {
+    return storeScan(COURSE_LINK, {
+      items: { resources, activities: [] },
+      hrefsWithUnknownDate: [],
+      detectFileUpdates: false,
+    })
+  }
+
+  async function downloadWithoutDates(setup: DownloadSetup) {
+    const message = downloadMessage({ ...setup, activities: [] })
+    const seenAfterDownload = { ...message.seenAfterDownload!, detectFileUpdates: false }
+    await browser.sendFromPage({ ...message, seenAfterDownload })
+    await vi.waitFor(() => expect(browser.downloads).toHaveLength(1))
+    await settle()
+  }
+
+  it("has seen the revision that was saved while the dates of files were not compared", async () => {
+    await startBackground({ [COURSE_LINK]: seenOn(MONDAY) }, counted)
+    await scanFinds(MONDAY)
+    await scanWithoutDates([notes])
+    moodleHas(TUESDAY)
+    await downloadWithoutDates({ listed: [notes] })
+
+    await finish(1)
+
+    expect(storedCourse().lastModifiedHeaders).toEqual({ [notes.href]: TUESDAY })
+    expect((await scanFinds(TUESDAY)).resources[0].isUpdated).toBe(false)
+    expect(updateCount()).toBe(0)
+  })
+
+  it("does not announce a file of a ZIP file that was saved while the dates were not compared", async () => {
+    const inFolder = { ...notes, folderArchiveURL: FOLDER_ARCHIVE }
+    const archive: FolderResource = { ...folderResource({ href: FOLDER_ARCHIVE }), isInline: true }
+    const scanOfFolderFinds = (lastModified: string) =>
+      storeScan(COURSE_LINK, {
+        items: { resources: [{ ...inFolder, lastModified }], activities: [] },
+        hrefsWithUnknownDate: [],
+        detectFileUpdates: true,
+      })
+    await startBackground({ [COURSE_LINK]: seenOn(MONDAY) }, counted)
+    await scanOfFolderFinds(MONDAY)
+    await scanWithoutDates([inFolder])
+    await downloadWithoutDates({ listed: [inFolder], downloaded: [archive] })
+
+    await finish(1)
+
+    expect((await scanOfFolderFinds(TUESDAY)).resources[0].isUpdated).toBe(false)
+    expect(storedCourse().lastModifiedHeaders).toEqual({ [notes.href]: TUESDAY })
+    expect(updateCount()).toBe(0)
   })
 
   it("leaves the revisions alone for a page that does not compare the dates of its files", async () => {

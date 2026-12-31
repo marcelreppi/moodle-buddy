@@ -128,8 +128,6 @@ export function applyTracking<R extends Resource>(
     reappearedActivities: getNonEmptyHrefs(reappearedActivityHrefs),
     lastModifiedHeaders,
     unseenRevisions,
-    listedResources: resources.map((r) => r.href),
-    listedActivities: activities.map((a) => a.href),
   }
 
   return { resources, activities, data }
@@ -139,6 +137,9 @@ export function applyTracking<R extends Resource>(
  * Marks resources as seen in the revision they are given in: the downloaded ones, or without
  * them every resource that the page lists. A resource of which nothing is to be seen is left
  * as it is, so that a download that ends late does not bring back an earlier revision.
+ *
+ * A downloaded resource without a date loses the date it was seen with, because nothing tells
+ * which revision was saved. The next scan takes the date it finds for the one that was seen.
  */
 export function markResourcesAsSeen(
   stored: CourseData,
@@ -146,6 +147,7 @@ export function markResourcesAsSeen(
   downloadedResources?: Resource[]
 ): CourseData {
   const seenHrefs = new Set(stored.seenResources)
+  const knownHrefs = new Set([...stored.seenResources, ...stored.newResources])
   const reappearedHrefs = new Set(stored.reappearedResources)
   const reuploadedHrefs = new Set(stored.reuploadedResources)
   const unseenRevisions = { ...stored.unseenRevisions }
@@ -157,7 +159,8 @@ export function markResourcesAsSeen(
       reappearedHrefs.has(href) ||
       reuploadedHrefs.has(href) ||
       href in unseenRevisions
-    if (!hasSomethingToBeSeen) {
+    const isSavedWithoutDate = downloadedResources !== undefined && lastModified === undefined
+    if (!hasSomethingToBeSeen && !isSavedWithoutDate) {
       continue
     }
 
@@ -182,8 +185,13 @@ export function markResourcesAsSeen(
       currentResources.filter((r) => seenHrefs.has(r.href))
     ),
     reuploadedResources: getNonEmptyHrefs([...reuploadedHrefs]),
-    seenResources: [...seenHrefs],
-    // The stored list and not the given one, which can be older than the last scan
+    // The stored lists tell what the last scan listed, and how often. The given list can be
+    // older than that scan.
+    seenResources: [
+      ...stored.seenResources,
+      ...stored.newResources.filter((href) => seenHrefs.has(href)),
+      ...[...seenHrefs].filter((href) => !knownHrefs.has(href)),
+    ],
     newResources: stored.newResources.filter((href) => !seenHrefs.has(href)),
     lastModifiedHeaders,
     unseenRevisions: stored.unseenRevisions && unseenRevisions,
@@ -294,11 +302,11 @@ export function trackFoundRevision(
   href: string,
   lastModified: string
 ): CourseData {
-  if (!stored.listedResources?.includes(href)) {
+  const isSeen = stored.seenResources.includes(href)
+  if (!isSeen && !stored.newResources.includes(href)) {
     return stored
   }
 
-  const isSeen = stored.seenResources.includes(href)
   const seenDate = stored.lastModifiedHeaders?.[href]
   if (isSeen && seenDate === undefined) {
     // The first date that is known of a seen file is taken for the one that was seen
@@ -353,18 +361,20 @@ export function showStoredUpdates<R extends Resource>(
 
 /**
  * Counts the updates among the items that the last scan of a page listed, one for every time
- * an item is listed. Returns nothing for data of a version that did not store what was listed.
+ * an item is listed: the seen and the new items are what was listed. Returns nothing for data
+ * of a version that did not store the revisions that are to be seen.
  */
 export function countStoredUpdates(stored: CourseData): number | undefined {
-  const { listedResources, listedActivities } = stored
-  if (listedResources === undefined || listedActivities === undefined) {
+  if (stored.unseenRevisions === undefined) {
     return undefined
   }
 
   const flags = getStoredUpdateFlags(stored)
   const updates = [
-    ...listedResources.map((href) => flags.ofResource(href)),
-    ...listedActivities.map((href) => flags.ofActivity(href)),
+    ...stored.seenResources.map((href) => flags.ofResource(href)),
+    ...stored.newResources.map((href) => flags.ofResource(href)),
+    ...stored.seenActivities.map((href) => flags.ofActivity(href)),
+    ...stored.newActivities.map((href) => flags.ofActivity(href)),
   ]
   return updates.filter(hasUpdate).length
 }

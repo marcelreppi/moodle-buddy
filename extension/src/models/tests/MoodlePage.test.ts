@@ -535,13 +535,13 @@ describe("MoodlePage", () => {
     }
 
     /** Answers the request for the date of a file, or fails it like the browser does. */
-    function stubDates(dates: Record<string, string | Error>) {
+    function stubDates(dates: Record<string, string | Error | undefined>) {
       vi.stubGlobal(
         "fetch",
         vi.fn(async (href: string) => {
           const date = dates[href]
           if (date instanceof Error) throw date
-          return { headers: new Headers({ "last-modified": date }) }
+          return { headers: new Headers(date === undefined ? {} : { "last-modified": date }) }
         })
       )
     }
@@ -586,6 +586,26 @@ describe("MoodlePage", () => {
       ])
 
       stubDates({ [notes]: tuesday, [paper]: blocked })
+      expect(await scan()).toEqual([
+        ["Notes", true, tuesday],
+        ["Paper", false, undefined],
+      ])
+    })
+
+    it("keeps announcing an updated file when Moodle answers without a date", async () => {
+      const storage = createMemoryPageStorage({ options })
+      const scan = async () => {
+        const page = createPage()
+        await page.scan(storage)
+        return page.resources.map((r) => [r.name, r.isUpdated, r.lastModified])
+      }
+      stubDates({ [notes]: monday, [paper]: blocked })
+      await scan()
+      stubDates({ [notes]: tuesday, [paper]: blocked })
+      await scan()
+
+      stubDates({ [notes]: undefined, [paper]: blocked })
+
       expect(await scan()).toEqual([
         ["Notes", true, tuesday],
         ["Paper", false, undefined],

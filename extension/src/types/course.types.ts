@@ -68,11 +68,9 @@ export interface CourseData {
   /**
    * The latest revision that was found on Moodle of files that were not seen in it. A file
    * that is not listed here was seen in the latest revision, or its date is not known.
+   * Missing in data that an earlier version stored.
    */
   unseenRevisions?: Record<string, string>
-  /** What the last scan listed. Missing in data that an earlier version stored. */
-  listedResources?: string[]
-  listedActivities?: string[]
 }
 
 export interface SectionOfModule {

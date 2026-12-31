@@ -127,7 +127,12 @@ abstract class MoodlePage {
       const headResponse = await fetch(href, {
         method: "HEAD",
       })
-      return headResponse.headers.get("last-modified") ?? undefined
+      const lastModified = headResponse.headers.get("last-modified") ?? undefined
+      if (lastModified === undefined) {
+        // Some sites tell the date of a file only when it is downloaded
+        this.unknownLastModified.add(href)
+      }
+      return lastModified
     } catch (error) {
       logger.debug(error, `Could not look up the date of ${href}`)
       this.unknownLastModified.add(href)
