@@ -3,6 +3,7 @@ import { MOODLE_ORIGIN } from "../support/site"
 import {
   DASHBOARD,
   MARINE_BIOLOGY_COURSE,
+  MARINE_BIOLOGY_COURSE_UPDATE,
   MARINE_BIOLOGY_DOWNLOADS,
   STATISTICS_COURSE,
   STATISTICS_COURSE_UPDATE,
@@ -12,6 +13,7 @@ const courseLink = (id: number) => `${MOODLE_ORIGIN}/course/view.php?id=${id}`
 
 const EXERCISE_SHEET_3 = "/mod/resource/view.php?id=1024"
 const EXERCISE_SHEET_3_FILE = "/pluginfile.php/6024/mod_resource/content/1/exercise-sheet-3.pdf"
+const LECTURE_2_SLIDES = "Lecture 2 slides"
 
 test("lists the courses of the dashboard on the first visit", async ({ extension, moodle }) => {
   const page = await extension.openMoodlePage(DASHBOARD)
@@ -260,6 +262,52 @@ test.describe("on a later visit", () => {
 
     await expect(statistics).toContainText("No new updates", { timeout: 8000 })
   })
+})
+
+test("explains the red dot of a course whose new file was downloaded while another file is back", async ({
+  extension,
+  moodle,
+}) => {
+  const coursePage = await extension.openMoodlePage(MARINE_BIOLOGY_COURSE)
+  const courseWithoutLecture = await coursePage.evaluate((name) => {
+    const copy = document.documentElement.cloneNode(true) as HTMLElement
+    const module = copy.querySelector(`[data-activityname="${name}"]`)?.closest("li.activity")
+    if (!module) throw new Error("Missing lecture in course fixture")
+    module.remove()
+    return copy.outerHTML
+  }, LECTURE_2_SLIDES)
+  await coursePage.close()
+  // The lecture is known, then gone, then back together with a new file and a new activity
+  await extension.watchDashboardCourses()
+  moodle.override(MARINE_BIOLOGY_COURSE, { body: courseWithoutLecture })
+  await extension.watchDashboardCourses()
+  moodle.override(MARINE_BIOLOGY_COURSE, { file: MARINE_BIOLOGY_COURSE_UPDATE })
+
+  const page = await extension.openMoodlePage(DASHBOARD)
+  const popup = await extension.openPopup(page)
+  await popup.waitForCourses()
+  const biology = popup.courseCard("Marine Biology 101")
+  await expect(biology).toContainText("1 new resource")
+  await expect(biology).toContainText("1 reappeared resource")
+  await expect(biology).toContainText("1 new activity")
+
+  await biology.getByRole("button", { name: "Download new resources" }).click()
+  await extension.expectDownloads(["Marine Biology 101/Lecture 3 slides.pdf"])
+
+  await expect(biology).not.toContainText("new resource")
+  await expect(biology).not.toContainText("new activity")
+  await expect(biology).toContainText("1 reappeared resource")
+  await expect(biology.locator("div.rounded-full.bg-mb-red")).toBeVisible()
+  await expect(biology.getByRole("button", { name: /Download/ })).toHaveCount(0)
+  await biology.getByText("Show details").click()
+  await expect(biology).toContainText(`${LECTURE_2_SLIDES} (File)`)
+  await expect.poll(() => extension.badgeText(page)).toBe("1")
+
+  // Icon buttons of a course with updates: download course, mark as seen, open course
+  await expect(biology.getByRole("button")).toHaveCount(3)
+  await biology.getByRole("button").nth(1).click()
+  await expect(biology).toContainText("No new updates")
+  await expect(biology.locator("div.rounded-full.bg-mb-red")).toHaveCount(0)
 })
 
 test("downloads a single course from its card", async ({ extension }) => {
