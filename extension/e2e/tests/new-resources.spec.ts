@@ -19,6 +19,9 @@ const SECTION_VIEW = MARINE_BIOLOGY_COURSE + "&section=1"
 const SECTION_FIXTURE = "section-5101.html"
 const COURSE_FIXTURE = "course-101.html"
 const EXERCISE_SHEET_3 = "/mod/resource/view.php?id=1024"
+const TIDE_TABLE = "/mod/url/view.php?id=1007"
+const TIDE_TABLE_NAME = "Tide table"
+const EXTERNAL_SIGN_IN_PAGE = "http://external.test/login"
 
 test("adding a personal file to the download folder leaves course tracking intact", async ({
   extension,
@@ -350,6 +353,40 @@ test("a new file that was saved before the download was cancelled counts as seen
   await expect(popup.page.getByText(/new\s+resource/)).toBeHidden()
   await expect.poll(() => extension.badgeText(page)).toBe("")
   expect(extension.downloadedFiles()).not.toContain("Statistics Basics/Formula sheet.pdf")
+})
+
+test("a new link that Moodle shows as a file stays new when it leads to a web page", async ({
+  extension,
+  moodle,
+}) => {
+  const firstVisit = await extension.openMoodlePage(MARINE_BIOLOGY_COURSE)
+  const courseWithoutTideTable = await firstVisit.evaluate((name) => {
+    const copy = document.documentElement.cloneNode(true) as HTMLElement
+    copy.querySelector(`[data-activityname="${name}"]`)?.closest("li.activity")?.remove()
+    return copy.outerHTML
+  }, TIDE_TABLE_NAME)
+  await firstVisit.close()
+  await extension.removeFromStorage("courseData")
+  moodle.override(MARINE_BIOLOGY_COURSE, { body: courseWithoutTideTable })
+  const page = await extension.openMoodlePage(MARINE_BIOLOGY_COURSE)
+  await expect
+    .poll(async () => (await extension.storage()).courseData?.[COURSE_KEY]?.seenResources.length)
+    .toBeGreaterThan(0)
+  // The link is added, and the site it leads to asks the student to sign in
+  moodle.override(MARINE_BIOLOGY_COURSE, { file: COURSE_FIXTURE })
+  moodle.override(TIDE_TABLE, { redirect: EXTERNAL_SIGN_IN_PAGE })
+  await extension.reload(page)
+  const popup = await extension.openPopup(page)
+  await popup.waitForScan()
+  await expect(popup.page.getByText(/Since last visit\s+1\s+new\s+resource/)).toBeVisible()
+
+  await popup.download()
+
+  await expect(popup.page.locator("summary")).toContainText("1 file couldn't be downloaded")
+  await expect(popup.page.getByText(/Since last visit\s+1\s+new\s+resource/)).toBeVisible()
+  const { courseData } = await extension.storage()
+  expect(courseData[COURSE_KEY].newResources).toEqual([MOODLE_ORIGIN + TIDE_TABLE])
+  expect(extension.downloadedFiles()).not.toContain(`${COURSE_FOLDER}/Tide table.pdf`)
 })
 
 test("new resources stay new until they are downloaded or marked as seen", async ({
