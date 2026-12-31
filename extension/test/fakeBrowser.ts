@@ -72,6 +72,7 @@ export function createFakeBrowser(storedValues: Record<string, unknown> = {}) {
   const downloads: BrowserDownload[] = []
   const detailsByDownloadId = new Map<number, object>()
   let isTabOpen = true
+  let isNextConnectionCut = false
 
   function read(keys?: string | string[] | null): Record<string, unknown> {
     if (keys === undefined || keys === null) {
@@ -115,7 +116,12 @@ export function createFakeBrowser(storedValues: Record<string, unknown> = {}) {
       }),
       connect({ name }: { name: string }): FakePort {
         const [client, server] = createPortPair(name)
-        queueMicrotask(() => void onConnect.emit(server))
+        if (isNextConnectionCut) {
+          isNextConnectionCut = false
+          queueMicrotask(() => server.disconnect())
+        } else {
+          queueMicrotask(() => void onConnect.emit(server))
+        }
         return client
       },
     },
@@ -155,6 +161,10 @@ export function createFakeBrowser(storedValues: Record<string, unknown> = {}) {
     },
     closeTab() {
       isTabOpen = false
+    },
+    /** Like the browser, which closes the connections of a page that it puts aside. */
+    cutNextConnection() {
+      isNextConnectionCut = true
     },
     /** Sends a message like the popup does to the page it belongs to. */
     sendFromPopup: (message: unknown) => onMessage.emit(structuredClone(message), {}),

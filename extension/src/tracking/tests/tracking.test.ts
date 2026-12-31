@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import { Activity, CourseData, Resource } from "types"
 import {
+  type SeenMarking,
   applyTracking,
   countUpdates,
   markActivitiesAsSeen,
@@ -527,7 +528,10 @@ describe("trackScan", () => {
   it("does not announce a file again that was marked as seen after the page was read", () => {
     const whenThePageWasRead = stored({ newResources: ["a.pdf"] })
     const items = { resources: [resource("a.pdf", { isNew: true })], activities: [] }
-    const markedMeanwhile = trackSeenMarking(whenThePageWasRead, { items }, updateDetection)
+    const markedMeanwhile = trackSeenMarking(whenThePageWasRead, {
+      items,
+      detectFileUpdates: true,
+    })
 
     const result = trackScan(markedMeanwhile.data, {
       items: { resources: [resource("a.pdf")], activities: [] },
@@ -554,74 +558,119 @@ describe("trackSeenMarking", () => {
     lastModifiedHeaders: { "a.pdf": "Mon", "b.pdf": "Mon" },
   })
 
-  it("marks everything when nothing is singled out", () => {
-    const result = trackSeenMarking(history, { items }, updateDetection)
+  function mark(
+    seen: Pick<SeenMarking, "seenResources" | "seenActivityHrefs">,
+    pageData = history
+  ) {
+    return trackSeenMarking(pageData, { ...seen, items, detectFileUpdates: true })
+  }
 
-    expect(countUpdates(result)).toBe(0)
-    expect(result.data).toMatchObject({ newResources: [], newActivities: [] })
+  it("marks everything when nothing is singled out", () => {
+    const { data, clearedUpdateCount } = mark({})
+
+    expect(clearedUpdateCount).toBe(4)
+    expect(data).toMatchObject({ newResources: [], newActivities: [] })
   })
 
   it("marks only the resources and activities that are given", () => {
-    const result = trackSeenMarking(
-      history,
-      { items, seenResources: [items.resources[0]], seenActivityHrefs: ["quiz"] },
-      updateDetection
-    )
+    const { data, clearedUpdateCount } = mark({
+      seenResources: [items.resources[0]],
+      seenActivityHrefs: ["quiz"],
+    })
 
-    expect(result.resources.map(({ isNew }) => isNew)).toEqual([false, true])
-    expect(result.activities.map(({ isNew }) => isNew)).toEqual([false, true])
-    expect(result.data).toMatchObject({ newResources: ["b.pdf"], newActivities: ["forum"] })
+    expect(clearedUpdateCount).toBe(2)
+    expect(data).toMatchObject({ newResources: ["b.pdf"], newActivities: ["forum"] })
   })
 
   it("marks nothing of a kind whose list is empty", () => {
-    const result = trackSeenMarking(
-      history,
-      { items, seenResources: [], seenActivityHrefs: [] },
-      updateDetection
-    )
+    const { data, clearedUpdateCount } = mark({ seenResources: [], seenActivityHrefs: [] })
 
-    expect(result.data).toEqual(history)
-    expect(countUpdates(result)).toBe(4)
+    expect(data).toEqual(history)
+    expect(clearedUpdateCount).toBe(0)
   })
 
   it("stores the date of the revision that was saved, not the one that was listed", () => {
     const savedRevision = { ...items.resources[0], lastModified: "Tue" }
 
-    const result = trackSeenMarking(
-      history,
-      { items, seenResources: [savedRevision], seenActivityHrefs: [] },
-      updateDetection
+    const { data } = mark({ seenResources: [savedRevision], seenActivityHrefs: [] })
+
+    expect(data.lastModifiedHeaders).toMatchObject({ "a.pdf": "Tue" })
+  })
+
+  it("marks a saved file that the page did not list when the download started", () => {
+    const unlisted = resource("c.pdf", { isNew: true, lastModified: "Mon" })
+    const foundMeanwhile = { ...history, newResources: [...history.newResources, "c.pdf"] }
+
+    const { data, clearedUpdateCount } = mark(
+      { seenResources: [unlisted], seenActivityHrefs: [] },
+      foundMeanwhile
     )
 
-    expect(result.data.lastModifiedHeaders).toMatchObject({ "a.pdf": "Tue" })
-    expect(result.resources[0]).toMatchObject({ isUpdated: false, lastModified: "Tue" })
+    expect(data.seenResources).toEqual(["c.pdf"])
+    expect(data.newResources).toEqual(["a.pdf", "b.pdf"])
+    expect(clearedUpdateCount).toBe(1)
+  })
+
+  it("does not count a file as cleared that another page had marked before", () => {
+    const seen = { seenResources: [items.resources[0]], seenActivityHrefs: [] }
+    const markedElsewhere = mark(seen)
+
+    expect(mark(seen, markedElsewhere.data).clearedUpdateCount).toBe(0)
   })
 
   it("keeps a file as new that a scan found after the download had read the page", () => {
     const foundMeanwhile = { ...history, newResources: [...history.newResources, "c.pdf"] }
 
-    const result = trackSeenMarking(
-      foundMeanwhile,
-      { items, seenResources: [items.resources[0]], seenActivityHrefs: [] },
-      updateDetection
+    const { data } = mark(
+      { seenResources: [items.resources[0]], seenActivityHrefs: [] },
+      foundMeanwhile
     )
 
-    expect(result.data.newResources).toEqual(["b.pdf", "c.pdf"])
+    expect(data.newResources).toEqual(["b.pdf", "c.pdf"])
   })
 
   it("keeps a mark that was stored after the download had read the page", () => {
-    const markedMeanwhile = trackSeenMarking(
-      history,
-      { items, seenResources: [items.resources[1]], seenActivityHrefs: [] },
-      updateDetection
+    const markedMeanwhile = mark({ seenResources: [items.resources[1]], seenActivityHrefs: [] })
+
+    const { data } = mark(
+      { seenResources: [items.resources[0]], seenActivityHrefs: [] },
+      markedMeanwhile.data
     )
 
-    const result = trackSeenMarking(
-      markedMeanwhile.data,
-      { items, seenResources: [items.resources[0]], seenActivityHrefs: [] },
-      updateDetection
-    )
+    expect(data.newResources).toEqual([])
+  })
+})
 
-    expect(result.data.newResources).toEqual([])
+describe("revisions of a file", () => {
+  const MONDAY = "Mon, 01 Jun 2026 08:00:00 GMT"
+  const TUESDAY = "Tue, 02 Jun 2026 08:00:00 GMT"
+  const seenOn = (lastModified: string) =>
+    stored({ seenResources: ["a.pdf"], lastModifiedHeaders: { "a.pdf": lastModified } })
+  const listedOn = (lastModified: string) => ({
+    resources: [resource("a.pdf", { lastModified })],
+    activities: [],
+  })
+
+  it("announces a file whose date is later than the one that was seen", () => {
+    const result = applyTracking(listedOn(TUESDAY), seenOn(MONDAY), updateDetection)
+
+    expect(result.resources[0].isUpdated).toBe(true)
+  })
+
+  it("does not announce a file of which a later revision was seen already", () => {
+    const result = applyTracking(listedOn(MONDAY), seenOn(TUESDAY), updateDetection)
+
+    expect(result.resources[0].isUpdated).toBe(false)
+  })
+
+  it("keeps the later revision when an earlier one is marked as seen afterwards", () => {
+    const { data } = trackSeenMarking(seenOn(TUESDAY), {
+      items: listedOn(MONDAY),
+      seenResources: listedOn(MONDAY).resources,
+      seenActivityHrefs: [],
+      detectFileUpdates: true,
+    })
+
+    expect(data.lastModifiedHeaders).toEqual({ "a.pdf": TUESDAY })
   })
 })

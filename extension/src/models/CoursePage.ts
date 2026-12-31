@@ -32,12 +32,12 @@ class CoursePage extends MoodlePage {
       // Deduplicate resources before saving, as injected tile fragments might be matched
       // multiple times across different fallback queries (e.g file vs pluginfile nodes)
       const uniqueResourcesMap = new Map<string, Resource>()
-      for (const resource of this.resources) {
+      for (const resource of this.foundResources) {
         if (!uniqueResourcesMap.has(resource.href)) {
           uniqueResourcesMap.set(resource.href, resource)
         }
       }
-      this.resources = Array.from(uniqueResourcesMap.values())
+      this.foundResources = Array.from(uniqueResourcesMap.values())
     }
   }
 

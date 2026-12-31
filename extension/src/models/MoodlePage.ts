@@ -5,10 +5,14 @@ import {
   FileResource,
   FolderResource,
   Resource,
-  SeenResource,
   SupportedPage,
 } from "types"
-import { type FileType, getFileTypeOfFileName, getFileTypeOfMoodleIcon } from "@shared/fileTypes"
+import {
+  FILE_TYPES,
+  type FileType,
+  getFileTypeOfFileName,
+  getFileTypeOfMoodleIcon,
+} from "@shared/fileTypes"
 import * as parser from "@shared/parser"
 import { getMoodleBaseURL, getURLRegex } from "@shared/regexHelpers"
 import logger from "@shared/logger"
@@ -20,7 +24,7 @@ import {
 } from "@shared/sectionNumbering"
 import { CourseSections } from "../course-context/courseContext"
 import { PageStorage, chromePageStorage } from "../tracking/pageStorage"
-import { SeenMarking, countUpdates } from "../tracking/tracking"
+import { SeenMarking, applyTracking, countUpdates } from "../tracking/tracking"
 
 const MODULE_SELECTOR = "li[id^='module-']"
 
@@ -47,8 +51,11 @@ abstract class MoodlePage {
   isCoursePage: boolean
   options: ExtensionOptions
 
+  /** What the last completed scan found. A running scan collects into the found lists. */
   resources: Resource[]
   activities: Activity[]
+  protected foundResources: Resource[] = []
+  private foundActivities: Activity[] = []
   protected sections = new CourseSections()
   sectionNumbering: SectionNumbering
 
@@ -142,20 +149,22 @@ abstract class MoodlePage {
     const section = this.getSectionName(node)
     const sectionIndex = this.getSectionIndex(section, node, href)
     const name = parser.parseFileNameFromNode(node)
+    const fileType = this.getFileTypeOfModule(node, name)
     const resource: FileResource = {
       href,
       name,
-      fileType: this.getFileTypeOfModule(node, name),
+      fileType,
+      ...(type === "url" && { linksToFile: fileType !== FILE_TYPES.MARKUP }),
       section,
       type,
       isNew: false,
       isUpdated: false,
-      resourceIndex: this.resources.length + 1,
+      resourceIndex: this.foundResources.length + 1,
       sectionIndex,
       lastModified: await this.getLastModifiedHeader(href),
     }
 
-    this.resources.push(resource)
+    this.foundResources.push(resource)
   }
 
   /** The ZIP file of a folder that contains the file and is to be saved in its place. */
@@ -204,7 +213,7 @@ abstract class MoodlePage {
       return
     }
 
-    const isAlreadyListed = this.resources.some((resource) => resource.href === href)
+    const isAlreadyListed = this.foundResources.some((resource) => resource.href === href)
     if (isAlreadyListed) {
       return
     }
@@ -225,12 +234,12 @@ abstract class MoodlePage {
       ...(folderArchiveURL !== undefined && { folderArchiveURL }),
       isNew: false,
       isUpdated: false,
-      resourceIndex: this.resources.length + 1,
+      resourceIndex: this.foundResources.length + 1,
       sectionIndex,
       lastModified: await this.getLastModifiedHeader(href),
     }
 
-    this.resources.push(resource)
+    this.foundResources.push(resource)
   }
 
   /**
@@ -272,12 +281,12 @@ abstract class MoodlePage {
       type: "folder",
       isNew: false,
       isUpdated: false,
-      resourceIndex: this.resources.length + 1,
+      resourceIndex: this.foundResources.length + 1,
       sectionIndex,
       lastModified: await this.getLastModifiedHeader(href),
     }
 
-    this.resources.push(resource)
+    this.foundResources.push(resource)
   }
 
   private async addFolder(node: HTMLElement) {
@@ -314,16 +323,16 @@ abstract class MoodlePage {
       isUpdated: false,
       type: "activity",
       activityType: parser.parseActivityTypeFromNode(node),
-      resourceIndex: this.activities.length + 1,
+      resourceIndex: this.foundActivities.length + 1,
       sectionIndex,
     }
 
-    this.activities.push(activity)
+    this.foundActivities.push(activity)
   }
 
   protected async detectResourcesAndActivities(options: ExtensionOptions): Promise<void> {
-    this.resources = []
-    this.activities = []
+    this.foundResources = []
+    this.foundActivities = []
     this.sections = new CourseSections()
     this.unknownLastModified = new Set()
     this.folderArchiveURLByModule.clear()
@@ -337,7 +346,7 @@ abstract class MoodlePage {
     await this.addItemsOfPage(this.mainHTML)
 
     logger.debug(
-      { resourceCount: this.resources.length, activityCount: this.activities.length },
+      { resourceCount: this.foundResources.length, activityCount: this.foundActivities.length },
       "Resource and activity detection finished"
     )
   }
@@ -448,7 +457,7 @@ abstract class MoodlePage {
     await this.afterDetection(storage)
 
     const { resources, activities } = await storage.trackScan(this.link, {
-      items: { resources: this.resources, activities: this.activities },
+      items: { resources: this.foundResources, activities: this.foundActivities },
       hrefsWithUnknownDate: [...this.unknownLastModified],
       detectFileUpdates: this.options.detectFileUpdates,
     })
@@ -456,13 +465,17 @@ abstract class MoodlePage {
     this.activities = activities
   }
 
-  private async storeAsSeen(marking: Omit<SeenMarking, "items">, storage: PageStorage) {
+  private async storeAsSeen(
+    marking: Pick<SeenMarking, "seenResources" | "seenActivityHrefs">,
+    storage: PageStorage
+  ) {
+    const { detectFileUpdates } = this.options
     const items = { resources: this.resources, activities: this.activities }
-    const result = await storage.markAsSeen(this.link, { ...marking, items })
-    if (!result) {
+    const data = await storage.markAsSeen(this.link, { ...marking, items, detectFileUpdates })
+    if (!data) {
       throw new Error(`No stored data for ${this.link}`)
     }
-    return result.data
+    return data
   }
 
   async updateStoredResources(
@@ -478,29 +491,15 @@ abstract class MoodlePage {
   }
 
   /**
-   * Takes over what a download has stored as seen. Moodle is not asked again: it would not
-   * tell the date of a file while the student is logged out.
+   * Shows the scanned items as they are announced by what is stored now, e.g. once a download
+   * has marked what it saved. Nothing is stored and Moodle is not asked again.
    */
-  async showSeenAfterDownload(
-    seenResources: SeenResource[],
-    storage: PageStorage = chromePageStorage
-  ): Promise<void> {
-    const seenResourcesByHref = new Map(seenResources.map((resource) => [resource.href, resource]))
-    const resources = this.resources.map((resource) => {
-      const seenResource = seenResourcesByHref.get(resource.href)
-      if (seenResource === undefined) {
-        return resource
-      }
-      return { ...resource, lastModified: seenResource.lastModified }
-    })
-
-    const tracked = await storage.trackScan(this.link, {
-      items: { resources, activities: this.activities },
-      hrefsWithUnknownDate: [],
-      detectFileUpdates: this.options.detectFileUpdates,
-    })
-    this.resources = tracked.resources
-    this.activities = tracked.activities
+  async showStoredTracking(storage: PageStorage = chromePageStorage): Promise<void> {
+    const stored = await storage.getPageData(this.link)
+    const items = { resources: this.resources, activities: this.activities }
+    const { resources, activities } = applyTracking(items, stored, this.options)
+    this.resources = resources
+    this.activities = activities
   }
 
   getNumberOfUpdates(): number {

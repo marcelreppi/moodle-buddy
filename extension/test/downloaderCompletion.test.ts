@@ -487,7 +487,7 @@ describe("Downloader completion", () => {
     })
 
     it("reports a link to a web page, for which there is nothing to save", async () => {
-      const link = urlResource()
+      const link = urlResource({ linksToFile: false })
       mockFetch({ [link.href]: { url: "https://example.org/article" } })
       const { savedHrefs } = startObservedDownload([link])
 

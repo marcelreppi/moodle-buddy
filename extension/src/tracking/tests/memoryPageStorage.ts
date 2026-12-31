@@ -44,9 +44,9 @@ export function createMemoryPageStorage({
       const stored = this.courseData[link]
       if (!stored) return undefined
 
-      const result = trackSeenMarking(stored, marking, options)
-      this.courseData[link] = result.data
-      return result
+      const { data } = trackSeenMarking(stored, marking)
+      this.courseData[link] = data
+      return data
     },
     async getCourseContext(courseLink) {
       return this.courseContext[courseLink]

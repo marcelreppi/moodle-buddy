@@ -49,7 +49,7 @@ import { activeTab, sendToActiveTab } from "../state"
 import logger from "@shared/logger"
 import { COMMANDS } from "@shared/constants"
 import { isFromOtherTab } from "../messageSender"
-import { createDownloadEndTracker } from "../downloadEnd"
+import { createDownloadEndTracker, isDashboardDownload } from "../downloadEnd"
 import { countUpdates } from "../../tracking/tracking"
 
 const COMPLETED_DOWNLOAD_DISPLAY_MS = 2000
@@ -72,11 +72,17 @@ function isLoginRequired(course: DashboardCourseData): boolean {
   return coursesRequiringLogin.has(course.link)
 }
 
-const downloadEnd = createDownloadEndTracker()
-
-function showCourseAgain(courseLink: string) {
-  downloadEnd.forget(courseLink)
+// Without the updated course the page is asked for all courses as they are now
+const downloadEnd = createDownloadEndTracker((courseLink, isCourseUpdated) => {
   Object.assign(downloadState, { [courseLink]: undefined })
+  if (!isCourseUpdated) {
+    sendToActiveTab({ command: COMMANDS.INIT_SCAN } satisfies Message)
+  }
+})
+
+function isDownloadOfShownCourse({ id, courseLink }: DownloadProgressMessage): boolean {
+  const isCourseShown = courses.value?.some(({ link }) => link === courseLink) ?? false
+  return isCourseShown && isDashboardDownload(id, courseLink)
 }
 
 function rememberFailures(progress: DownloadProgressMessage) {
@@ -205,17 +211,14 @@ chrome.runtime.onMessage.addListener(async (message: Message, sender) => {
   }
 
   if (command === COMMANDS.DOWNLOAD_PROGRESS) {
-    const downloadProgressMessage = message as DownloadProgressMessage
-    rememberFailures(downloadProgressMessage)
-    downloadState[downloadProgressMessage.courseLink] = downloadProgressMessage
+    const progress = message as DownloadProgressMessage
+    if (isDownloadOfShownCourse(progress)) {
+      rememberFailures(progress)
+      downloadState[progress.courseLink] = progress
 
-    if (downloadProgressMessage.isDone) {
-      const { courseLink } = downloadProgressMessage
-      setTimeout(() => {
-        if (downloadEnd.endWasShown(courseLink)) {
-          showCourseAgain(courseLink)
-        }
-      }, COMPLETED_DOWNLOAD_DISPLAY_MS)
+      if (progress.isDone) {
+        downloadEnd.downloadHasEnded(progress.courseLink)
+      }
     }
   }
 
@@ -232,8 +235,8 @@ chrome.runtime.onMessage.addListener(async (message: Message, sender) => {
       courses.value.splice(courseIndex, 1, course)
     }
 
-    if (isAfterDownload && downloadEnd.courseWasUpdated(course.link)) {
-      showCourseAgain(course.link)
+    if (isAfterDownload) {
+      downloadEnd.courseWasUpdated(course.link)
     }
   }
 })

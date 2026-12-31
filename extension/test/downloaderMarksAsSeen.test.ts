@@ -28,6 +28,7 @@ const OTHER_COURSE_LINK = `${MOODLE}/course/view.php?id=2`
 const DOWNLOAD_ID = "download-of-course"
 const MONDAY = "Mon, 01 Jun 2026 08:00:00 GMT"
 const TUESDAY = "Tue, 02 Jun 2026 08:00:00 GMT"
+const STORAGE_FAILURE = "QUOTA_BYTES quota exceeded"
 const FOLDER_ARCHIVE = `${MOODLE}/mod/folder/download_folder.php?id=20`
 
 function newFile(name: string, overrides: Partial<FileResource> = {}): FileResource {
@@ -63,6 +64,8 @@ function unseen(resources: Resource[], activities: Activity[] = [forum]): Course
 }
 
 let browser: FakeBrowser
+let storeScan: typeof import("../src/background-scripts/trackingStore").storeScan
+let storeSeenMarking: typeof import("../src/background-scripts/trackingStore").storeSeenMarking
 
 async function startBackground(courseData: Record<string, CourseData>, stored = {}) {
   vi.resetModules()
@@ -70,6 +73,8 @@ async function startBackground(courseData: Record<string, CourseData>, stored = 
   vi.stubGlobal("chrome", browser.chrome)
   vi.stubGlobal("fetch", vi.fn())
   await import("../src/background-scripts/downloader")
+  // What a scan or a marking of another tab stores in the meantime
+  ;({ storeScan, storeSeenMarking } = await import("../src/background-scripts/trackingStore"))
 }
 
 interface DownloadSetup {
@@ -96,6 +101,7 @@ function downloadMessage({
     seenAfterDownload: {
       items: { resources: listed, activities },
       seenActivityHrefs: marksActivities ? activities.map((activity) => activity.href) : [],
+      detectFileUpdates: true,
     },
   }
 }
@@ -113,6 +119,19 @@ function storedCourse(link = COURSE_LINK): CourseData {
 function lastProgress(): DownloadProgressMessage | undefined {
   const progress = browser.sent.filter((m) => m.command === COMMANDS.DOWNLOAD_PROGRESS)
   return progress[progress.length - 1]
+}
+
+function failNextWriteOfTrackingData() {
+  const { set } = browser.chrome.storage.local
+  const write = set.getMockImplementation()
+  let hasFailed = false
+  set.mockImplementation(async (items) => {
+    if (!hasFailed && "courseData" in items) {
+      hasFailed = true
+      throw new Error(STORAGE_FAILURE)
+    }
+    await write?.(items)
+  })
 }
 
 async function expectEnd(expected: { completed: number; errors: number }) {
@@ -136,6 +155,16 @@ describe("what a download marks as seen", () => {
       seenResources: [first.href],
       newResources: [second.href],
     })
+  })
+
+  it("marks a saved file that the page did not list when the download started", async () => {
+    await startBackground({ [COURSE_LINK]: unseen([first], []) })
+    await startDownload({ listed: [], downloaded: [first], activities: [] }, 1)
+
+    await browser.completeDownload(1)
+
+    await expectEnd({ completed: 1, errors: 0 })
+    expect(storedCourse()).toMatchObject({ seenResources: [first.href], newResources: [] })
   })
 
   it("keeps a file as new whose download was interrupted", async () => {
@@ -202,7 +231,7 @@ describe("what a download marks as seen", () => {
   })
 
   it("keeps a link as new that Moodle shows as a file but that leads to a sign-in page", async () => {
-    const link = { ...urlResource({ isNew: true }), fileType: "PDF" } satisfies Resource
+    const link = urlResource({ isNew: true, linksToFile: true })
     await startBackground({ [COURSE_LINK]: unseen([link]) })
     mockFetch({
       [link.href]: { url: "https://idp.example.org/signin", body: "<html>Sign in</html>" },
@@ -216,8 +245,36 @@ describe("what a download marks as seen", () => {
     expect(storedCourse()).toMatchObject({ seenResources: [], newResources: [link.href] })
   })
 
+  it("keeps a file link as new when the browser saved the sign-in page of another site", async () => {
+    const link = urlResource({ isNew: true, linksToFile: true })
+    const target = "https://library.example.org/paper.pdf"
+    await startBackground({ [COURSE_LINK]: unseen([link]) })
+    mockFetch({ [link.href]: { url: target, contentType: "application/pdf" } })
+    await startDownload({ listed: [link] }, 1)
+    browser.describeDownload(1, { mime: "text/html", finalUrl: "https://idp.example.org/signin" })
+
+    await browser.completeDownload(1)
+
+    await expectEnd({ completed: 0, errors: 1 })
+    expect(lastProgress()?.failure).toEqual({ name: "Reading.pdf", reason: "WEB_PAGE" })
+    expect(browser.chrome.downloads.removeFile).toHaveBeenCalledWith(1)
+    expect(storedCourse()).toMatchObject({ seenResources: [], newResources: [link.href] })
+  })
+
+  it("marks a web page as seen that Moodle stores as a file", async () => {
+    const page = newFile("glossary.html")
+    await startBackground({ [COURSE_LINK]: unseen([page]) })
+    await startDownload({ listed: [page] }, 1)
+    browser.describeDownload(1, { mime: "text/html", finalUrl: page.href })
+
+    await browser.completeDownload(1)
+
+    await expectEnd({ completed: 1, errors: 0 })
+    expect(storedCourse().seenResources).toEqual([page.href])
+  })
+
   it("marks a link to a website as seen, for which there is nothing to save", async () => {
-    const link = { ...urlResource({ isNew: true }), fileType: "MARKUP" } satisfies Resource
+    const link = urlResource({ isNew: true, linksToFile: false })
     await startBackground({ [COURSE_LINK]: unseen([link]) })
     mockFetch({
       [link.href]: { url: "https://www.example.org/article", body: "<html>Article</html>" },
@@ -259,6 +316,27 @@ describe("what a download marks as seen", () => {
       },
     })
     await startDownload({ listed: [file], activities: [] }, 1)
+
+    await browser.completeDownload(1)
+
+    await expectEnd({ completed: 1, errors: 0 })
+    expect(storedCourse().lastModifiedHeaders).toEqual({ [file.href]: TUESDAY })
+  })
+
+  it("keeps a later revision that another page has seen while this one was downloaded", async () => {
+    const file = newFile("notes.pdf", { isNew: false, isUpdated: true, lastModified: MONDAY })
+    const seenBefore: CourseData = {
+      ...unseen([], []),
+      seenResources: [file.href],
+      lastModifiedHeaders: { [file.href]: "Sun, 31 May 2026 08:00:00 GMT" },
+    }
+    await startBackground({ [COURSE_LINK]: seenBefore })
+    await startDownload({ listed: [file], activities: [] }, 1)
+    const revisionOfTuesday = { ...file, lastModified: TUESDAY }
+    await storeSeenMarking(COURSE_LINK, {
+      items: { resources: [revisionOfTuesday], activities: [] },
+      detectFileUpdates: true,
+    })
 
     await browser.completeDownload(1)
 
@@ -311,6 +389,30 @@ describe("what a download marks as seen", () => {
     expect(browser.downloads).toHaveLength(2)
   })
 
+  it("starts nothing when the student cancels while the download is being prepared", async () => {
+    await startBackground({ [COURSE_LINK]: unseen([first]) })
+    let finishReadingOptions!: () => void
+    const optionsAreRead = new Promise<void>((resolve) => {
+      finishReadingOptions = resolve
+    })
+    const { get } = browser.chrome.storage.local
+    const readStorage = get.getMockImplementation()
+    get.mockImplementationOnce(async (keys) => {
+      await optionsAreRead
+      return readStorage?.(keys) ?? {}
+    })
+
+    const request = browser.sendFromPage(downloadMessage({ listed: [first] }))
+    await settle()
+    await browser.sendFromPopup({ command: COMMANDS.CANCEL_DOWNLOAD, courseLink: COURSE_LINK })
+    finishReadingOptions()
+    await request
+    await settle()
+
+    expect(browser.downloads).toEqual([])
+    expect(storedCourse()).toEqual(unseen([first]))
+  })
+
   it("marks nothing for a download of a page that does not remember what was seen", async () => {
     await startBackground({ [COURSE_LINK]: unseen([first]) })
     const { seenAfterDownload, ...message } = downloadMessage({ listed: [first] })
@@ -328,11 +430,54 @@ describe("what a download marks as seen", () => {
   it("still ends the download when the saved files cannot be stored", async () => {
     await startBackground({ [COURSE_LINK]: unseen([first]) })
     await startDownload({ listed: [first] }, 1)
-    browser.chrome.storage.local.set.mockRejectedValue(new Error("QUOTA_BYTES quota exceeded"))
+    browser.chrome.storage.local.set.mockRejectedValue(new Error(STORAGE_FAILURE))
 
     await browser.completeDownload(1)
 
     await expectEnd({ completed: 1, errors: 0 })
+  })
+
+  it("stores a file with the next one when it could not be stored at first", async () => {
+    await startBackground({ [COURSE_LINK]: unseen([first, second], []) })
+    await startDownload({ listed: [first, second], activities: [] }, 2)
+    failNextWriteOfTrackingData()
+
+    await browser.completeDownload(1)
+    await settle()
+    expect(storedCourse().seenResources).toEqual([])
+    await browser.completeDownload(2)
+
+    await expectEnd({ completed: 2, errors: 0 })
+    expect(storedCourse()).toMatchObject({
+      seenResources: [first.href, second.href],
+      newResources: [],
+    })
+  })
+
+  it("stores the last file at the end when it could not be stored at first", async () => {
+    await startBackground({ [COURSE_LINK]: unseen([first], []) })
+    await startDownload({ listed: [first], activities: [] }, 1)
+    failNextWriteOfTrackingData()
+
+    await browser.completeDownload(1)
+
+    await expectEnd({ completed: 1, errors: 0 })
+    expect(storedCourse().seenResources).toEqual([first.href])
+  })
+
+  it("reads the stored data once for every file it marks", async () => {
+    await startBackground({ [COURSE_LINK]: unseen([first, second], []) })
+    await startDownload({ listed: [first, second], activities: [] }, 2)
+    const { get } = browser.chrome.storage.local
+    get.mockClear()
+
+    await browser.completeDownload(1)
+    await settle()
+    await browser.completeDownload(2)
+    await expectEnd({ completed: 2, errors: 0 })
+
+    const readsOfTracking = get.mock.calls.filter(([keys]) => String(keys).includes("courseData"))
+    expect(readsOfTracking).toHaveLength(2)
   })
 })
 
@@ -396,6 +541,27 @@ describe("the update count of a course after a download", () => {
     expect(browser.storage()).toMatchObject({
       nUpdates: 2,
       nUpdatesByCourseLink: { [COURSE_LINK]: 1, [OTHER_COURSE_LINK]: 1 },
+    })
+  })
+
+  it("keeps the updates that a later scan found and the download did not save", async () => {
+    const foundLater = [newFile("third.pdf"), newFile("fourth.pdf")]
+    await startBackground({ [COURSE_LINK]: unseen([first], []) }, counts)
+    await startDownload({ listed: [first], activities: [] }, 1)
+    await storeScan(COURSE_LINK, {
+      items: { resources: [first, ...foundLater], activities: [] },
+      hrefsWithUnknownDate: [],
+      detectFileUpdates: false,
+    })
+    expect(browser.storage().nUpdatesByCourseLink[COURSE_LINK]).toBe(3)
+
+    await browser.completeDownload(1)
+
+    await expectEnd({ completed: 1, errors: 0 })
+    expect(storedCourse().newResources).toEqual(foundLater.map(({ href }) => href))
+    expect(browser.storage()).toMatchObject({
+      nUpdates: 3,
+      nUpdatesByCourseLink: { [COURSE_LINK]: 2, [OTHER_COURSE_LINK]: 1 },
     })
   })
 

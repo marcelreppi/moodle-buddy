@@ -12,8 +12,8 @@ import { COMMANDS } from "@shared/constants"
 import { loadOptions } from "@shared/options"
 import { parseURL } from "@shared/url"
 import { LOGIN_REQUIRED_BADGE_TEXT, getUpdatesBadgeText } from "@shared/badge"
-import { storeUpdateCounts } from "@shared/updateCounts"
 import { setBadgeText } from "./helpers"
+import { countUpdatesOfCourses } from "./trackingStore"
 
 const MILLISECONDS_PER_MINUTE = 60_000
 const MAX_WAIT_FOR_SCANS_MS = 100_000
@@ -142,6 +142,8 @@ function getMissingLoginReason(
 }
 
 async function scanOverviewCourses(links: string[], signal: AbortSignal): Promise<void> {
+  // Every scan of a course stores its number of updates itself, in step with its tracking data
+  await countUpdatesOfCourses(links)
   const updateCounts: UpdateCountByCourseLink = {}
   const scans: Promise<void>[] = []
   for (const link of links) {
@@ -173,7 +175,7 @@ async function scanOverviewCourses(links: string[], signal: AbortSignal): Promis
     await removeLoginWarning()
     return
   }
-  const nUpdates = await storeUpdateCounts(updateCounts)
+  const { nUpdates } = (await chrome.storage.local.get("nUpdates")) as ExtensionStorage
   await showUpdateCount(nUpdates)
   void addDevLogEntry(`Scan finished, updates in total: ${nUpdates}`)
 }

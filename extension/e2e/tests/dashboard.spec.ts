@@ -15,6 +15,8 @@ const EXERCISE_SHEET_3 = "/mod/resource/view.php?id=1024"
 const EXERCISE_SHEET_3_FILE = "/pluginfile.php/6024/mod_resource/content/1/exercise-sheet-3.pdf"
 const LECTURE_2_SLIDES = "Lecture 2 slides"
 const LECTURE_3_FILE = "/pluginfile.php/6015/mod_resource/content/1/lecture-03.pdf"
+const FIELD_GUIDE_FILE = "/pluginfile.php/6008/mod_label/intro/field-guide.pdf"
+const TIME_TO_SHOW_PROGRESS_MS = 500
 const UPDATE_DOT = "div.rounded-full.bg-mb-red"
 
 test("lists the courses of the dashboard on the first visit", async ({ extension, moodle }) => {
@@ -331,6 +333,38 @@ test("explains the red dot of a course whose new file was downloaded while anoth
   await biology.getByRole("button").nth(1).click()
   await expect(biology).toContainText("No new updates")
   await expect(biology.locator(UPDATE_DOT)).toHaveCount(0)
+})
+
+test("leaves the card of a course alone that is downloaded from its own page", async ({
+  extension,
+  moodle,
+}) => {
+  let release!: () => void
+  const waitFor = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  moodle.override(FIELD_GUIDE_FILE, { waitFor, body: "late", contentType: "application/pdf" })
+  const dashboard = await extension.openMoodlePage(DASHBOARD)
+  const coursePage = await extension.openMoodlePage(MARINE_BIOLOGY_COURSE)
+  const coursePopup = await extension.openPopup(coursePage)
+  await coursePopup.waitForScan()
+  await coursePopup.downloadButton.click()
+  await expect.poll(() => moodle.requestsTo(FIELD_GUIDE_FILE).length).toBeGreaterThan(0)
+
+  // The student switches to the dashboard while the files are saved
+  await coursePopup.page.close()
+  const dashboardPopup = await extension.openPopup(dashboard)
+  await dashboardPopup.waitForCourses()
+  const biology = dashboardPopup.courseCard("Marine Biology 101")
+  release()
+  await expect
+    .poll(async () => (await extension.messages("DOWNLOAD_PROGRESS")).at(-1)?.isDone)
+    .toBe(true)
+  await dashboardPopup.page.waitForTimeout(TIME_TO_SHOW_PROGRESS_MS)
+
+  // The end is told to the page of the course, so the card could not follow the download
+  await expect(biology.getByRole("progressbar")).toHaveCount(0)
+  await expect(biology.getByRole("button").first()).toBeVisible()
 })
 
 test("downloads a single course from its card", async ({ extension }) => {

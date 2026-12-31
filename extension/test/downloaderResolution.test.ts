@@ -19,6 +19,8 @@ import {
   waitForDownloads,
 } from "./support"
 
+// Moodle shows such a link with the icon of a web page
+const WEBSITE_LINK = urlResource({ linksToFile: false })
 const FILE_URL = `${MOODLE}/pluginfile.php/21/mod_resource/content/1/handout.pdf`
 
 async function expectNoDownload(
@@ -155,9 +157,9 @@ describe("A file request that is answered with a web page", () => {
 describe("A link activity", () => {
   it("is skipped when it redirects to a web page", async () => {
     await expectNoDownload(
-      urlResource(),
+      WEBSITE_LINK,
       {
-        [urlResource().href]: {
+        [WEBSITE_LINK.href]: {
           url: "https://videos.example.org/watch?v=abc123",
           body: "<html><body>Video</body></html>",
         },
@@ -168,9 +170,9 @@ describe("A link activity", () => {
 
   it("is skipped when it redirects to another Moodle page", async () => {
     await expectNoDownload(
-      urlResource(),
+      WEBSITE_LINK,
       {
-        [urlResource().href]: {
+        [WEBSITE_LINK.href]: {
           url: `${MOODLE}/mod/forum/view.php?id=7`,
           body: htmlPage(`<h2>Forum</h2>`),
         },
@@ -200,9 +202,9 @@ describe("A link activity", () => {
   it("is skipped when the link on its Moodle page leads to a web page", async () => {
     const target = "https://www.example.org/article"
     await expectNoDownload(
-      urlResource(),
+      WEBSITE_LINK,
       {
-        [urlResource().href]: { body: linkPage(target) },
+        [WEBSITE_LINK.href]: { body: linkPage(target) },
         [target]: { body: "<html><body>Article</body></html>" },
       },
       { errors: 0 }
@@ -211,9 +213,9 @@ describe("A link activity", () => {
 
   it("is skipped when its Moodle page embeds a website", async () => {
     await expectNoDownload(
-      urlResource(),
+      WEBSITE_LINK,
       {
-        [urlResource().href]: {
+        [WEBSITE_LINK.href]: {
           body: htmlPage(`<iframe src="https://www.example.org/embedded"></iframe>`),
         },
       },

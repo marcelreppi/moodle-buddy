@@ -11,6 +11,32 @@ function getNonEmptyHrefs(hrefs: string[] | undefined): string[] | undefined {
   return hrefs?.length ? hrefs : undefined
 }
 
+// The form in which servers send the date of a file, e.g. "Tue, 02 Jun 2026 08:00:00 GMT"
+const HTTP_DATE = /^[A-Za-z]{3}, \d{1,2} [A-Za-z]{3} \d{4} \d{2}:\d{2}:\d{2} GMT$/
+
+function getTimeOfRevision(lastModified: string): number | undefined {
+  return HTTP_DATE.test(lastModified) ? Date.parse(lastModified) : undefined
+}
+
+/**
+ * Tells whether a file was changed after the revision that was seen. Dates in another form
+ * cannot be put in order, so they count as a later revision when they differ.
+ */
+function isLaterRevision(lastModified: string, seenLastModified: string): boolean {
+  const time = getTimeOfRevision(lastModified)
+  const seenTime = getTimeOfRevision(seenLastModified)
+  if (time === undefined || seenTime === undefined) {
+    return lastModified !== seenLastModified
+  }
+  return time > seenTime
+}
+
+function isEarlierRevision(lastModified: string | undefined, seenLastModified: string | undefined) {
+  const time = lastModified && getTimeOfRevision(lastModified)
+  const seenTime = seenLastModified && getTimeOfRevision(seenLastModified)
+  return typeof time === "number" && typeof seenTime === "number" && time < seenTime
+}
+
 /**
  * Returns the stored dates and adds those of seen files that have none yet. A file has no stored
  * date when it was scanned while the detection of updates was switched off.
@@ -65,9 +91,11 @@ export function applyTracking<R extends Resource>(
     const isNew = !isReupload && !wasSeen && !wasSeenBeforeItWentMissing
     const storedDate = stored.lastModifiedHeaders?.[resource.href]
     // Moodle does not always send a date, for example while it is being maintained
-    const areDatesKnown = storedDate !== undefined && resource.lastModified !== undefined
-    const dateChanged =
-      options.detectFileUpdates && !isNew && areDatesKnown && storedDate !== resource.lastModified
+    const hasLaterDate =
+      storedDate !== undefined &&
+      resource.lastModified !== undefined &&
+      isLaterRevision(resource.lastModified, storedDate)
+    const dateChanged = options.detectFileUpdates && !isNew && hasLaterDate
     // A file that is back counts as reappeared only, whatever happened to it in the meantime
     const isUpdated = isReupload || (dateChanged && !isReappeared)
 
@@ -151,8 +179,11 @@ export function markResourcesAsSeen(
       : [...toBeMerged, ...currentResources.filter((r) => r.isUpdated || r.isReappeared)]
 
     lastModifiedHeaders = { ...lastModifiedHeaders }
-    for (const resource of toBeRefreshed) {
-      lastModifiedHeaders[resource.href] = resource.lastModified
+    for (const { href, lastModified } of toBeRefreshed) {
+      // Another page can have seen a later revision while this one was downloaded
+      if (!isEarlierRevision(lastModified, lastModifiedHeaders[href])) {
+        lastModifiedHeaders[href] = lastModified
+      }
     }
   }
 
@@ -249,42 +280,37 @@ export interface SeenMarking {
   seenResources?: Resource[]
   /** Missing when every new and reappeared activity was seen. */
   seenActivityHrefs?: string[]
+  detectFileUpdates: boolean
 }
 
-function withDatesOfSeenResources(resources: Resource[], seenResources: Resource[]): Resource[] {
-  const seenResourcesByHref = new Map(seenResources.map((resource) => [resource.href, resource]))
-  return resources.map((resource) => {
-    const seenResource = seenResourcesByHref.get(resource.href)
-    if (seenResource === undefined) {
-      return resource
-    }
-    return { ...resource, lastModified: seenResource.lastModified }
-  })
+export interface TrackedSeenMarking {
+  data: CourseData
+  /** How many of the updates that were announced before are seen now. */
+  clearedUpdateCount: number
 }
 
-/**
- * Returns the data to store once the marking is applied to the data that is stored at this
- * moment, and how the listed items are announced after that.
- */
-export function trackSeenMarking(
-  stored: CourseData,
-  { items, seenResources, seenActivityHrefs }: SeenMarking,
-  options: Pick<ExtensionOptions, "detectFileUpdates">
-): TrackingResult {
+/** Applies a marking to the data that is stored at this moment. */
+export function trackSeenMarking(stored: CourseData, marking: SeenMarking): TrackedSeenMarking {
+  const { items, seenResources, seenActivityHrefs } = marking
+  // A saved file is seen, also when the page did not list it at that moment
+  const listedHrefs = new Set(items.resources.map((resource) => resource.href))
+  const unlistedResources = seenResources?.filter(({ href }) => !listedHrefs.has(href)) ?? []
+  const listed = { ...items, resources: [...items.resources, ...unlistedResources] }
+
   let data = stored
   // Nothing to do, and the list of a download can be older than the stored one
   const marksResources = seenResources === undefined || seenResources.length > 0
   if (marksResources) {
-    data = markResourcesAsSeen(data, items.resources, seenResources)
+    data = markResourcesAsSeen(data, listed.resources, seenResources)
   }
   const marksActivities = seenActivityHrefs === undefined || seenActivityHrefs.length > 0
   if (marksActivities) {
     data = markActivitiesAsSeen(data, seenActivityHrefs)
   }
 
-  const resources = withDatesOfSeenResources(items.resources, seenResources ?? [])
-  const announced = applyTracking({ resources, activities: items.activities }, data, options)
-  return { ...announced, data }
+  const countAnnounced = (pageData: CourseData) =>
+    countUpdates(applyTracking(listed, pageData, marking))
+  return { data, clearedUpdateCount: countAnnounced(stored) - countAnnounced(data) }
 }
 
 export function hasUpdate(item: Resource): boolean {

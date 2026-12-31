@@ -15,7 +15,6 @@ import { COMMANDS } from "./constants"
 import logger from "./logger"
 import { getPageStructureKey, needsPageSample } from "./pageSamples"
 import { createPageSkeleton } from "./pageSkeleton"
-import { storeUpdateCountOfPage, storeUpdateCounts } from "./updateCounts"
 import { browserName } from "detect-browser"
 import MoodlePage from "@/models/MoodlePage"
 import { countUpdates } from "../tracking/tracking"
@@ -88,17 +87,6 @@ export function showUpdatesOnTabBadge(courses: MoodlePage[]) {
   } satisfies SetBadgeMessage)
 }
 
-export async function updateIconFromCourses(courses: MoodlePage[]) {
-  const updateCounts = courses.map((course) => [course.link, countUpdates(course)])
-  await storeUpdateCounts(Object.fromEntries(updateCounts))
-  showUpdatesOnTabBadge(courses)
-}
-
-export async function updateIconFromPage(page: MoodlePage) {
-  await storeUpdateCountOfPage(page.link, countUpdates(page))
-  showUpdatesOnTabBadge([page])
-}
-
-export function getCourseDownloadId(command: string, course: MoodlePage | DashboardCourseData) {
+export function getCourseDownloadId(command: string, course: Pick<MoodlePage, "link">) {
   return `${command}_${course.link}`
 }

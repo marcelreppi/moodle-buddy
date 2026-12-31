@@ -23,7 +23,7 @@ export interface PageStorage {
   getPageData(link: string): Promise<CourseData | undefined>
   trackScan(link: string, scan: PageScan): Promise<TrackingResult>
   /** Resolves without a result when nothing is stored for the page. */
-  markAsSeen(link: string, marking: SeenMarking): Promise<TrackingResult | undefined>
+  markAsSeen(link: string, marking: SeenMarking): Promise<CourseData | undefined>
   getCourseContext(courseLink: string): Promise<CourseContext | undefined>
   setCourseContext(courseLink: string, context: CourseContext): Promise<void>
   fetchDocument?(url: string): Promise<Document | undefined>
@@ -41,7 +41,7 @@ const NO_ANSWER_MESSAGE = "The background script did not answer the tracking req
  * Lets the background script change the tracking data. It is the only one that writes it, one
  * change after the other, because every page and the downloader share one storage entry.
  */
-function requestTracking(request: TrackingRequest): Promise<TrackingResult | undefined> {
+function requestTracking<T>(request: TrackingRequest): Promise<T> {
   return new Promise((resolve, reject) => {
     const port = chrome.runtime.connect({ name: TRACKING_PORT })
     port.onMessage.addListener(({ result, error }: TrackingResponse) => {
@@ -50,7 +50,7 @@ function requestTracking(request: TrackingRequest): Promise<TrackingResult | und
         reject(new Error(error))
         return
       }
-      resolve(result)
+      resolve(result as T)
     })
     port.onDisconnect.addListener(() => {
       // The browser reports an error that nobody has read
@@ -59,6 +59,11 @@ function requestTracking(request: TrackingRequest): Promise<TrackingResult | und
     })
     port.postMessage(request)
   })
+}
+
+/** Makes the given courses the ones whose updates are counted for the extension icon. */
+export function countUpdatesOfCourses(courseLinks: string[]): Promise<void> {
+  return requestTracking({ operation: TRACKING_OPERATION.COUNT_COURSES, courseLinks })
 }
 
 function getCourseContextKey(courseLink: string): string {
@@ -89,12 +94,8 @@ export const chromePageStorage: PageStorage = {
     return courseData?.[link]
   },
 
-  async trackScan(pageLink, scan) {
-    const result = await requestTracking({ operation: TRACKING_OPERATION.SCAN, pageLink, scan })
-    if (!result) {
-      throw new Error(`The scan of ${pageLink} was not stored`)
-    }
-    return result
+  trackScan(pageLink, scan) {
+    return requestTracking({ operation: TRACKING_OPERATION.SCAN, pageLink, scan })
   },
 
   markAsSeen(pageLink, marking) {

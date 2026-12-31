@@ -419,6 +419,26 @@ describe("MoodlePage", () => {
       ])
     })
 
+    it("tells the downloader whether a file is expected behind a link", async () => {
+      const page = await scan(`
+        <section id="section-1" aria-label="Week 1">
+          ${linkModule(1, "Paper", `${origin}/theme/image.php/boost/core/1700000000/f/pdf`)}
+          ${linkModule(2, "Some file", `${origin}/theme/image.php/boost/core/1700000000/f/unknown`)}
+          ${linkModule(3, "Web page", `${origin}/theme/image.php/boost/core/1700000000/f/html`)}
+          <li id="module-4" class="activity resource modtype_resource">
+            <a href="${origin}/mod/resource/view.php?id=4"><span class="instancename">Notes</span></a>
+          </li>
+        </section>
+      `)
+
+      expect(page.resources.map(({ name, linksToFile }) => [name, linksToFile])).toEqual([
+        ["Paper", true],
+        ["Some file", true],
+        ["Web page", false],
+        ["Notes", undefined],
+      ])
+    })
+
     it("keeps links to files as downloadable resources", async () => {
       const page = await scan(`
         <section id="section-1" aria-label="Week 1">

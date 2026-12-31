@@ -14,13 +14,7 @@ import {
   Resource,
 } from "types"
 import { checkForMoodle } from "@shared/parser"
-import {
-  updateIconFromCourses,
-  showUpdatesOnTabBadge,
-  sendLog,
-  isDebug,
-  getCourseDownloadId,
-} from "@shared/helpers"
+import { showUpdatesOnTabBadge, sendLog, isDebug, getCourseDownloadId } from "@shared/helpers"
 import CoursePage from "../models/CoursePage"
 import { getURLRegex } from "@shared/regexHelpers"
 import { replaceFilesWithFolderArchives } from "@shared/folderArchive"
@@ -28,6 +22,7 @@ import { getMoodleDiagnostics } from "@shared/moodleDiagnostics"
 import logger from "@shared/logger"
 import { COMMANDS } from "@shared/constants"
 import { loadOptions } from "@shared/options"
+import { countUpdatesOfCourses } from "../tracking/pageStorage"
 import { hasUpdate } from "../tracking/tracking"
 
 const PAGE_TYPE = "dashboard" satisfies SupportedPage
@@ -136,6 +131,7 @@ async function scanOverview(retry = 0) {
       courseLinks = courseLinks.slice(0, options.maxCoursesOnDashboardPage)
 
       scanTotal = courseLinks.length
+      await countUpdatesOfCourses(courseLinks)
 
       if (isDebug) {
         logger.debug(courseLinks)
@@ -177,7 +173,7 @@ async function scanOverview(retry = 0) {
         overviewCourseLinks: courses.map((c) => c.link),
       } satisfies Partial<ExtensionStorage>)
 
-      updateIconFromCourses(courses)
+      showUpdatesOnTabBadge(courses)
     }
 
     scanInProgress = false
@@ -207,7 +203,7 @@ async function markAsSeenAndRescan(course: CoursePage) {
   await course.updateStoredResources()
   await course.updateStoredActivities()
   await course.scan()
-  updateIconFromCourses(courses)
+  showUpdatesOnTabBadge(courses)
 }
 
 type ResourceSelection = (course: CoursePage) => Resource[]
@@ -238,6 +234,7 @@ function sendDownload(
     seenAfterDownload: {
       items: { resources: course.resources, activities: course.activities },
       seenActivityHrefs: course.activities.filter(hasUpdate).map((activity) => activity.href),
+      detectFileUpdates: course.options.detectFileUpdates,
     },
   } satisfies DownloadMessage)
 }
@@ -252,17 +249,14 @@ async function download(
   sendDownload(command, course, getSelectedResources(course), options)
 }
 
-async function showWhatDownloadMarkedAsSeen({
-  pageLink,
-  seenResources,
-}: DownloadMarkedAsSeenMessage) {
+async function showWhatDownloadMarkedAsSeen({ pageLink }: DownloadMarkedAsSeenMessage) {
   const course = courses.find((c) => c.link === pageLink)
   if (course === undefined) {
     return
   }
 
-  await course.showSeenAfterDownload(seenResources)
-  updateIconFromCourses(courses)
+  await course.showStoredTracking()
+  showUpdatesOnTabBadge(courses)
   sendCourseUpdate(course, true)
 }
 

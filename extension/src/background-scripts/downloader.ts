@@ -51,11 +51,10 @@ import { isLoginPage } from "@shared/loginPage"
 import { getOrigin, parseURL } from "@shared/url"
 import { COMMANDS } from "@shared/constants"
 import { parseSubfoldersFromFolderFileURL } from "@shared/folderPage"
-import { FILE_TYPES } from "@shared/fileTypes"
 
 const downloaders: Record<string, Downloader> = {}
 // Requested downloads that are not registered yet, because their options are still being read
-const startingDownloadIds = new Set<string>()
+const startingDownloads = new Map<string, { courseLink: string; isCancelled: boolean }>()
 // Cancelled downloads whose running files the browser has not reported as stopped yet. They
 // make room for a new download of the same course at once.
 const cancelledDownloaders = new Set<Downloader>()
@@ -76,6 +75,8 @@ export const NO_FILE_REASON = {
   EXTERNAL_PAGE: "EXTERNAL_PAGE",
   // A web page of which the browser does not tell the address
   UNKNOWN_WEB_PAGE: "UNKNOWN_WEB_PAGE",
+  // A web page that the browser got when it asked for the file of a link
+  LINKED_WEB_PAGE: "LINKED_WEB_PAGE",
   MOODLE_PAGE_WITHOUT_FILE: "MOODLE_PAGE_WITHOUT_FILE",
 } as const
 export type NoFileReason = (typeof NO_FILE_REASON)[keyof typeof NO_FILE_REASON]
@@ -139,6 +140,18 @@ export function getWrongContentReason(
   return getWebPageKind(finalUrl, requestedUrl)
 }
 
+/**
+ * A link can answer the request for its headers like a file and the request of the browser with
+ * a web page, e.g. the sign-in page of the site that has the file.
+ */
+function getLinkedWebPageReason(
+  resource: Resource,
+  download: DownloadDetails
+): NoFileReason | undefined {
+  const isWebPageInsteadOfFile = isLinkToFile(resource) && isWebPageType(download.mime)
+  return isWebPageInsteadOfFile ? NO_FILE_REASON.LINKED_WEB_PAGE : undefined
+}
+
 interface RunningDownload {
   url: string
   name: string
@@ -148,13 +161,12 @@ interface RunningDownload {
 
 const NO_OPEN_FILES = 0
 
-// Moodle shows a link activity with the icon of a file type when its address ends like a file
-function isShownAsFile(resource: Resource): boolean {
-  return resource.fileType !== undefined && resource.fileType !== FILE_TYPES.MARKUP
+function isLinkToFile(resource: Resource): boolean {
+  return resource.type === "url" && resource.linksToFile !== false
 }
 
 function isLinkToWebsite(resource: Resource): boolean {
-  return resource.type === "url" && !isShownAsFile(resource)
+  return resource.type === "url" && !isLinkToFile(resource)
 }
 
 const HTTP_REASON_PREFIX = "HTTP "
@@ -383,7 +395,8 @@ export class Downloader {
     const details = await this.getDownloadDetails(id)
     // Not earlier, or cancelling in the meantime would write the file off as never started
     this.inProgress.delete(id)
-    const wrongContent = getWrongContentReason(file.url, details)
+    const wrongContent =
+      getWrongContentReason(file.url, details) ?? getLinkedWebPageReason(file.resource, details)
     if (wrongContent !== undefined) {
       await this.onWrongContent(id, file, wrongContent)
       return
@@ -906,7 +919,7 @@ export class Downloader {
       if (resource.type !== "url" || isLoginPageOfMoodle) {
         throw createNoFileError(webPage)
       }
-      if (isShownAsFile(resource)) {
+      if (isLinkToFile(resource)) {
         // A website where a file was announced, e.g. the sign-in page of the site that has it
         throw new UnresolvedFileError(DOWNLOAD_FAILURE.WEB_PAGE, webPage)
       }
@@ -1071,6 +1084,12 @@ export class Downloader {
 }
 
 async function onCancel({ courseLink }: CancelDownloadMessage) {
+  for (const startingDownload of startingDownloads.values()) {
+    if (startingDownload.courseLink === courseLink) {
+      startingDownload.isCancelled = true
+    }
+  }
+
   const downloadersOfCourse = Object.values(downloaders).filter(
     (downloader) => downloader.courseLink === courseLink
   )
@@ -1084,12 +1103,23 @@ async function onCancel({ courseLink }: CancelDownloadMessage) {
   }
 }
 
-async function startDownloader(message: DownloadMessage, tabId?: number) {
+async function onDownload(message: DownloadMessage, tabId?: number) {
   const { id, courseLink, courseName, courseShortcut, resources, options: userOptions } = message
-  const { options: storageOptions } = (await chrome.storage.local.get(
-    "options"
-  )) as ExtensionStorage
-  const options = { ...storageOptions, ...userOptions }
+  logger.debug(`Received download message with id ${id}`)
+
+  const isAlreadyRequested = downloaders[id] !== undefined || startingDownloads.has(id)
+  if (isAlreadyRequested) {
+    logger.debug(`Download with id ${id} already exists`)
+    return
+  }
+
+  const startingDownload = { courseLink, isCancelled: false }
+  startingDownloads.set(id, startingDownload)
+  const storedValues = chrome.storage.local.get("options") as Promise<ExtensionStorage>
+  const { options: storageOptions } = await storedValues.finally(() => startingDownloads.delete(id))
+  if (startingDownload.isCancelled) {
+    return
+  }
 
   downloaders[id] = new Downloader(
     id,
@@ -1097,29 +1127,11 @@ async function startDownloader(message: DownloadMessage, tabId?: number) {
     courseName,
     courseShortcut,
     resources,
-    options,
+    { ...storageOptions, ...userOptions },
     message.diagnostics,
     createSeenMarker(message, tabId)
   )
   keepAliveDuringDownloads(hasDownloaders, isOwnDownload)
-}
-
-async function onDownload(message: DownloadMessage, tabId?: number) {
-  const { id } = message
-  logger.debug(`Received download message with id ${id}`)
-
-  const isAlreadyRequested = downloaders[id] !== undefined || startingDownloadIds.has(id)
-  if (isAlreadyRequested) {
-    logger.debug(`Download with id ${id} already exists`)
-    return
-  }
-
-  startingDownloadIds.add(id)
-  try {
-    await startDownloader(message, tabId)
-  } finally {
-    startingDownloadIds.delete(id)
-  }
 }
 
 function getRunningDownloaders(): Downloader[] {

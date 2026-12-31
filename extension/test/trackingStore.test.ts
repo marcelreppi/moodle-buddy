@@ -78,7 +78,7 @@ describe("what a page asks the background script to store", () => {
     const found = await pageStorage.trackScan(COURSE_LINK, scanOf([lecture, exercise]))
     const scanThatStartedBeforeTheMark = scanOf([lecture, exercise])
 
-    await pageStorage.markAsSeen(COURSE_LINK, { items: found })
+    await pageStorage.markAsSeen(COURSE_LINK, { items: found, detectFileUpdates: false })
     const result = await pageStorage.trackScan(COURSE_LINK, scanThatStartedBeforeTheMark)
 
     expect(result.resources.map(({ isNew }) => isNew)).toEqual([false, false])
@@ -93,7 +93,7 @@ describe("what a page asks the background script to store", () => {
     })
     const found = await pageStorage.trackScan(COURSE_LINK, scanOf([lecture, exercise]))
 
-    await pageStorage.markAsSeen(COURSE_LINK, { items: found })
+    await pageStorage.markAsSeen(COURSE_LINK, { items: found, detectFileUpdates: false })
 
     expect(browser.storage()).toMatchObject({
       nUpdatesByCourseLink: { [COURSE_LINK]: 0 },
@@ -101,11 +101,55 @@ describe("what a page asks the background script to store", () => {
     })
   })
 
+  it("is the list of courses to count, which keeps the numbers that are stored", async () => {
+    await startBackground({
+      nUpdatesByCourseLink: { [COURSE_LINK]: 2, [`${MOODLE}/course/view.php?id=9`]: 4 },
+      nUpdates: 6,
+    })
+    const { countUpdatesOfCourses } = await import("../src/tracking/pageStorage")
+
+    await countUpdatesOfCourses([COURSE_LINK, OTHER_COURSE_LINK])
+
+    expect(browser.storage()).toMatchObject({
+      nUpdatesByCourseLink: { [COURSE_LINK]: 2, [OTHER_COURSE_LINK]: 0 },
+      nUpdates: 2,
+    })
+    expect(Object.keys(browser.storage().nUpdatesByCourseLink)).toHaveLength(2)
+  })
+
+  it("is a scan that stores the number of updates of a counted course with its data", async () => {
+    await startBackground({
+      courseData: { [COURSE_LINK]: seen([lecture]), [OTHER_COURSE_LINK]: seen([lecture]) },
+      nUpdatesByCourseLink: { [COURSE_LINK]: 0 },
+      nUpdates: 0,
+    })
+
+    await pageStorage.trackScan(COURSE_LINK, scanOf([lecture, exercise]))
+    await pageStorage.trackScan(OTHER_COURSE_LINK, scanOf([lecture, exercise]))
+
+    expect(browser.storage()).toMatchObject({
+      nUpdatesByCourseLink: { [COURSE_LINK]: 1 },
+      nUpdates: 1,
+    })
+    expect(Object.keys(browser.storage().nUpdatesByCourseLink)).toEqual([COURSE_LINK])
+  })
+
+  it("reads the stored data once for every change", async () => {
+    await startBackground({ courseData: { [COURSE_LINK]: seen([lecture]) } })
+    const found = await pageStorage.trackScan(COURSE_LINK, scanOf([lecture, exercise]))
+    browser.chrome.storage.local.get.mockClear()
+
+    await pageStorage.markAsSeen(COURSE_LINK, { items: found, detectFileUpdates: false })
+
+    expect(browser.chrome.storage.local.get).toHaveBeenCalledTimes(1)
+  })
+
   it("answers a marking of a page that was never scanned without a result", async () => {
     await startBackground({ courseData: {} })
 
     const result = await pageStorage.markAsSeen(COURSE_LINK, {
       items: { resources: [lecture], activities: [] },
+      detectFileUpdates: false,
     })
 
     expect(result).toBeUndefined()

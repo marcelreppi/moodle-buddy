@@ -1,34 +1,81 @@
+import { COMMANDS } from "@shared/constants"
+import { getCourseDownloadId } from "@shared/helpers"
+
+const DASHBOARD_DOWNLOAD_COMMANDS = [
+  COMMANDS.DASHBOARD_DOWNLOAD_COURSE,
+  COMMANDS.DASHBOARD_DOWNLOAD_NEW,
+]
+
+/**
+ * Tells whether a download was started on the dashboard. A download that was started on the
+ * page of a course is reported to every popup, too, but its end is told to that page only.
+ */
+export function isDashboardDownload(downloadId: string, courseLink: string): boolean {
+  return DASHBOARD_DOWNLOAD_COMMANDS.some(
+    (command) => downloadId === getCourseDownloadId(command, { link: courseLink })
+  )
+}
+
+const END_DISPLAY_MS = 2000
+const MAX_WAIT_FOR_UPDATED_COURSE_MS = 6000
+
+interface EndedDownload {
+  isEndShown: boolean
+  isCourseUpdated: boolean
+  timers: ReturnType<typeof setTimeout>[]
+}
+
 /**
  * Tells when the card of a course may show the course again after a download: once the end of
  * the download was shown for a moment and the page has told what the course announces now.
- * Until then the card would offer files again that were just saved.
+ * Until then the card would offer files again that were just saved. The page is not waited
+ * for longer than a few seconds, and `onOver` tells whether it has sent the course.
  */
-export function createDownloadEndTracker() {
-  const coursesWithShownEnd = new Set<string>()
-  const coursesUpdatedAfterDownload = new Set<string>()
+export function createDownloadEndTracker(
+  onOver: (courseLink: string, isCourseUpdated: boolean) => void
+) {
+  const endedDownloads = new Map<string, EndedDownload>()
 
-  function isDownloadOver(courseLink: string): boolean {
-    return coursesWithShownEnd.has(courseLink) && coursesUpdatedAfterDownload.has(courseLink)
+  function forget(courseLink: string) {
+    endedDownloads.get(courseLink)?.timers.forEach(clearTimeout)
+    endedDownloads.delete(courseLink)
+  }
+
+  function finish(courseLink: string, { isCourseUpdated }: EndedDownload) {
+    forget(courseLink)
+    onOver(courseLink, isCourseUpdated)
   }
 
   return {
-    forget(courseLink: string) {
-      coursesWithShownEnd.delete(courseLink)
-      coursesUpdatedAfterDownload.delete(courseLink)
-    },
+    /** Also to be called when the next download of the course starts. */
+    forget,
     forgetAll() {
-      coursesWithShownEnd.clear()
-      coursesUpdatedAfterDownload.clear()
+      Array.from(endedDownloads.keys()).forEach(forget)
     },
-    /** Returns whether the download of the course is over now. */
-    endWasShown(courseLink: string): boolean {
-      coursesWithShownEnd.add(courseLink)
-      return isDownloadOver(courseLink)
+    downloadHasEnded(courseLink: string) {
+      forget(courseLink)
+      const endedDownload: EndedDownload = { isEndShown: false, isCourseUpdated: false, timers: [] }
+      endedDownload.timers = [
+        setTimeout(() => {
+          endedDownload.isEndShown = true
+          if (endedDownload.isCourseUpdated) {
+            finish(courseLink, endedDownload)
+          }
+        }, END_DISPLAY_MS),
+        setTimeout(() => finish(courseLink, endedDownload), MAX_WAIT_FOR_UPDATED_COURSE_MS),
+      ]
+      endedDownloads.set(courseLink, endedDownload)
     },
-    /** Returns whether the download of the course is over now. */
-    courseWasUpdated(courseLink: string): boolean {
-      coursesUpdatedAfterDownload.add(courseLink)
-      return isDownloadOver(courseLink)
+    courseWasUpdated(courseLink: string) {
+      const endedDownload = endedDownloads.get(courseLink)
+      if (endedDownload === undefined) {
+        return
+      }
+
+      endedDownload.isCourseUpdated = true
+      if (endedDownload.isEndShown) {
+        finish(courseLink, endedDownload)
+      }
     },
   }
 }

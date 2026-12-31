@@ -1,6 +1,6 @@
 import type { DownloadFailure } from "@shared/downloadFailure"
 import { COMMANDS } from "@shared/constants"
-import { PageItems, Resource, SeenResource, VideoServiceResource } from "./course.types"
+import { PageItems, Resource, VideoServiceResource } from "./course.types"
 import { ExtensionOptions, ExtensionStorage, SupportedPage } from "./extension.types"
 import {
   FeedbackPayloadData,
@@ -139,6 +139,8 @@ export interface SeenAfterDownload {
   items: PageItems
   // Marked whatever becomes of the files. Other activities can be found while the files are saved.
   seenActivityHrefs: string[]
+  // Whether the page compares the dates of its files
+  detectFileUpdates: boolean
 }
 
 export interface DownloadMessage extends Message {
@@ -157,7 +159,6 @@ export interface DownloadMessage extends Message {
 export interface DownloadMarkedAsSeenMessage extends Message {
   command: typeof COMMANDS.DOWNLOAD_MARKED_AS_SEEN
   pageLink: string
-  seenResources: SeenResource[]
 }
 
 // How a page announces its items after a download has marked some of them as seen

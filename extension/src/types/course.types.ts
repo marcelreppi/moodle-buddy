@@ -21,11 +21,14 @@ export interface Resource {
   resourceIndex: number
   sectionIndex: number
   lastModified?: string
+  /**
+   * Set for a link activity. Moodle shows it with the icon of a file type, and only the icon
+   * of a web page says that no file is behind the link.
+   */
+  linksToFile?: boolean
 }
 
 /** A resource that was seen, with the date of the revision that was seen. */
-export type SeenResource = Pick<Resource, "href" | "lastModified">
-
 export interface FileResource extends Resource {
   type: FileResourceTypes
 }

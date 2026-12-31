@@ -1,14 +1,6 @@
-import {
-  DownloadMarkedAsSeenMessage,
-  DownloadMessage,
-  PageItems,
-  Resource,
-  SeenAfterDownload,
-  SeenResource,
-} from "types"
+import { DownloadMarkedAsSeenMessage, DownloadMessage, Resource, SeenAfterDownload } from "types"
 import { COMMANDS } from "@shared/constants"
 import logger from "@shared/logger"
-import type { SeenMarking } from "../tracking/tracking"
 import { DownloadObserver, NO_DOWNLOAD_OBSERVER } from "./downloadObserver"
 import { storeSeenMarking } from "./trackingStore"
 
@@ -22,82 +14,71 @@ type TrackedDownload = Pick<DownloadMessage, "courseLink" | "seenAfterDownload">
  * the background script before the download has ended.
  */
 class SeenMarker implements DownloadObserver {
+  // What is seen but not stored yet. It stays here when storing fails, for the next attempt.
   private unstoredResources: Resource[] = []
-  private readonly storedResources: SeenResource[] = []
+  private unstoredActivityHrefs: string[]
   private storing: Promise<void> = Promise.resolve()
-  // What the page listed at the start, with the dates of the revisions that were saved since
-  private items: PageItems
-  private readonly seenActivityHrefs: string[]
 
   constructor(
     private readonly pageLink: string,
-    { items, seenActivityHrefs }: SeenAfterDownload,
+    private readonly seenAfterDownload: SeenAfterDownload,
     private readonly tabId?: number
   ) {
-    this.items = items
-    this.seenActivityHrefs = seenActivityHrefs
+    this.unstoredActivityHrefs = seenAfterDownload.seenActivityHrefs
   }
 
   onStart() {
-    const { seenActivityHrefs } = this
-    if (seenActivityHrefs.length > 0) {
-      this.storeNext(() => this.store({ seenResources: [], seenActivityHrefs }))
-    }
+    this.storeUnstored()
   }
 
   onResourceSaved(resource: Resource) {
-    this.setDateOfSavedRevision(resource)
-    this.unstoredResources.push(...this.getListedResourcesOf(resource))
-    this.storeNext(() => this.storeUnstoredResources())
+    this.unstoredResources.push(...this.getSeenResourcesOf(resource))
+    this.storeUnstored()
   }
 
   async onEnd() {
+    this.storeUnstored()
     await this.storing
     if (this.tabId !== undefined) {
       await this.tellPage(this.tabId)
     }
   }
 
-  private setDateOfSavedRevision({ href, lastModified }: Resource) {
-    const resources = this.items.resources.map((listedResource) => {
-      if (listedResource.href !== href) {
-        return listedResource
-      }
-      return { ...listedResource, lastModified }
-    })
-    this.items = { ...this.items, resources }
-  }
-
   /**
    * The files of a folder are listed one by one, also when they are saved as its ZIP file. They
    * keep the date they are listed with, because the ZIP file has a date of its own.
    */
-  private getListedResourcesOf({ href }: Resource): Resource[] {
-    return this.items.resources.filter(
-      (listedResource) => listedResource.href === href || listedResource.folderArchiveURL === href
+  private getSeenResourcesOf(savedResource: Resource): Resource[] {
+    const filesOfArchive = this.seenAfterDownload.items.resources.filter(
+      ({ folderArchiveURL }) => folderArchiveURL === savedResource.href
     )
+    return filesOfArchive.length > 0 ? filesOfArchive : [savedResource]
   }
 
-  private storeNext(store: () => Promise<void>) {
-    this.storing = this.storing.then(store).catch((err) => logger.error(err))
-  }
+  // What is seen while the previous marks are stored goes into one change
+  private storeUnstored() {
+    this.storing = this.storing.then(async () => {
+      const seenResources = this.unstoredResources
+      const seenActivityHrefs = this.unstoredActivityHrefs
+      if (seenResources.length === 0 && seenActivityHrefs.length === 0) {
+        return
+      }
 
-  // Resources that were saved while the previous ones were stored go into one change
-  private async storeUnstoredResources() {
-    const seenResources = this.unstoredResources
-    if (seenResources.length === 0) {
-      return
-    }
-
-    this.unstoredResources = []
-    await this.store({ seenResources, seenActivityHrefs: [] })
-    this.storedResources.push(
-      ...seenResources.map(({ href, lastModified }) => ({ href, lastModified }))
-    )
-  }
-
-  private async store(seen: Omit<SeenMarking, "items">) {
-    await storeSeenMarking(this.pageLink, { ...seen, items: this.items })
+      this.unstoredResources = []
+      this.unstoredActivityHrefs = []
+      try {
+        await storeSeenMarking(this.pageLink, {
+          items: this.seenAfterDownload.items,
+          seenResources,
+          seenActivityHrefs,
+          detectFileUpdates: this.seenAfterDownload.detectFileUpdates,
+        })
+      } catch (err) {
+        logger.error(err)
+        this.unstoredResources.unshift(...seenResources)
+        this.unstoredActivityHrefs.unshift(...seenActivityHrefs)
+      }
+    })
   }
 
   // Nobody listens when the tab was closed or shows another page by now
@@ -106,7 +87,6 @@ class SeenMarker implements DownloadObserver {
       await chrome.tabs.sendMessage(tabId, {
         command: COMMANDS.DOWNLOAD_MARKED_AS_SEEN,
         pageLink: this.pageLink,
-        seenResources: this.storedResources,
       } satisfies DownloadMarkedAsSeenMessage)
     } catch (err) {
       logger.debug(err)

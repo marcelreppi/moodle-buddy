@@ -119,10 +119,12 @@ async function openDashboard(
   setup: MoodleSetup & {
     storedOptions?: typeof defaultExtensionOptions
     courseData?: Record<string, unknown>
+    storedValues?: Record<string, unknown>
     mainContent?: string
   }
 ) {
   const browser = createFakeBrowser({
+    ...setup.storedValues,
     courseData: setup.courseData ?? {},
     ...(setup.storedOptions && { options: setup.storedOptions }),
   })
@@ -188,6 +190,8 @@ const SEEN_FILE = `${origin}/mod/resource/view.php?id=11`
 const NEW_FILE = `${origin}/mod/resource/view.php?id=12`
 const UPDATED_FILE = `${origin}/mod/resource/view.php?id=13`
 const REAPPEARED_FILE = `${origin}/mod/resource/view.php?id=14`
+const ADDED_FILE = `${origin}/mod/resource/view.php?id=16`
+const ADDED_FORUM = `${origin}/mod/forum/view.php?id=17`
 const NEW_ACTIVITY = `${origin}/mod/forum/view.php?id=15`
 const FILES_OF_COURSE = [SEEN_FILE, NEW_FILE, UPDATED_FILE, REAPPEARED_FILE]
 const DATE_AT_LAST_VISIT = "Mon, 01 Jun 2026 08:00:00 GMT"
@@ -457,7 +461,7 @@ describe("dashboard scan", () => {
     expect(endOfDownload(messages)).toMatchObject({ completed: 2, errors: 0 })
     expect(announcedHrefs(courseUpdateOf(messages))).toEqual([REAPPEARED_FILE])
     expect(dashboard.storedCourseData(courseLinks[0])).toMatchObject({
-      seenResources: FILES_OF_COURSE,
+      seenResources: expect.arrayContaining(FILES_OF_COURSE),
       newResources: [],
       reappearedResources: [REAPPEARED_FILE],
       seenActivities: [NEW_ACTIVITY],
@@ -482,7 +486,7 @@ describe("dashboard scan", () => {
     expect(announcedHrefs(courseUpdateOf(messages))).toEqual([])
     const storedCourseData = dashboard.storedCourseData(courseLinks[0])
     expect(storedCourseData).toMatchObject({
-      seenResources: FILES_OF_COURSE,
+      seenResources: expect.arrayContaining(FILES_OF_COURSE),
       newResources: [],
       seenActivities: [NEW_ACTIVITY],
       newActivities: [],
@@ -620,7 +624,7 @@ describe("dashboard scan", () => {
     await vi.advanceTimersByTimeAsync(3000)
 
     expect(dashboard.storedCourseData(courseLinks[0])).toMatchObject({
-      seenResources: FILES_OF_COURSE,
+      seenResources: expect.arrayContaining(FILES_OF_COURSE),
       newResources: [],
       lastModifiedHeaders: { [UPDATED_FILE]: DATE_NOW },
     })
@@ -666,9 +670,96 @@ describe("dashboard scan", () => {
     const messages = await dashboard.send({
       command: COMMANDS.DOWNLOAD_MARKED_AS_SEEN,
       pageLink: courseLink(99),
-      seenResources: [],
     } as Message)
 
     expect(messages).toEqual([])
+  })
+
+  it("keeps what another tab has seen of the course while its files were downloaded", async () => {
+    const dashboard = await openDashboardWithEveryKindOfUpdate()
+    const download = await startDownloadOfFirstCourse(dashboard, COMMANDS.DASHBOARD_DOWNLOAD_NEW)
+    const { resources, activities } = download.seenAfterDownload!.items
+    const { chromePageStorage } = await import("../../tracking/pageStorage")
+
+    // A file and a forum were added to the course, and its page in another tab marks all as seen
+    const pageInOtherTab = await chromePageStorage.trackScan(courseLinks[0], {
+      items: {
+        resources: [...resources, { ...resources[0], href: ADDED_FILE }],
+        activities: [...activities, { ...activities[0], href: ADDED_FORUM }],
+      },
+      hrefsWithUnknownDate: [],
+      detectFileUpdates: true,
+    })
+    await chromePageStorage.markAsSeen(courseLinks[0], {
+      items: pageInOtherTab,
+      detectFileUpdates: true,
+    })
+    await dashboard.saveDownloads(1, 2)
+
+    const stored = dashboard.storedCourseData(courseLinks[0])
+    expect(stored.seenResources).toContain(ADDED_FILE)
+    expect(stored.seenActivities).toContain(ADDED_FORUM)
+    expect(stored.missingResources ?? []).toEqual([])
+    expect(stored.missingActivities ?? []).toEqual([])
+  })
+
+  it("stores nothing for a course whose data was cleared while its files were downloaded", async () => {
+    const dashboard = await openDashboardWithEveryKindOfUpdate()
+    await startDownloadOfFirstCourse(dashboard, COMMANDS.DASHBOARD_DOWNLOAD_NEW)
+
+    dashboard.browser.setStorage({ courseData: {} })
+    await dashboard.saveDownloads(1)
+    const messages = await dashboard.failDownloads(2)
+
+    expect(endOfDownload(messages)).toMatchObject({ completed: 1, errors: 1 })
+    expect(dashboard.browser.storage().courseData).toEqual({})
+  })
+
+  it("does not bring back the updates of a course that another tab has marked as seen", async () => {
+    const nothingSeen = {
+      seenResources: [],
+      newResources: [],
+      seenActivities: [],
+      newActivities: [],
+    }
+    const dashboard = await openDashboard({
+      storedOptions: defaultExtensionOptions,
+      courseData: { [courseLinks[0]]: nothingSeen, [courseLinks[1]]: nothingSeen },
+    })
+    const courses = scannedCoursesOf(await dashboard.openPopup())
+    expect(dashboard.browser.storage().nUpdatesByCourseLink).toEqual({
+      [courseLinks[0]]: 1,
+      [courseLinks[1]]: 1,
+    })
+    const { chromePageStorage } = await import("../../tracking/pageStorage")
+
+    await chromePageStorage.markAsSeen(courseLinks[1], {
+      items: courses[1],
+      detectFileUpdates: false,
+    })
+    await startDownloadOfFirstCourse(dashboard, COMMANDS.DASHBOARD_DOWNLOAD_NEW)
+    await dashboard.saveDownloads(1)
+
+    expect(dashboard.browser.storage()).toMatchObject({
+      nUpdates: 0,
+      nUpdatesByCourseLink: { [courseLinks[0]]: 0, [courseLinks[1]]: 0 },
+    })
+  })
+
+  it("counts the courses that the dashboard shows and no longer a course that it lost", async () => {
+    const dashboard = await openDashboard({
+      storedOptions: defaultExtensionOptions,
+      courseData: {},
+      storedValues: {
+        nUpdates: 5,
+        nUpdatesByCourseLink: { [courseLinks[0]]: 2, [courseLink(99)]: 3 },
+      },
+    })
+
+    expect(dashboard.browser.storage()).toMatchObject({
+      nUpdates: 0,
+      nUpdatesByCourseLink: { [courseLinks[0]]: 0, [courseLinks[1]]: 0 },
+    })
+    expect(Object.keys(dashboard.browser.storage().nUpdatesByCourseLink)).toEqual(courseLinks)
   })
 })
