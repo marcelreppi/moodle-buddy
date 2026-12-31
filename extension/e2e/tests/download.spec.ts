@@ -115,6 +115,32 @@ test.describe("download a selection", () => {
     ])
   })
 
+  test("saves the file of a Moodle page that has another link on the same line", async ({
+    extension,
+    moodle,
+  }) => {
+    // Themes that minify their HTML send the whole page as a single line
+    const fileUrl = `${MOODLE_ORIGIN}/pluginfile.php/6003/mod_resource/content/1/lecture-01.pdf`
+    const minifiedPage =
+      `<html><body id="page-mod-resource-view"><div id="region-main">` +
+      `<a class="btn" href="${MOODLE_ORIGIN}/course/view.php?id=101">Back to the course</a>` +
+      `<object type="application/pdf"><param name="src" value="${fileUrl}"></object>` +
+      `</div></body></html>`
+    moodle.override("/mod/resource/view.php?id=1003", { body: minifiedPage })
+    const page = await extension.openMoodlePage(MARINE_BIOLOGY_COURSE)
+    const popup = await extension.openPopup(page)
+    await popup.waitForScan()
+    await popup.openDetailedSelection()
+
+    await popup.selectResource("Lecture 1 slides")
+    await popup.download()
+
+    await extension.expectDownloads(["Marine Biology 101/Lecture 1 slides.pdf"])
+    expect(extension.readDownload("Marine Biology 101/Lecture 1 slides.pdf")).toContain(
+      `source: ${fileUrl}`
+    )
+  })
+
   test("saves only files when folders are unticked on the simple tab", async ({ extension }) => {
     const page = await extension.openMoodlePage(MARINE_BIOLOGY_COURSE)
     const popup = await extension.openPopup(page)
