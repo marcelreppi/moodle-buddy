@@ -60,6 +60,7 @@ function unseen(resources: Resource[], activities: Activity[] = [forum]): Course
     newResources: resources.map((resource) => resource.href),
     seenActivities: [],
     newActivities: activities.map((activity) => activity.href),
+    updatedRevisions: {},
   }
 }
 
@@ -101,7 +102,6 @@ function downloadMessage({
     seenAfterDownload: {
       items: { resources: listed, activities },
       seenActivityHrefs: marksActivities ? activities.map((activity) => activity.href) : [],
-      detectFileUpdates: true,
     },
   }
 }
@@ -261,6 +261,21 @@ describe("what a download marks as seen", () => {
     expect(storedCourse()).toMatchObject({ seenResources: [], newResources: [link.href] })
   })
 
+  it("keeps a web page that a link leads to and that Moodle stores as a file", async () => {
+    const link = urlResource({ isNew: true, linksToFile: true })
+    const target = `${MOODLE}/pluginfile.php/21/mod_resource/content/1/notes.html`
+    await startBackground({ [COURSE_LINK]: unseen([link]) })
+    mockFetch({ [link.href]: { url: target, contentType: "text/html" } })
+    await startDownload({ listed: [link] }, 1)
+    browser.describeDownload(1, { mime: "text/html", finalUrl: target })
+
+    await browser.completeDownload(1)
+
+    await expectEnd({ completed: 1, errors: 0 })
+    expect(browser.chrome.downloads.removeFile).not.toHaveBeenCalled()
+    expect(storedCourse().seenResources).toEqual([link.href])
+  })
+
   it("marks a web page as seen that Moodle stores as a file", async () => {
     const page = newFile("glossary.html")
     await startBackground({ [COURSE_LINK]: unseen([page]) })
@@ -335,7 +350,6 @@ describe("what a download marks as seen", () => {
     const revisionOfTuesday = { ...file, lastModified: TUESDAY }
     await storeSeenMarking(COURSE_LINK, {
       items: { resources: [revisionOfTuesday], activities: [] },
-      detectFileUpdates: true,
     })
 
     await browser.completeDownload(1)
@@ -563,6 +577,72 @@ describe("the update count of a course after a download", () => {
       nUpdates: 3,
       nUpdatesByCourseLink: { [COURSE_LINK]: 2, [OTHER_COURSE_LINK]: 1 },
     })
+  })
+
+  it("counts a new file that a scan found after the saved one was gone", async () => {
+    await startBackground({ [COURSE_LINK]: unseen([first], []) }, counts)
+    await startDownload({ listed: [first], activities: [] }, 1)
+    await storeScan(COURSE_LINK, {
+      items: { resources: [second], activities: [] },
+      hrefsWithUnknownDate: [],
+      detectFileUpdates: false,
+    })
+    expect(browser.storage().nUpdatesByCourseLink[COURSE_LINK]).toBe(1)
+
+    await browser.completeDownload(1)
+
+    await expectEnd({ completed: 1, errors: 0 })
+    expect(storedCourse().newResources).toEqual([second.href])
+    expect(browser.storage()).toMatchObject({
+      nUpdates: 2,
+      nUpdatesByCourseLink: { [COURSE_LINK]: 1, [OTHER_COURSE_LINK]: 1 },
+    })
+  })
+
+  it("still counts a revision of a file that a scan found while an earlier one was saved", async () => {
+    const file = newFile("notes.pdf", { isNew: false, isUpdated: true, lastModified: MONDAY })
+    const announced: CourseData = {
+      ...unseen([], []),
+      seenResources: [file.href],
+      lastModifiedHeaders: { [file.href]: "Sun, 31 May 2026 08:00:00 GMT" },
+      updatedRevisions: { [file.href]: MONDAY },
+    }
+    await startBackground({ [COURSE_LINK]: announced }, counts)
+    await startDownload({ listed: [file], activities: [] }, 1)
+    await storeScan(COURSE_LINK, {
+      items: { resources: [{ ...file, lastModified: TUESDAY }], activities: [] },
+      hrefsWithUnknownDate: [],
+      detectFileUpdates: true,
+    })
+
+    await browser.completeDownload(1)
+
+    await expectEnd({ completed: 1, errors: 0 })
+    expect(storedCourse().lastModifiedHeaders).toEqual({ [file.href]: MONDAY })
+    expect(browser.storage().nUpdatesByCourseLink[COURSE_LINK]).toBe(1)
+  })
+
+  it("keeps a total that an earlier version stored without the number of each course", async () => {
+    const storedByEarlierVersion = { nUpdates: 2, nUpdatesByCourseLink: {} }
+    await startBackground({ [COURSE_LINK]: unseen([first]) }, storedByEarlierVersion)
+    await startDownload({ listed: [first] }, 1)
+
+    await browser.completeDownload(1)
+
+    await expectEnd({ completed: 1, errors: 0 })
+    expect(browser.storage()).toMatchObject(storedByEarlierVersion)
+  })
+
+  it("keeps the number of a course whose stored data does not tell what is still to be seen", async () => {
+    const { updatedRevisions: _updatedRevisions, ...storedByEarlierVersion } = unseen([first])
+    await startBackground({ [COURSE_LINK]: storedByEarlierVersion }, counts)
+    await startDownload({ listed: [first] }, 1)
+
+    await browser.completeDownload(1)
+
+    await expectEnd({ completed: 1, errors: 0 })
+    expect(storedCourse().seenResources).toEqual([first.href])
+    expect(browser.storage()).toMatchObject(counts)
   })
 
   it("stays out of the total for a page that is not a watched course", async () => {

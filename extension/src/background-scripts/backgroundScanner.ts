@@ -142,9 +142,8 @@ function getMissingLoginReason(
 }
 
 async function scanOverviewCourses(links: string[], signal: AbortSignal): Promise<void> {
-  // Every scan of a course stores its number of updates itself, in step with its tracking data
-  await countUpdatesOfCourses(links)
   const updateCounts: UpdateCountByCourseLink = {}
+  const existingCourseLinks: string[] = []
   const scans: Promise<void>[] = []
   for (const link of links) {
     const response = await fetch(link, { signal })
@@ -160,6 +159,7 @@ async function scanOverviewCourses(links: string[], signal: AbortSignal): Promis
 
     const isCoursePage = response.ok && response.url === link
     if (isCoursePage) {
+      existingCourseLinks.push(link)
       scans.push(scanCourse(link, html, updateCounts, signal))
     } else {
       void addDevLogEntry(
@@ -175,6 +175,8 @@ async function scanOverviewCourses(links: string[], signal: AbortSignal): Promis
     await removeLoginWarning()
     return
   }
+  // A course that Moodle no longer shows is not counted from now on
+  await countUpdatesOfCourses(existingCourseLinks)
   const { nUpdates } = (await chrome.storage.local.get("nUpdates")) as ExtensionStorage
   await showUpdateCount(nUpdates)
   void addDevLogEntry(`Scan finished, updates in total: ${nUpdates}`)

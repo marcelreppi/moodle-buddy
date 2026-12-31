@@ -29,6 +29,8 @@ const PAGE_TYPE = "dashboard" satisfies SupportedPage
 const COURSE_LINK_SEARCH_ROOT = "#region-main"
 
 let error = false
+// A scan that ended early, e.g. because the background script was restarted, is repeated
+let isScanInterrupted = false
 let scanInProgress = true
 let scanTotal = 0
 let scanCompleted = 0
@@ -100,6 +102,7 @@ async function scanOverview(retry = 0) {
   try {
     const maxRetries = 2
     error = false
+    isScanInterrupted = false
     scanInProgress = true
     scanTotal = 0
     scanCompleted = 0
@@ -131,7 +134,6 @@ async function scanOverview(retry = 0) {
       courseLinks = courseLinks.slice(0, options.maxCoursesOnDashboardPage)
 
       scanTotal = courseLinks.length
-      await countUpdatesOfCourses(courseLinks)
 
       if (isDebug) {
         logger.debug(courseLinks)
@@ -139,7 +141,7 @@ async function scanOverview(retry = 0) {
       }
 
       const domParser = new DOMParser()
-      let failedCourses = 0
+      const failedCourseLinks: string[] = []
       for (const link of courseLinks) {
         let courseDocument = document
         try {
@@ -159,7 +161,7 @@ async function scanOverview(retry = 0) {
           scanCompleted++
         } catch (err) {
           scanTotal--
-          failedCourses++
+          failedCourseLinks.push(link)
           logger.error(err)
           sendLog({ errorMessage: err.message, url: link, page: PAGE_TYPE }, courseDocument)
         }
@@ -167,21 +169,26 @@ async function scanOverview(retry = 0) {
       }
 
       // One failing course must not hide the courses that could be scanned
-      error = failedCourses > 0 && courses.length === 0
+      error = failedCourseLinks.length > 0 && courses.length === 0
 
       chrome.storage.local.set({
         overviewCourseLinks: courses.map((c) => c.link),
       } satisfies Partial<ExtensionStorage>)
 
+      // A course that could not be read this time keeps its number of updates
+      const scannedCourseLinks = courses.map((course) => course.link)
+      await countUpdatesOfCourses([...scannedCourseLinks, ...failedCourseLinks])
       showUpdatesOnTabBadge(courses)
     }
 
     scanInProgress = false
     sendScanResults()
   } catch (err) {
-    error = true
+    scanInProgress = false
+    isScanInterrupted = true
     logger.error(err)
     sendLog({ errorMessage: err.message, url: location.href, page: PAGE_TYPE })
+    chrome.runtime.sendMessage({ command: COMMANDS.ERROR_VIEW } satisfies Message)
   }
 }
 
@@ -234,7 +241,6 @@ function sendDownload(
     seenAfterDownload: {
       items: { resources: course.resources, activities: course.activities },
       seenActivityHrefs: course.activities.filter(hasUpdate).map((activity) => activity.href),
-      detectFileUpdates: course.options.detectFileUpdates,
     },
   } satisfies DownloadMessage)
 }
@@ -263,6 +269,11 @@ async function showWhatDownloadMarkedAsSeen({ pageLink }: DownloadMarkedAsSeenMe
 chrome.runtime.onMessage.addListener(async (message: Message) => {
   const { command } = message
   if (command === COMMANDS.INIT_SCAN) {
+    if (isScanInterrupted) {
+      scanOverview()
+      return
+    }
+
     if (error) {
       chrome.runtime.sendMessage({
         command: COMMANDS.ERROR_VIEW,

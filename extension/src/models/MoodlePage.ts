@@ -24,7 +24,7 @@ import {
 } from "@shared/sectionNumbering"
 import { CourseSections } from "../course-context/courseContext"
 import { PageStorage, chromePageStorage } from "../tracking/pageStorage"
-import { SeenMarking, applyTracking, countUpdates } from "../tracking/tracking"
+import { SeenMarking, countUpdates, showStoredUpdates } from "../tracking/tracking"
 
 const MODULE_SELECTOR = "li[id^='module-']"
 
@@ -135,11 +135,9 @@ abstract class MoodlePage {
     }
   }
 
-  private getFileTypeOfModule(node: HTMLElement, name: string): FileType | undefined {
+  private getFileTypeOfIcon(node: HTMLElement): FileType | undefined {
     const iconName = parser.parseFileIconNameFromNode(node)
-    const fileTypeOfIcon = iconName === undefined ? undefined : getFileTypeOfMoodleIcon(iconName)
-    // The name is a title the teacher typed, while Moodle picks the icon from the real file
-    return fileTypeOfIcon ?? getFileTypeOfFileName(name)
+    return iconName === undefined ? undefined : getFileTypeOfMoodleIcon(iconName)
   }
 
   private async addFile(node: HTMLElement, type: "file" | "url") {
@@ -149,12 +147,13 @@ abstract class MoodlePage {
     const section = this.getSectionName(node)
     const sectionIndex = this.getSectionIndex(section, node, href)
     const name = parser.parseFileNameFromNode(node)
-    const fileType = this.getFileTypeOfModule(node, name)
+    const fileTypeOfIcon = this.getFileTypeOfIcon(node)
     const resource: FileResource = {
       href,
       name,
-      fileType,
-      ...(type === "url" && { linksToFile: fileType !== FILE_TYPES.MARKUP }),
+      // The name is a title the teacher typed, while Moodle picks the icon from the real file
+      fileType: fileTypeOfIcon ?? getFileTypeOfFileName(name),
+      ...(type === "url" && { linksToFile: fileTypeOfIcon !== FILE_TYPES.MARKUP }),
       section,
       type,
       isNew: false,
@@ -469,9 +468,8 @@ abstract class MoodlePage {
     marking: Pick<SeenMarking, "seenResources" | "seenActivityHrefs">,
     storage: PageStorage
   ) {
-    const { detectFileUpdates } = this.options
     const items = { resources: this.resources, activities: this.activities }
-    const data = await storage.markAsSeen(this.link, { ...marking, items, detectFileUpdates })
+    const data = await storage.markAsSeen(this.link, { ...marking, items })
     if (!data) {
       throw new Error(`No stored data for ${this.link}`)
     }
@@ -497,7 +495,7 @@ abstract class MoodlePage {
   async showStoredTracking(storage: PageStorage = chromePageStorage): Promise<void> {
     const stored = await storage.getPageData(this.link)
     const items = { resources: this.resources, activities: this.activities }
-    const { resources, activities } = applyTracking(items, stored, this.options)
+    const { resources, activities } = showStoredUpdates(items, stored)
     this.resources = resources
     this.activities = activities
   }

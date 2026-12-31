@@ -425,6 +425,7 @@ describe("MoodlePage", () => {
           ${linkModule(1, "Paper", `${origin}/theme/image.php/boost/core/1700000000/f/pdf`)}
           ${linkModule(2, "Some file", `${origin}/theme/image.php/boost/core/1700000000/f/unknown`)}
           ${linkModule(3, "Web page", `${origin}/theme/image.php/boost/core/1700000000/f/html`)}
+          ${linkModule(5, "Notes.xml", `${origin}/theme/image.php/boost/core/1700000000/f/unknown`)}
           <li id="module-4" class="activity resource modtype_resource">
             <a href="${origin}/mod/resource/view.php?id=4"><span class="instancename">Notes</span></a>
           </li>
@@ -435,6 +436,7 @@ describe("MoodlePage", () => {
         ["Paper", true],
         ["Some file", true],
         ["Web page", false],
+        ["Notes.xml", true],
         ["Notes", undefined],
       ])
     })

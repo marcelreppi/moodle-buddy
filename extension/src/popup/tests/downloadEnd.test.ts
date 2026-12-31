@@ -68,14 +68,25 @@ describe("the end of a download on a course card", () => {
     expect(onOver).toHaveBeenCalledExactlyOnceWith(COURSE, NOT_UPDATED)
   })
 
-  it("is reached in time when the course was updated before the download had ended", () => {
+  it("is reached after the usual moment when the course was updated before the popup heard of it", () => {
     const downloadEnd = createDownloadEndTracker(onOver)
     downloadEnd.courseWasUpdated(COURSE)
     downloadEnd.downloadHasEnded(COURSE)
 
-    vi.advanceTimersByTime(LONGEST_WAIT_MS)
+    vi.advanceTimersByTime(END_DISPLAY_MS)
 
-    expect(onOver).toHaveBeenCalledExactlyOnceWith(COURSE, NOT_UPDATED)
+    expect(onOver).toHaveBeenCalledExactlyOnceWith(COURSE, UPDATED)
+  })
+
+  it("does not take the update of an earlier download for that of the next one", () => {
+    const downloadEnd = createDownloadEndTracker(onOver)
+    downloadEnd.courseWasUpdated(COURSE)
+    downloadEnd.forget(COURSE)
+    downloadEnd.downloadHasEnded(COURSE)
+
+    vi.advanceTimersByTime(END_DISPLAY_MS)
+
+    expect(onOver).not.toHaveBeenCalled()
   })
 
   it("is counted per course", () => {

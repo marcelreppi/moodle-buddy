@@ -65,6 +65,11 @@ export interface CourseData {
   missingActivities?: string[]
   reappearedActivities?: string[]
   lastModifiedHeaders?: Record<string, string | undefined>
+  /**
+   * The dates of the revisions that the last scan announced as updated and that are not seen
+   * since. Missing in data that an earlier version stored.
+   */
+  updatedRevisions?: Record<string, string>
 }
 
 export interface SectionOfModule {

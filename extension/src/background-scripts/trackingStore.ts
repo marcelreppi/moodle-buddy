@@ -3,8 +3,9 @@ import logger from "@shared/logger"
 import {
   PageScan,
   SeenMarking,
+  StoredRevisions,
   TrackingResult,
-  countUpdates,
+  countStoredUpdates,
   trackScan,
   trackSeenMarking,
 } from "../tracking/tracking"
@@ -64,14 +65,18 @@ function changeTracking<T>(change: (tracking: Tracking) => TrackingChange<T>): P
   })
 }
 
-/** Returns nothing when the count of the page is not stored or stays as it is. */
+/**
+ * Counts the updates of a page again from what is stored for it. Returns nothing when the page
+ * is not one of the counted courses, or when its number stays as it is.
+ */
 function getChangedUpdateCounts(
   updateCounts: UpdateCountByCourseLink,
   pageLink: string,
-  updateCount: number
+  pageData: CourseData
 ): UpdateCountByCourseLink | undefined {
+  const updateCount = countStoredUpdates(pageData)
   const isCounted = pageLink in updateCounts
-  if (!isCounted || updateCounts[pageLink] === updateCount) {
+  if (!isCounted || updateCount === undefined || updateCounts[pageLink] === updateCount) {
     return undefined
   }
   return { ...updateCounts, [pageLink]: updateCount }
@@ -84,16 +89,12 @@ export function storeScan(pageLink: string, scan: PageScan): Promise<TrackingRes
     return {
       result,
       courseData: { ...courseData, [pageLink]: result.data },
-      updateCounts: getChangedUpdateCounts(updateCounts, pageLink, countUpdates(result)),
+      updateCounts: getChangedUpdateCounts(updateCounts, pageLink, result.data),
     }
   })
 }
 
-/**
- * Stores what was seen of a page and lowers its number of updates by those that are seen now.
- * The number is not counted again, because the listing of a download can be older than the
- * last scan. Resolves without a result when nothing is stored for the page.
- */
+/** Stores what was seen of a page. Resolves without a result when nothing is stored for it. */
 export function storeSeenMarking(
   pageLink: string,
   marking: SeenMarking
@@ -104,32 +105,39 @@ export function storeSeenMarking(
       return { result: undefined }
     }
 
-    const { data, clearedUpdateCount } = trackSeenMarking(stored, marking)
-    const updateCount = Math.max(0, (updateCounts[pageLink] ?? 0) - clearedUpdateCount)
+    const data = trackSeenMarking(stored, marking)
     return {
       result: data,
       courseData: { ...courseData, [pageLink]: data },
-      updateCounts: getChangedUpdateCounts(updateCounts, pageLink, updateCount),
+      updateCounts: getChangedUpdateCounts(updateCounts, pageLink, data),
     }
   })
 }
 
+/** Returns the revisions that are stored for a page at this moment. */
+export function readStoredRevisions(pageLink: string): Promise<StoredRevisions> {
+  return changeTracking(({ courseData }) => {
+    const { lastModifiedHeaders, updatedRevisions } = courseData[pageLink] ?? {}
+    return { result: { lastModifiedHeaders, updatedRevisions } }
+  })
+}
+
 /**
- * Makes the given courses the ones whose updates are counted. A course that is already counted
- * keeps its number, which only a scan or a marking of that course changes.
+ * Makes the given courses the ones whose updates are counted, once a scan could read Moodle.
+ * Each number is counted from what is stored for the course. A course whose stored data does
+ * not tell it keeps the number it had, and is not counted when it had none.
  */
 export function countUpdatesOfCourses(courseLinks: string[]): Promise<void> {
-  return changeTracking(({ updateCounts }) => {
-    const countedLinks = Object.keys(updateCounts)
-    const areCoursesCounted =
-      countedLinks.length === courseLinks.length &&
-      courseLinks.every((courseLink) => courseLink in updateCounts)
-    if (areCoursesCounted) {
-      return { result: undefined }
+  return changeTracking(({ courseData, updateCounts }) => {
+    const counts: UpdateCountByCourseLink = {}
+    for (const courseLink of courseLinks) {
+      const pageData = courseData[courseLink]
+      const updateCount = (pageData && countStoredUpdates(pageData)) ?? updateCounts[courseLink]
+      if (updateCount !== undefined) {
+        counts[courseLink] = updateCount
+      }
     }
-
-    const counts = courseLinks.map((courseLink) => [courseLink, updateCounts[courseLink] ?? 0])
-    return { result: undefined, updateCounts: Object.fromEntries(counts) }
+    return { result: undefined, updateCounts: counts }
   })
 }
 

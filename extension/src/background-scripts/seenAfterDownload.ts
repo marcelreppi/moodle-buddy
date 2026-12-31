@@ -2,7 +2,8 @@ import { DownloadMarkedAsSeenMessage, DownloadMessage, Resource, SeenAfterDownlo
 import { COMMANDS } from "@shared/constants"
 import logger from "@shared/logger"
 import { DownloadObserver, NO_DOWNLOAD_OBSERVER } from "./downloadObserver"
-import { storeSeenMarking } from "./trackingStore"
+import { StoredRevisions } from "../tracking/tracking"
+import { readStoredRevisions, storeSeenMarking } from "./trackingStore"
 
 type TrackedDownload = Pick<DownloadMessage, "courseLink" | "seenAfterDownload">
 
@@ -17,6 +18,7 @@ class SeenMarker implements DownloadObserver {
   // What is seen but not stored yet. It stays here when storing fails, for the next attempt.
   private unstoredResources: Resource[] = []
   private unstoredActivityHrefs: string[]
+  private revisionsAtStart?: StoredRevisions
   private storing: Promise<void> = Promise.resolve()
 
   constructor(
@@ -60,18 +62,18 @@ class SeenMarker implements DownloadObserver {
     this.storing = this.storing.then(async () => {
       const seenResources = this.unstoredResources
       const seenActivityHrefs = this.unstoredActivityHrefs
-      if (seenResources.length === 0 && seenActivityHrefs.length === 0) {
-        return
-      }
-
       this.unstoredResources = []
       this.unstoredActivityHrefs = []
       try {
+        this.revisionsAtStart ??= await readStoredRevisions(this.pageLink)
+        if (seenResources.length === 0 && seenActivityHrefs.length === 0) {
+          return
+        }
         await storeSeenMarking(this.pageLink, {
           items: this.seenAfterDownload.items,
           seenResources,
           seenActivityHrefs,
-          detectFileUpdates: this.seenAfterDownload.detectFileUpdates,
+          revisionsAtStart: this.revisionsAtStart,
         })
       } catch (err) {
         logger.error(err)

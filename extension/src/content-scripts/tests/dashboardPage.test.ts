@@ -2,7 +2,7 @@ import { DOMParser, parseHTML } from "linkedom"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { COMMANDS } from "@shared/constants"
-import { createFakeBrowser } from "../../../test/fakeBrowser"
+import { type FakeBrowser, createFakeBrowser } from "../../../test/fakeBrowser"
 import defaultExtensionOptions from "@shared/defaultExtensionOptions"
 import {
   CourseData,
@@ -121,6 +121,8 @@ async function openDashboard(
     courseData?: Record<string, unknown>
     storedValues?: Record<string, unknown>
     mainContent?: string
+    /** Called before the page starts its scan. */
+    prepare?: (browser: FakeBrowser) => void
   }
 ) {
   const browser = createFakeBrowser({
@@ -146,6 +148,7 @@ async function openDashboard(
   vi.stubGlobal("DOMParser", DOMParser)
   vi.stubGlobal("fetch", vi.fn(moodle.fetch))
 
+  setup.prepare?.(browser)
   await import("../../background-scripts/downloader")
   await import("../dashboardPage")
   // The scan waits two seconds for the dashboard to finish loading
@@ -250,6 +253,19 @@ async function openDashboardWithEveryKindOfUpdate(storedDates: Record<string, st
   })
   await dashboard.openPopup()
   return dashboard
+}
+
+function failNextWriteOfUpdateCounts(browser: FakeBrowser) {
+  const { set } = browser.chrome.storage.local
+  const write = set.getMockImplementation()
+  let hasFailed = false
+  set.mockImplementation(async (items) => {
+    if (!hasFailed && "nUpdatesByCourseLink" in items) {
+      hasFailed = true
+      throw new Error("The storage is full")
+    }
+    await write?.(items)
+  })
 }
 
 function downloadOfFirstCourse(
@@ -692,7 +708,6 @@ describe("dashboard scan", () => {
     })
     await chromePageStorage.markAsSeen(courseLinks[0], {
       items: pageInOtherTab,
-      detectFileUpdates: true,
     })
     await dashboard.saveDownloads(1, 2)
 
@@ -735,7 +750,6 @@ describe("dashboard scan", () => {
 
     await chromePageStorage.markAsSeen(courseLinks[1], {
       items: courses[1],
-      detectFileUpdates: false,
     })
     await startDownloadOfFirstCourse(dashboard, COMMANDS.DASHBOARD_DOWNLOAD_NEW)
     await dashboard.saveDownloads(1)
@@ -744,6 +758,37 @@ describe("dashboard scan", () => {
       nUpdates: 0,
       nUpdatesByCourseLink: { [courseLinks[0]]: 0, [courseLinks[1]]: 0 },
     })
+  })
+
+  it("scans again at the next request of the popup when the counted courses could not be stored", async () => {
+    const dashboard = await openDashboard({
+      storedOptions: defaultExtensionOptions,
+      prepare: failNextWriteOfUpdateCounts,
+    })
+    expect(commandsOf(dashboard.sent)).not.toContain(COMMANDS.SCAN_RESULT)
+
+    await dashboard.openPopup()
+    await vi.advanceTimersByTimeAsync(3000)
+
+    expect(scannedCourseNames(dashboard.sent)).toEqual(["Course 1", "Course 2"])
+    expect(commandsOf(await dashboard.openPopup())).toEqual([COMMANDS.SCAN_RESULT])
+  })
+
+  it("keeps the number of updates of a course that could not be read this time", async () => {
+    const dashboard = await openDashboard({
+      storedOptions: defaultExtensionOptions,
+      failingCourses: [1],
+      storedValues: {
+        nUpdates: 5,
+        nUpdatesByCourseLink: { [courseLinks[0]]: 2, [courseLink(99)]: 3 },
+      },
+    })
+
+    expect(dashboard.browser.storage()).toMatchObject({
+      nUpdates: 2,
+      nUpdatesByCourseLink: { [courseLinks[0]]: 2, [courseLinks[1]]: 0 },
+    })
+    expect(Object.keys(dashboard.browser.storage().nUpdatesByCourseLink)).toHaveLength(2)
   })
 
   it("counts the courses that the dashboard shows and no longer a course that it lost", async () => {

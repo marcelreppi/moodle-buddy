@@ -141,14 +141,16 @@ export function getWrongContentReason(
 }
 
 /**
- * A link can answer the request for its headers like a file and the request of the browser with
- * a web page, e.g. the sign-in page of the site that has the file.
+ * A link to another site can answer the request for its headers like a file and the request of
+ * the browser with a web page, e.g. the sign-in page of the site that has the file. A web page
+ * that Moodle stores as a file is the file.
  */
 function getLinkedWebPageReason(
-  resource: Resource,
+  { url, resource }: RunningDownload,
   download: DownloadDetails
 ): NoFileReason | undefined {
-  const isWebPageInsteadOfFile = isLinkToFile(resource) && isWebPageType(download.mime)
+  const isWebPageInsteadOfFile =
+    isLinkToFile(resource) && !isMoodleFileURL(url) && isWebPageType(download.mime)
   return isWebPageInsteadOfFile ? NO_FILE_REASON.LINKED_WEB_PAGE : undefined
 }
 
@@ -396,7 +398,7 @@ export class Downloader {
     // Not earlier, or cancelling in the meantime would write the file off as never started
     this.inProgress.delete(id)
     const wrongContent =
-      getWrongContentReason(file.url, details) ?? getLinkedWebPageReason(file.resource, details)
+      getWrongContentReason(file.url, details) ?? getLinkedWebPageReason(file, details)
     if (wrongContent !== undefined) {
       await this.onWrongContent(id, file, wrongContent)
       return

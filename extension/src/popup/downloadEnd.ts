@@ -35,10 +35,13 @@ export function createDownloadEndTracker(
   onOver: (courseLink: string, isCourseUpdated: boolean) => void
 ) {
   const endedDownloads = new Map<string, EndedDownload>()
+  // The page can tell what a course announces before the popup hears that the download is over
+  const coursesUpdatedBeforeEnd = new Set<string>()
 
   function forget(courseLink: string) {
     endedDownloads.get(courseLink)?.timers.forEach(clearTimeout)
     endedDownloads.delete(courseLink)
+    coursesUpdatedBeforeEnd.delete(courseLink)
   }
 
   function finish(courseLink: string, { isCourseUpdated }: EndedDownload) {
@@ -51,10 +54,12 @@ export function createDownloadEndTracker(
     forget,
     forgetAll() {
       Array.from(endedDownloads.keys()).forEach(forget)
+      coursesUpdatedBeforeEnd.clear()
     },
     downloadHasEnded(courseLink: string) {
+      const isCourseUpdated = coursesUpdatedBeforeEnd.has(courseLink)
       forget(courseLink)
-      const endedDownload: EndedDownload = { isEndShown: false, isCourseUpdated: false, timers: [] }
+      const endedDownload: EndedDownload = { isEndShown: false, isCourseUpdated, timers: [] }
       endedDownload.timers = [
         setTimeout(() => {
           endedDownload.isEndShown = true
@@ -69,6 +74,7 @@ export function createDownloadEndTracker(
     courseWasUpdated(courseLink: string) {
       const endedDownload = endedDownloads.get(courseLink)
       if (endedDownload === undefined) {
+        coursesUpdatedBeforeEnd.add(courseLink)
         return
       }
 

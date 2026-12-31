@@ -139,8 +139,6 @@ export interface SeenAfterDownload {
   items: PageItems
   // Marked whatever becomes of the files. Other activities can be found while the files are saved.
   seenActivityHrefs: string[]
-  // Whether the page compares the dates of its files
-  detectFileUpdates: boolean
 }
 
 export interface DownloadMessage extends Message {

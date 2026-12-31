@@ -24,6 +24,7 @@ const WARNING_BADGE_COLOR = [253, 230, 138, 255]
 const DEFAULT_BADGE_COLOR = [85, 85, 85, 255]
 const SUPPORTED_ACTIVITY_PAGE = "/mod/assign/view.php?id=1006"
 const ENROLMENT_PATH = "/enrol/index.php"
+const DELETED_COURSE = `${COURSE_PATH}?id=999999`
 
 async function openWebsite(extension: Extension): Promise<Page> {
   const website = await extension.context.newPage()
@@ -234,6 +235,21 @@ test.describe("expired Moodle session", () => {
     expect(moodle.requestsTo(COURSE_PATH)).toHaveLength(courseRequests + 1)
   })
 
+  test("keeps a known total that is stored without the number of each course", async ({
+    extension,
+  }) => {
+    // What the released version has stored when the extension is updated
+    await extension.setStorage({ nUpdatesByCourseLink: {} })
+
+    const page = await openWebsite(extension)
+    await page.bringToFront()
+
+    await expect.poll(() => extension.badgeText()).toBe(LOGIN_REQUIRED_BADGE)
+    const storage = await extension.storage()
+    expect(storage.nUpdates).toBe(UPDATES_BEFORE_LOGOUT)
+    expect(storage.nUpdatesByCourseLink).toEqual({})
+  })
+
   test("removes the warning once the courses can be scanned again", async ({
     extension,
     moodle,
@@ -402,6 +418,26 @@ test("does not request courses while the student is logging in", async ({ extens
 
   await extension.openMoodlePage(UNSUPPORTED_MOODLE_PAGE)
   await expect.poll(() => moodle.requestsTo(COURSE_PATH).length).toBeGreaterThan(courseRequests)
+})
+
+test("no longer counts a course that was deleted", async ({ extension, moodle }) => {
+  await extension.watchDashboardCourses()
+  const { overviewCourseLinks } = await extension.storage()
+  const deletedCourse = `${MOODLE_ORIGIN}${DELETED_COURSE}`
+  moodle.override(DELETED_COURSE, { status: 404 })
+  moodle.override(STATISTICS_COURSE, { file: STATISTICS_COURSE_UPDATE })
+  await extension.setStorage({
+    overviewCourseLinks: [deletedCourse, ...overviewCourseLinks],
+    lastBackgroundScanMillis: 0,
+  })
+
+  const page = await extension.openMoodlePage(UNSUPPORTED_MOODLE_PAGE)
+  await page.bringToFront()
+
+  await expect.poll(() => extension.badgeText(), { timeout: SCAN_TIMEOUT_MS }).toBe("1")
+  const storage = await extension.storage()
+  expect(Object.keys(storage.nUpdatesByCourseLink ?? {})).toEqual(overviewCourseLinks)
+  expect(storage.backgroundScanNeedsLogin).toBe(false)
 })
 
 test("skips enrolment redirects with a login URL in the query string", async ({
