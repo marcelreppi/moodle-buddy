@@ -12,7 +12,14 @@ function isDashboardScanResult(
 }
 
 const origin = "https://moodle.example.edu"
-const courseLinks = [1, 2].map((id) => `${origin}/course/view.php?id=${id}`)
+function courseLink(id: number): string {
+  return `${origin}/course/view.php?id=${id}`
+}
+
+const courseLinks = [1, 2].map(courseLink)
+const linksOfTwoCourses = `
+  <div data-region="courses-view" data-grouping="all"></div>
+  ${courseLinks.map((link) => `<a href="${link}">Course</a>`).join("")}`
 
 function coursePage(id: number): string {
   return `
@@ -29,13 +36,15 @@ function coursePage(id: number): string {
 }
 
 /**
- * Loads the dashboard content script on a dashboard with two courses and lets its scan finish.
+ * Loads the dashboard content script on a dashboard and lets its scan finish. The dashboard
+ * links two courses unless other main content is given.
  * Returns what the script sent and a way to send it a message from the popup.
  */
 async function openDashboard(setup: {
   storedOptions?: typeof defaultExtensionOptions
   failingCourses?: number[]
   courseData?: Record<string, unknown>
+  mainContent?: string
 }) {
   const local: Record<string, unknown> = {
     courseData: setup.courseData ?? {},
@@ -63,8 +72,7 @@ async function openDashboard(setup: {
     parseHTML(`
       <html><head><script>M.cfg = {"theme":"boost","sesskey":"private"};</script></head>
       <body class="format-site"><div id="region-main">
-        <div data-region="courses-view" data-grouping="all"></div>
-        ${courseLinks.map((link) => `<a href="${link}">Course</a>`).join("")}
+        ${setup.mainContent ?? linksOfTwoCourses}
       </div></body></html>
     `).document
   )
@@ -121,6 +129,28 @@ describe("dashboard scan", () => {
     const dashboard = await openDashboard({ storedOptions: defaultExtensionOptions })
 
     expect(scannedCourseNames(await dashboard.openPopup())).toEqual(["Course 1", "Course 2"])
+  })
+
+  it("scans the visible course links inside and outside the course overview", async () => {
+    const dashboard = await openDashboard({
+      storedOptions: defaultExtensionOptions,
+      mainContent: `
+        <div data-region="recentlyaccessedcourses-view">
+          <a href="${courseLink(3)}">Course</a>
+        </div>
+        <div data-region="myoverview">
+          <div data-region="courses-view" data-grouping="all">
+            <div data-region="paged-content-page" hidden>
+              <div data-region="course-content"><a href="${courseLink(1)}">Course</a></div>
+            </div>
+            <div data-region="paged-content-page">
+              <div data-region="course-content"><a href="${courseLink(2)}">Course</a></div>
+            </div>
+          </div>
+        </div>`,
+    })
+
+    expect(scannedCourseNames(await dashboard.openPopup())).toEqual(["Course 3", "Course 2"])
   })
 
   it("scans with the default options when no options are stored yet", async () => {
