@@ -774,6 +774,24 @@ describe("dashboard scan", () => {
     expect(commandsOf(await dashboard.openPopup())).toEqual([COMMANDS.SCAN_RESULT])
   })
 
+  it("scans again at the next request of the popup when the scan of a course could not be stored", async () => {
+    const watchedBefore = [courseLink(7)]
+    const dashboard = await openDashboard({
+      storedOptions: defaultExtensionOptions,
+      storedValues: { overviewCourseLinks: watchedBefore },
+      prepare: (browser) => browser.cutNextConnection(),
+    })
+    expect(commandsOf(dashboard.sent)).not.toContain(COMMANDS.SCAN_RESULT)
+    expect(dashboard.browser.storage().overviewCourseLinks).toEqual(watchedBefore)
+
+    await dashboard.openPopup()
+    await vi.advanceTimersByTimeAsync(3000)
+
+    expect(scannedCourseNames(dashboard.sent)).toEqual(["Course 1", "Course 2"])
+    expect(dashboard.browser.storage().overviewCourseLinks).toEqual(courseLinks)
+    expect(commandsOf(await dashboard.openPopup())).toEqual([COMMANDS.SCAN_RESULT])
+  })
+
   it("keeps the number of updates of a course that could not be read this time", async () => {
     const dashboard = await openDashboard({
       storedOptions: defaultExtensionOptions,

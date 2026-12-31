@@ -3,9 +3,9 @@ import logger from "@shared/logger"
 import {
   PageScan,
   SeenMarking,
-  StoredRevisions,
   TrackingResult,
   countStoredUpdates,
+  trackFoundRevision,
   trackScan,
   trackSeenMarking,
 } from "../tracking/tracking"
@@ -114,11 +114,24 @@ export function storeSeenMarking(
   })
 }
 
-/** Returns the revisions that are stored for a page at this moment. */
-export function readStoredRevisions(pageLink: string): Promise<StoredRevisions> {
-  return changeTracking(({ courseData }) => {
-    const { lastModifiedHeaders, updatedRevisions } = courseData[pageLink] ?? {}
-    return { result: { lastModifiedHeaders, updatedRevisions } }
+/** Stores the revision of a file that the downloader has found on Moodle. */
+export function storeFoundRevision(
+  pageLink: string,
+  href: string,
+  lastModified: string
+): Promise<void> {
+  return changeTracking(({ courseData, updateCounts }) => {
+    const stored = courseData[pageLink]
+    if (!stored) {
+      return { result: undefined }
+    }
+
+    const data = trackFoundRevision(stored, href, lastModified)
+    return {
+      result: undefined,
+      courseData: { ...courseData, [pageLink]: data },
+      updateCounts: getChangedUpdateCounts(updateCounts, pageLink, data),
+    }
   })
 }
 

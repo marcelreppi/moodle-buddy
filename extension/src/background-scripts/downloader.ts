@@ -853,6 +853,7 @@ export class Downloader {
 
     const lastModified = file.lastModified ?? resource.lastModified
     if (file.lastModified !== undefined) {
+      this.observer.onRevisionFound(resource, file.lastModified)
       this.savedLastModifiedByResource.set(resource, file.lastModified)
     }
     await this.download(file.url, fileName, { ...resource, lastModified }, resource)

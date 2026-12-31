@@ -37,6 +37,9 @@ const COURSE_PAGE_TIMEOUT_MS = 10_000
 
 const NO_ANSWER_MESSAGE = "The background script did not answer the tracking request"
 
+/** The tracking data could not be read or changed. Moodle has nothing to do with it. */
+export class TrackingRequestError extends Error {}
+
 /**
  * Lets the background script change the tracking data. It is the only one that writes it, one
  * change after the other, because every page and the downloader share one storage entry.
@@ -47,7 +50,7 @@ function requestTracking<T>(request: TrackingRequest): Promise<T> {
     port.onMessage.addListener(({ result, error }: TrackingResponse) => {
       port.disconnect()
       if (error !== undefined) {
-        reject(new Error(error))
+        reject(new TrackingRequestError(error))
         return
       }
       resolve(result as T)
@@ -55,7 +58,7 @@ function requestTracking<T>(request: TrackingRequest): Promise<T> {
     port.onDisconnect.addListener(() => {
       // The browser reports an error that nobody has read
       void chrome.runtime.lastError
-      reject(new Error(NO_ANSWER_MESSAGE))
+      reject(new TrackingRequestError(NO_ANSWER_MESSAGE))
     })
     port.postMessage(request)
   })

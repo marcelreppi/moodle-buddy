@@ -185,6 +185,38 @@ describe("what a page asks the background script to store", () => {
     expect(Object.keys(browser.storage().nUpdatesByCourseLink)).toEqual([COURSE_LINK])
   })
 
+  it("counts a file that is listed twice as often as the page announces it", async () => {
+    await startBackground({
+      courseData: { [COURSE_LINK]: seen([lecture]) },
+      nUpdatesByCourseLink: { [COURSE_LINK]: 0 },
+      nUpdates: 0,
+    })
+
+    const result = await pageStorage.trackScan(COURSE_LINK, scanOf([lecture, exercise, exercise]))
+
+    expect(result.resources.filter(({ isNew }) => isNew)).toHaveLength(2)
+    expect(browser.storage().nUpdates).toBe(2)
+  })
+
+  it("no longer counts a replaced file that was removed before it was seen", async () => {
+    const replacement = { ...lecture, href: exercise.href }
+    await startBackground({
+      courseData: {},
+      nUpdatesByCourseLink: { [COURSE_LINK]: 0 },
+      nUpdates: 0,
+    })
+    await pageStorage.trackScan(COURSE_LINK, scanOf([lecture]))
+    await pageStorage.trackScan(COURSE_LINK, scanOf([replacement]))
+    expect(browser.storage().nUpdates).toBe(1)
+
+    const afterRemoval = await pageStorage.trackScan(COURSE_LINK, scanOf([]))
+    expect(browser.storage().nUpdates).toBe(0)
+
+    await pageStorage.markAsSeen(COURSE_LINK, { items: afterRemoval })
+    await pageStorage.trackScan(COURSE_LINK, scanOf([]))
+    expect(browser.storage().nUpdates).toBe(0)
+  })
+
   it("reads the stored data once for every change", async () => {
     await startBackground({ courseData: { [COURSE_LINK]: seen([lecture]) } })
     const found = await pageStorage.trackScan(COURSE_LINK, scanOf([lecture, exercise]))

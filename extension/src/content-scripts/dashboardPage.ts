@@ -22,7 +22,7 @@ import { getMoodleDiagnostics } from "@shared/moodleDiagnostics"
 import logger from "@shared/logger"
 import { COMMANDS } from "@shared/constants"
 import { loadOptions } from "@shared/options"
-import { countUpdatesOfCourses } from "../tracking/pageStorage"
+import { TrackingRequestError, countUpdatesOfCourses } from "../tracking/pageStorage"
 import { hasUpdate } from "../tracking/tracking"
 
 const PAGE_TYPE = "dashboard" satisfies SupportedPage
@@ -160,6 +160,10 @@ async function scanOverview(retry = 0) {
           courses.push(course)
           scanCompleted++
         } catch (err) {
+          // Not a failure of the course: the whole scan is repeated at the next request
+          if (err instanceof TrackingRequestError) {
+            throw err
+          }
           scanTotal--
           failedCourseLinks.push(link)
           logger.error(err)
@@ -241,6 +245,7 @@ function sendDownload(
     seenAfterDownload: {
       items: { resources: course.resources, activities: course.activities },
       seenActivityHrefs: course.activities.filter(hasUpdate).map((activity) => activity.href),
+      detectFileUpdates: course.options.detectFileUpdates,
     },
   } satisfies DownloadMessage)
 }

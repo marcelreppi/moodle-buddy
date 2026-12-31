@@ -60,7 +60,9 @@ function unseen(resources: Resource[], activities: Activity[] = [forum]): Course
     newResources: resources.map((resource) => resource.href),
     seenActivities: [],
     newActivities: activities.map((activity) => activity.href),
-    updatedRevisions: {},
+    unseenRevisions: {},
+    listedResources: resources.map((resource) => resource.href),
+    listedActivities: activities.map((activity) => activity.href),
   }
 }
 
@@ -102,6 +104,7 @@ function downloadMessage({
     seenAfterDownload: {
       items: { resources: listed, activities },
       seenActivityHrefs: marksActivities ? activities.map((activity) => activity.href) : [],
+      detectFileUpdates: true,
     },
   }
 }
@@ -310,52 +313,6 @@ describe("what a download marks as seen", () => {
 
     await expectEnd({ completed: 0, errors: 0 })
     expect(storedCourse().seenResources).toEqual([folder.href])
-  })
-
-  it("stores the revision that was saved, not the older one that the page listed", async () => {
-    const file = fileResource({ isUpdated: true, lastModified: MONDAY })
-    await startBackground({
-      [COURSE_LINK]: {
-        seenResources: [file.href],
-        newResources: [],
-        seenActivities: [],
-        newActivities: [],
-        lastModifiedHeaders: { [file.href]: "Sun, 31 May 2026 08:00:00 GMT" },
-      },
-    })
-    mockFetch({
-      [file.href]: {
-        url: `${MOODLE}/pluginfile.php/21/mod_resource/content/2/notes.pdf`,
-        contentType: "application/pdf",
-        lastModified: TUESDAY,
-      },
-    })
-    await startDownload({ listed: [file], activities: [] }, 1)
-
-    await browser.completeDownload(1)
-
-    await expectEnd({ completed: 1, errors: 0 })
-    expect(storedCourse().lastModifiedHeaders).toEqual({ [file.href]: TUESDAY })
-  })
-
-  it("keeps a later revision that another page has seen while this one was downloaded", async () => {
-    const file = newFile("notes.pdf", { isNew: false, isUpdated: true, lastModified: MONDAY })
-    const seenBefore: CourseData = {
-      ...unseen([], []),
-      seenResources: [file.href],
-      lastModifiedHeaders: { [file.href]: "Sun, 31 May 2026 08:00:00 GMT" },
-    }
-    await startBackground({ [COURSE_LINK]: seenBefore })
-    await startDownload({ listed: [file], activities: [] }, 1)
-    const revisionOfTuesday = { ...file, lastModified: TUESDAY }
-    await storeSeenMarking(COURSE_LINK, {
-      items: { resources: [revisionOfTuesday], activities: [] },
-    })
-
-    await browser.completeDownload(1)
-
-    await expectEnd({ completed: 1, errors: 0 })
-    expect(storedCourse().lastModifiedHeaders).toEqual({ [file.href]: TUESDAY })
   })
 
   it("marks every listed file of a folder whose ZIP file was saved, with its listed date", async () => {
@@ -599,29 +556,6 @@ describe("the update count of a course after a download", () => {
     })
   })
 
-  it("still counts a revision of a file that a scan found while an earlier one was saved", async () => {
-    const file = newFile("notes.pdf", { isNew: false, isUpdated: true, lastModified: MONDAY })
-    const announced: CourseData = {
-      ...unseen([], []),
-      seenResources: [file.href],
-      lastModifiedHeaders: { [file.href]: "Sun, 31 May 2026 08:00:00 GMT" },
-      updatedRevisions: { [file.href]: MONDAY },
-    }
-    await startBackground({ [COURSE_LINK]: announced }, counts)
-    await startDownload({ listed: [file], activities: [] }, 1)
-    await storeScan(COURSE_LINK, {
-      items: { resources: [{ ...file, lastModified: TUESDAY }], activities: [] },
-      hrefsWithUnknownDate: [],
-      detectFileUpdates: true,
-    })
-
-    await browser.completeDownload(1)
-
-    await expectEnd({ completed: 1, errors: 0 })
-    expect(storedCourse().lastModifiedHeaders).toEqual({ [file.href]: MONDAY })
-    expect(browser.storage().nUpdatesByCourseLink[COURSE_LINK]).toBe(1)
-  })
-
   it("keeps a total that an earlier version stored without the number of each course", async () => {
     const storedByEarlierVersion = { nUpdates: 2, nUpdatesByCourseLink: {} }
     await startBackground({ [COURSE_LINK]: unseen([first]) }, storedByEarlierVersion)
@@ -634,7 +568,7 @@ describe("the update count of a course after a download", () => {
   })
 
   it("keeps the number of a course whose stored data does not tell what is still to be seen", async () => {
-    const { updatedRevisions: _updatedRevisions, ...storedByEarlierVersion } = unseen([first])
+    const { listedResources: _listedResources, ...storedByEarlierVersion } = unseen([first])
     await startBackground({ [COURSE_LINK]: storedByEarlierVersion }, counts)
     await startDownload({ listed: [first] }, 1)
 
@@ -654,6 +588,178 @@ describe("the update count of a course after a download", () => {
 
     await expectEnd({ completed: 1, errors: 0 })
     expect(browser.storage()).toMatchObject(watchedCounts)
+  })
+})
+
+describe("the revisions of a file that scans and downloads find on Moodle", () => {
+  const SUNDAY = "Sun, 31 May 2026 08:00:00 GMT"
+  const WEDNESDAY = "Wed, 03 Jun 2026 08:00:00 GMT"
+  const notes = fileResource()
+  const counted = { nUpdates: 0, nUpdatesByCourseLink: { [COURSE_LINK]: 0 } }
+  const seenOn = (lastModified: string): CourseData => ({
+    ...unseen([], []),
+    seenResources: [notes.href],
+    lastModifiedHeaders: { [notes.href]: lastModified },
+    listedResources: [notes.href],
+  })
+  const neverSeen = unseen([], [])
+  const seenBeforeItWentMissing: CourseData = {
+    ...unseen([], []),
+    missingResources: [notes.href],
+    lastModifiedHeaders: { [notes.href]: SUNDAY },
+  }
+
+  function moodleHas(lastModified: string) {
+    mockFetch({
+      [notes.href]: {
+        url: `${MOODLE}/pluginfile.php/21/mod_resource/content/2/notes.pdf`,
+        contentType: "application/pdf",
+        lastModified,
+      },
+    })
+  }
+
+  /** What the page of the course stores when it is read while Moodle has the given revision. */
+  function scanFinds(lastModified: string) {
+    return storeScan(COURSE_LINK, {
+      items: { resources: [{ ...notes, lastModified }], activities: [] },
+      hrefsWithUnknownDate: [],
+      detectFileUpdates: true,
+    })
+  }
+
+  /** Starts a download on a page that has listed the file in the given revision. */
+  async function startDownloadOf(lastModified: string, id: string, expectedDownloads: number) {
+    const listed = [{ ...notes, lastModified }]
+    await browser.sendFromPage({ ...downloadMessage({ listed, activities: [] }), id })
+    await vi.waitFor(() => expect(browser.downloads).toHaveLength(expectedDownloads))
+    await settle()
+  }
+
+  async function finish(downloadId: number) {
+    await browser.completeDownload(downloadId)
+    await settle()
+  }
+
+  function updateCount(): number {
+    return browser.storage().nUpdatesByCourseLink[COURSE_LINK]
+  }
+
+  it.each([
+    { kind: "new", before: neverSeen },
+    { kind: "back", before: seenBeforeItWentMissing },
+  ])(
+    "announces a $kind file as updated that changed while its download was running",
+    async ({ before }) => {
+      await startBackground({ [COURSE_LINK]: before }, counted)
+      moodleHas(TUESDAY)
+      await scanFinds(TUESDAY)
+      await startDownloadOf(TUESDAY, "dashboard", 1)
+      await scanFinds(WEDNESDAY)
+      expect(updateCount()).toBe(1)
+
+      await finish(1)
+
+      expect(storedCourse()).toMatchObject({
+        seenResources: [notes.href],
+        newResources: [],
+        lastModifiedHeaders: { [notes.href]: TUESDAY },
+      })
+      expect(storedCourse().reappearedResources).toBeUndefined()
+      expect(updateCount()).toBe(1)
+      const { resources } = await scanFinds(WEDNESDAY)
+      expect(resources[0]).toMatchObject({ isNew: false, isReappeared: false, isUpdated: true })
+    }
+  )
+
+  it.each([
+    { order: "in the order they were started", downloadIds: [1, 2] },
+    { order: "in the opposite order", downloadIds: [2, 1] },
+  ])("has seen the later of two revisions that were saved $order", async ({ downloadIds }) => {
+    await startBackground({ [COURSE_LINK]: seenOn(MONDAY) }, counted)
+    moodleHas(TUESDAY)
+    await scanFinds(TUESDAY)
+    await startDownloadOf(TUESDAY, "dashboard", 1)
+    moodleHas(WEDNESDAY)
+    await scanFinds(WEDNESDAY)
+    await startDownloadOf(WEDNESDAY, "course page", 2)
+
+    await finish(downloadIds[0])
+    await finish(downloadIds[1])
+
+    expect(storedCourse().lastModifiedHeaders).toEqual({ [notes.href]: WEDNESDAY })
+    expect(updateCount()).toBe(0)
+    expect((await scanFinds(WEDNESDAY)).resources[0].isUpdated).toBe(false)
+  })
+
+  it("does not announce a file again that another tab has seen in a later revision meanwhile", async () => {
+    await startBackground({ [COURSE_LINK]: seenOn(SUNDAY) }, counted)
+    moodleHas(MONDAY)
+    await scanFinds(MONDAY)
+    await startDownloadOf(MONDAY, "dashboard", 1)
+    const inOtherTab = await scanFinds(TUESDAY)
+    await storeSeenMarking(COURSE_LINK, { items: inOtherTab })
+
+    await finish(1)
+
+    expect(storedCourse().lastModifiedHeaders).toEqual({ [notes.href]: TUESDAY })
+    expect(updateCount()).toBe(0)
+    expect((await scanFinds(TUESDAY)).resources[0].isUpdated).toBe(false)
+  })
+
+  it("has seen a revision that was saved before any scan found it", async () => {
+    await startBackground({ [COURSE_LINK]: seenOn(MONDAY) }, counted)
+    await scanFinds(MONDAY)
+    moodleHas(TUESDAY)
+    await startDownloadOf(MONDAY, "course page", 1)
+
+    await finish(1)
+
+    expect(storedCourse().lastModifiedHeaders).toEqual({ [notes.href]: TUESDAY })
+    expect(updateCount()).toBe(0)
+    expect((await scanFinds(TUESDAY)).resources[0].isUpdated).toBe(false)
+  })
+
+  it("has seen the saved revision of an updated file that changed again before the download", async () => {
+    await startBackground({ [COURSE_LINK]: seenOn(SUNDAY) }, counted)
+    await scanFinds(MONDAY)
+    moodleHas(TUESDAY)
+    await startDownloadOf(MONDAY, "dashboard", 1)
+
+    await finish(1)
+
+    expect(storedCourse().lastModifiedHeaders).toEqual({ [notes.href]: TUESDAY })
+    expect(updateCount()).toBe(0)
+  })
+
+  it("announces a revision that a download found on Moodle and could not save", async () => {
+    await startBackground({ [COURSE_LINK]: seenOn(MONDAY) }, counted)
+    await scanFinds(MONDAY)
+    moodleHas(TUESDAY)
+    await startDownloadOf(MONDAY, "course page", 1)
+
+    await browser.interruptDownload(1)
+    await settle()
+
+    expect(storedCourse().lastModifiedHeaders).toEqual({ [notes.href]: MONDAY })
+    expect(updateCount()).toBe(1)
+  })
+
+  it("leaves the revisions alone for a page that does not compare the dates of its files", async () => {
+    await startBackground({ [COURSE_LINK]: seenOn(MONDAY) }, counted)
+    await scanFinds(MONDAY)
+    moodleHas(TUESDAY)
+    const message = downloadMessage({ listed: [notes], activities: [] })
+    const seenAfterDownload = { ...message.seenAfterDownload!, detectFileUpdates: false }
+    await browser.sendFromPage({ ...message, seenAfterDownload })
+    await vi.waitFor(() => expect(browser.downloads).toHaveLength(1))
+    await settle()
+
+    await browser.interruptDownload(1)
+    await settle()
+
+    expect(storedCourse().unseenRevisions).toEqual({})
+    expect(updateCount()).toBe(0)
   })
 })
 

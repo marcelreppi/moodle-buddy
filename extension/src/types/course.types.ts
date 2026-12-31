@@ -66,10 +66,13 @@ export interface CourseData {
   reappearedActivities?: string[]
   lastModifiedHeaders?: Record<string, string | undefined>
   /**
-   * The dates of the revisions that the last scan announced as updated and that are not seen
-   * since. Missing in data that an earlier version stored.
+   * The latest revision that was found on Moodle of files that were not seen in it. A file
+   * that is not listed here was seen in the latest revision, or its date is not known.
    */
-  updatedRevisions?: Record<string, string>
+  unseenRevisions?: Record<string, string>
+  /** What the last scan listed. Missing in data that an earlier version stored. */
+  listedResources?: string[]
+  listedActivities?: string[]
 }
 
 export interface SectionOfModule {

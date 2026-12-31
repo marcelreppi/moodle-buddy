@@ -440,6 +440,36 @@ test("no longer counts a course that was deleted", async ({ extension, moodle })
   expect(storage.backgroundScanNeedsLogin).toBe(false)
 })
 
+test("keeps the known total when the session ends after a course was requested", async ({
+  extension,
+  moodle,
+}) => {
+  await extension.watchDashboardCourses()
+  const counts = {
+    [`${MOODLE_ORIGIN}${STATISTICS_COURSE}`]: 2,
+    [`${MOODLE_ORIGIN}${MARINE_BIOLOGY_COURSE}`]: 2,
+  }
+  // The first course has one update less than is known, the second one asks for a login
+  moodle.override(STATISTICS_COURSE, { file: STATISTICS_COURSE_UPDATE })
+  moodle.override(MARINE_BIOLOGY_COURSE, { redirect: `${MOODLE_ORIGIN}${LOGIN_PATH}` })
+  moodle.override(LOGIN_PATH, { body: "<html><body>Log in</body></html>" })
+  await extension.setStorage({
+    overviewCourseLinks: Object.keys(counts),
+    nUpdatesByCourseLink: counts,
+    nUpdates: 4,
+    lastBackgroundScanMillis: 0,
+  })
+
+  const page = await openWebsite(extension)
+  await page.bringToFront()
+
+  await expect.poll(() => extension.badgeText()).toBe(LOGIN_REQUIRED_BADGE)
+  await page.waitForTimeout(TIME_FOR_A_REQUEST_MS)
+  const storage = await extension.storage()
+  expect(storage.nUpdates).toBe(4)
+  expect(storage.nUpdatesByCourseLink).toEqual(counts)
+})
+
 test("skips enrolment redirects with a login URL in the query string", async ({
   extension,
   moodle,

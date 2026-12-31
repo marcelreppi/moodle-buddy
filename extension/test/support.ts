@@ -36,6 +36,7 @@ export function startDownload(
 export function createDownloadObserver() {
   return {
     onStart: vi.fn(),
+    onRevisionFound: vi.fn(),
     onResourceSaved: vi.fn<DownloadObserver["onResourceSaved"]>(),
     onEnd: vi.fn<DownloadObserver["onEnd"]>(async () => {}),
   } satisfies DownloadObserver

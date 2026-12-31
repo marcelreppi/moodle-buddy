@@ -143,8 +143,7 @@ function getMissingLoginReason(
 
 async function scanOverviewCourses(links: string[], signal: AbortSignal): Promise<void> {
   const updateCounts: UpdateCountByCourseLink = {}
-  const existingCourseLinks: string[] = []
-  const scans: Promise<void>[] = []
+  const htmlByCourseLink = new Map<string, string>()
   for (const link of links) {
     const response = await fetch(link, { signal })
     const html = await response.text()
@@ -159,8 +158,7 @@ async function scanOverviewCourses(links: string[], signal: AbortSignal): Promis
 
     const isCoursePage = response.ok && response.url === link
     if (isCoursePage) {
-      existingCourseLinks.push(link)
-      scans.push(scanCourse(link, html, updateCounts, signal))
+      htmlByCourseLink.set(link, html)
     } else {
       void addDevLogEntry(
         `${getShortLink(link)}: skipped, got status ${response.status} from ${response.url}`
@@ -168,6 +166,11 @@ async function scanOverviewCourses(links: string[], signal: AbortSignal): Promis
     }
   }
 
+  // Not before every course was requested: a scan stores what it finds, and a session that
+  // has ended must leave everything as it is
+  const scans = Array.from(htmlByCourseLink, ([link, html]) =>
+    scanCourse(link, html, updateCounts, signal)
+  )
   await waitForScans(scans)
   if (signal.aborted) return
   if (Object.keys(updateCounts).length === 0) {
@@ -176,7 +179,7 @@ async function scanOverviewCourses(links: string[], signal: AbortSignal): Promis
     return
   }
   // A course that Moodle no longer shows is not counted from now on
-  await countUpdatesOfCourses(existingCourseLinks)
+  await countUpdatesOfCourses([...htmlByCourseLink.keys()])
   const { nUpdates } = (await chrome.storage.local.get("nUpdates")) as ExtensionStorage
   await showUpdateCount(nUpdates)
   void addDevLogEntry(`Scan finished, updates in total: ${nUpdates}`)

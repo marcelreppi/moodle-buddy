@@ -189,7 +189,9 @@ describe("SectionPage", () => {
       seenActivities: [],
       newActivities: [],
       lastModifiedHeaders: {},
-      updatedRevisions: {},
+      unseenRevisions: {},
+      listedResources: [],
+      listedActivities: [],
     })
   })
 

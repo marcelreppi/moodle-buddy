@@ -103,6 +103,7 @@ function initMoodlePage(page: MoodlePage) {
         seenAfterDownload: {
           items: { resources: page.resources, activities: page.activities },
           seenActivityHrefs: [],
+          detectFileUpdates: page.options.detectFileUpdates,
         },
       } satisfies DownloadMessage)
       return
