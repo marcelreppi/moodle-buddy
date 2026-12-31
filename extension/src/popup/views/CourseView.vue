@@ -28,7 +28,7 @@
 import { ref, computed, watch } from "vue"
 import { sendEvent } from "@shared/helpers"
 import { isFile, isFolder } from "@shared/resourceHelpers"
-import { Resource, Activity, Message, PageScanResultMessage } from "@types"
+import { Resource, Activity, Message, PageScanResultMessage, PageUpdateMessage } from "@types"
 import FilesViewLayout from "../components/FilesViewLayout.vue"
 import DetailedResourceSelection from "../components/DetailedResourceSelection.vue"
 import { options, currentSelectionTab, onlyNewResources, sendToActiveTab } from "../state"
@@ -87,12 +87,14 @@ const setFilesSelected = () => setSelected(isFile, downloadFiles.value)
 const setFoldersSelected = () => setSelected(isFolder, downloadFolders.value)
 // The filter only hides resources in the detailed selection. What stays listed stays selected.
 const deselectHiddenResources = () => {
-  if (!onlyNewResources.value) return
+  if (!onlyNewResources.value) {
+    return
+  }
   resources.value
     .filter((resource) => !resource.isNew && !resource.isUpdated)
     .forEach((resource) => (resource.selected = false))
 }
-watch(onlyNewResources, () => {
+const selectForOnlyNewSetting = () => {
   if (currentSelectionTab.value?.id === "detailed") {
     deselectHiddenResources()
     return
@@ -101,7 +103,8 @@ watch(onlyNewResources, () => {
   setCheckboxState()
   setFilesSelected()
   setFoldersSelected()
-})
+}
+watch(onlyNewResources, selectForOnlyNewSetting)
 watch(downloadFiles, setFilesSelected)
 watch(downloadFolders, setFoldersSelected)
 
@@ -137,8 +140,37 @@ const onMarkAsSeen = () => {
   })
 }
 
+// The selection stays as the student made it, unless it is limited to new and updated resources
+const showUpdateAfterDownload = ({ resources: updatedResources }: PageUpdateMessage) => {
+  const updatedResourcesByHref = new Map(updatedResources.map((r) => [r.href, r]))
+  resources.value.forEach((resource) => {
+    const updatedResource = updatedResourcesByHref.get(resource.href)
+    if (!updatedResource) return
+
+    resource.isNew = updatedResource.isNew
+    resource.isUpdated = updatedResource.isUpdated
+    resource.isReappeared = updatedResource.isReappeared
+    resource.lastModified = updatedResource.lastModified
+  })
+
+  if (!onlyNewResources.value) {
+    return
+  }
+
+  if (nNewAndUpdatedResources.value === 0) {
+    onlyNewResources.value = false
+    return
+  }
+  selectForOnlyNewSetting()
+}
+
 chrome.runtime.onMessage.addListener(async (message: Message, sender) => {
   const { command } = message
+  if (command === COMMANDS.PAGE_UPDATE && !isFromOtherTab(sender)) {
+    showUpdateAfterDownload(message as PageUpdateMessage)
+    return
+  }
+
   if (command === COMMANDS.SCAN_RESULT && !isFromOtherTab(sender)) {
     const {
       resources: detectedResources,

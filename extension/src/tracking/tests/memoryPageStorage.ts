@@ -1,6 +1,7 @@
 import { CourseContextByCourseLink, ExtensionStorage, StoredCourseData } from "types"
 import { resolveSectionNumbering } from "@shared/sectionNumbering"
 import { PageStorage } from "../pageStorage"
+import { trackScan, trackSeenMarking } from "../tracking"
 
 export interface MemoryPageStorage extends PageStorage {
   courseData: StoredCourseData
@@ -34,8 +35,18 @@ export function createMemoryPageStorage({
     async getPageData(link) {
       return this.courseData[link]
     },
-    async setPageData(link, data) {
-      this.courseData[link] = data
+    async trackScan(link, scan) {
+      const result = trackScan(this.courseData[link], scan)
+      this.courseData[link] = result.data
+      return result
+    },
+    async markAsSeen(link, marking) {
+      const stored = this.courseData[link]
+      if (!stored) return undefined
+
+      const result = trackSeenMarking(stored, marking, options)
+      this.courseData[link] = result.data
+      return result
     },
     async getCourseContext(courseLink) {
       return this.courseContext[courseLink]

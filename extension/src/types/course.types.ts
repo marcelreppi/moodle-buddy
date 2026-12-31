@@ -23,6 +23,9 @@ export interface Resource {
   lastModified?: string
 }
 
+/** A resource that was seen, with the date of the revision that was seen. */
+export type SeenResource = Pick<Resource, "href" | "lastModified">
+
 export interface FileResource extends Resource {
   type: FileResourceTypes
 }

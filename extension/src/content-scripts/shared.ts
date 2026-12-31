@@ -5,6 +5,7 @@ import {
   DownloadMessage,
   Message,
   PageScanResultMessage,
+  PageUpdateMessage,
 } from "@/types"
 import { COMMANDS } from "@shared/constants"
 import { replaceFilesWithFolderArchives } from "@shared/folderArchive"
@@ -24,6 +25,16 @@ function sendScanResults(page: MoodlePage) {
     resources: page.resources,
     activities: page.activities,
   } satisfies PageScanResultMessage)
+}
+
+/** Tells an open popup how the items are announced now that a download has ended. */
+function sendPageUpdate(page: MoodlePage) {
+  chrome.runtime.sendMessage({
+    command: COMMANDS.PAGE_UPDATE,
+    courseLink: page.link,
+    resources: page.resources,
+    activities: page.activities,
+  } satisfies PageUpdateMessage)
 }
 
 /**
@@ -86,17 +97,21 @@ function initMoodlePage(page: MoodlePage) {
         courseLink: page.link,
         resources: replaceFilesWithFolderArchives(page.resources, selectedResources),
         options,
-        seenAfterDownload: { listedResources: page.resources, includesActivities: false },
+        seenAfterDownload: {
+          items: { resources: page.resources, activities: page.activities },
+          seenActivityHrefs: [],
+        },
       } satisfies DownloadMessage)
       return
     }
 
     if (command === COMMANDS.DOWNLOAD_MARKED_AS_SEEN) {
-      const { pageLink } = message as DownloadMarkedAsSeenMessage
+      const { pageLink, seenResources } = message as DownloadMarkedAsSeenMessage
       const isDownloadOfThisPage = pageLink === page.link
       if (isDownloadOfThisPage) {
-        await page.scan()
+        await page.showSeenAfterDownload(seenResources)
         updateIconFromPage(page)
+        sendPageUpdate(page)
       }
       return
     }

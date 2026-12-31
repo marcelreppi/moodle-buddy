@@ -43,15 +43,22 @@ import {
   toPlainFilePath,
 } from "./fileNames"
 import { keepAliveDuringDownloads } from "./keepAlive"
-import { markSavedResourcesAsSeen } from "./seenAfterDownload"
+import { DownloadObserver, NO_DOWNLOAD_OBSERVER } from "./downloadObserver"
+import { createSeenMarker } from "./seenAfterDownload"
 import { sendLog, sendDownloadData } from "./tracker"
 import logger from "@shared/logger"
 import { isLoginPage } from "@shared/loginPage"
 import { getOrigin, parseURL } from "@shared/url"
 import { COMMANDS } from "@shared/constants"
 import { parseSubfoldersFromFolderFileURL } from "@shared/folderPage"
+import { FILE_TYPES } from "@shared/fileTypes"
 
-const downloaders: Record<number, Downloader> = {}
+const downloaders: Record<string, Downloader> = {}
+// Requested downloads that are not registered yet, because their options are still being read
+const startingDownloadIds = new Set<string>()
+// Cancelled downloads whose running files the browser has not reported as stopped yet. They
+// make room for a new download of the same course at once.
+const cancelledDownloaders = new Set<Downloader>()
 
 const pluginFileURLRegex = /\/pluginfile\.php(\/|\?|$)/i
 // The archive of a folder is also a file that Moodle builds and sends itself
@@ -135,13 +142,20 @@ export function getWrongContentReason(
 interface RunningDownload {
   url: string
   name: string
-  resourceHref: string
+  // The resource of the download message that the file belongs to
+  resource: Resource
 }
 
-/** Called once when a download has ended, with the resources of which every file was saved. */
-export type DownloadEndListener = (savedResources: Resource[]) => Promise<void>
-
 const NO_OPEN_FILES = 0
+
+// Moodle shows a link activity with the icon of a file type when its address ends like a file
+function isShownAsFile(resource: Resource): boolean {
+  return resource.fileType !== undefined && resource.fileType !== FILE_TYPES.MARKUP
+}
+
+function isLinkToWebsite(resource: Resource): boolean {
+  return resource.type === "url" && !isShownAsFile(resource)
+}
 
 const HTTP_REASON_PREFIX = "HTTP "
 const HTTP_STATUS = {
@@ -280,7 +294,9 @@ export class Downloader {
   // Moodle answered a request for a file with its login page
   private loginRequired: boolean
   // The files of each resource that are not saved yet. A failed or cancelled file stays open.
-  private openFilesByResourceHref: Map<string, number>
+  private openFilesByResource: Map<Resource, number>
+  // The date of the revision that is saved, where Moodle told it when the file was requested
+  private savedLastModifiedByResource: Map<Resource, string>
 
   private prepLimit: LimitFunction
   private downloadLimit: LimitFunction
@@ -293,7 +309,7 @@ export class Downloader {
     resources: Resource[],
     options: ExtensionOptions,
     private readonly diagnostics: MoodleDiagnostics = {},
-    private readonly onEnd: DownloadEndListener = async () => {}
+    private readonly observer: DownloadObserver = NO_DOWNLOAD_OBSERVER
   ) {
     this.id = id
     this.courseLink = courseLink
@@ -314,7 +330,8 @@ export class Downloader {
     this.inProgress = new Map()
     this.finished = []
     this.loginRequired = false
-    this.openFilesByResourceHref = new Map()
+    this.openFilesByResource = new Map()
+    this.savedLastModifiedByResource = new Map()
 
     this.prepLimit = pLimit(this.options.maxConcurrentDownloads)
     this.downloadLimit = pLimit(this.options.maxConcurrentDownloads)
@@ -374,7 +391,7 @@ export class Downloader {
 
     this.byteCount += details.fileSize ?? 0
     this.finished.push(id)
-    this.addOpenFiles(file.resourceHref, -1)
+    this.closeFile(file.resource)
 
     await this.onUpdate()
   }
@@ -467,8 +484,9 @@ export class Downloader {
   }
 
   private async start() {
+    this.observer.onStart()
     for (const r of this.resources) {
-      this.addOpenFiles(r.href, 1)
+      this.openFilesByResource.set(r, 1)
     }
     this.addFiles(this.resources.length)
 
@@ -477,15 +495,19 @@ export class Downloader {
     }
   }
 
-  private addOpenFiles(resourceHref: string, n: number) {
-    const openFiles = this.openFilesByResourceHref.get(resourceHref) ?? NO_OPEN_FILES
-    this.openFilesByResourceHref.set(resourceHref, openFiles + n)
+  private addOpenFiles(resource: Resource, n: number) {
+    const openFiles = (this.openFilesByResource.get(resource) ?? NO_OPEN_FILES) + n
+    this.openFilesByResource.set(resource, openFiles)
+    if (openFiles !== NO_OPEN_FILES) {
+      return
+    }
+
+    const lastModified = this.savedLastModifiedByResource.get(resource) ?? resource.lastModified
+    this.observer.onResourceSaved({ ...resource, lastModified })
   }
 
-  private getSavedResources(): Resource[] {
-    return this.resources.filter(
-      (resource) => this.openFilesByResourceHref.get(resource.href) === NO_OPEN_FILES
-    )
+  private closeFile(resource: Resource) {
+    this.addOpenFiles(resource, -1)
   }
 
   private async prepare(r: Resource) {
@@ -530,14 +552,14 @@ export class Downloader {
     this.removeCount += 1
     this.addCount += n
     this.fileCount += n - 1
-    this.addOpenFiles(resource.href, n - 1)
+    this.addOpenFiles(resource, n - 1)
 
     await this.onUpdate()
   }
 
   // There is nothing to save for the resource, which is not a failure
   private async skipFile(resource: Resource) {
-    this.addOpenFiles(resource.href, -1)
+    this.closeFile(resource)
     await this.removeFiles(1)
   }
 
@@ -589,10 +611,9 @@ export class Downloader {
     }
   }
 
-  // Before the popup learns about the end, so that the page is up to date when the popup shows it
   private async reportEnd() {
     try {
-      await this.onEnd(this.getSavedResources())
+      await this.observer.onEnd()
     } catch (err) {
       logger.error(err)
     }
@@ -601,8 +622,13 @@ export class Downloader {
   // A download can end before the browser saves anything, e.g. when every link is missing.
   // It has to make room then too, or the same course cannot be downloaded again.
   private unregisterWhenDone() {
+    if (!this.isDone()) {
+      return
+    }
+
+    cancelledDownloaders.delete(this)
     const isStillRegistered = downloaders[this.id] === this
-    if (this.isDone() && isStillRegistered) {
+    if (isStillRegistered) {
       delete downloaders[this.id]
     }
   }
@@ -635,7 +661,14 @@ export class Downloader {
     }
   }
 
-  private async download(href: string, fileName: string, resource: FileResource | FolderResource) {
+  // The requested resource is the one of the download message. `resource` can be a copy of it
+  // that carries what Moodle told about the file when it was requested.
+  private async download(
+    href: string,
+    fileName: string,
+    resource: FileResource | FolderResource,
+    requestedResource: Resource = resource
+  ) {
     if (this.isCancelled) return
 
     const name = getDisplayName(fileName, resource)
@@ -661,7 +694,7 @@ export class Downloader {
             return
           }
           logger.debug(`Started download with id ${id} ${filePath}`)
-          await this.onDownloadStart(id, { url: href, name, resourceHref: resource.href })
+          await this.onDownloadStart(id, { url: href, name, resource: requestedResource })
         } catch (err) {
           await this.onFailure(err, href, name, filePath)
         }
@@ -804,7 +837,10 @@ export class Downloader {
     }
 
     const lastModified = file.lastModified ?? resource.lastModified
-    await this.download(file.url, fileName, { ...resource, lastModified })
+    if (file.lastModified !== undefined) {
+      this.savedLastModifiedByResource.set(resource, file.lastModified)
+    }
+    await this.download(file.url, fileName, { ...resource, lastModified }, resource)
   }
 
   // Requests the Moodle page of a file or link activity and finds out what to download.
@@ -828,7 +864,9 @@ export class Downloader {
     // Sometimes (e.g. for images) Moodle returns HTML with the file embedded
     const link = this.findFileOnPage(await res.text(), url, resource)
     if (link === undefined) {
-      if (resource.type === "url") return undefined
+      if (isLinkToWebsite(resource)) {
+        return undefined
+      }
       throw createNoFileError(NO_FILE_REASON.MOODLE_PAGE_WITHOUT_FILE)
     }
 
@@ -864,11 +902,15 @@ export class Downloader {
       // A web page was returned instead of a file
       const webPage = getWebPageKind(url, resource.href)
       // A link activity may lead to a web page, but the login page is never its target
-      const isLinkToWebPage = resource.type === "url" && webPage !== NO_FILE_REASON.LOGIN_PAGE
-      if (isLinkToWebPage) {
-        return undefined
+      const isLoginPageOfMoodle = webPage === NO_FILE_REASON.LOGIN_PAGE
+      if (resource.type !== "url" || isLoginPageOfMoodle) {
+        throw createNoFileError(webPage)
       }
-      throw createNoFileError(webPage)
+      if (isShownAsFile(resource)) {
+        // A website where a file was announced, e.g. the sign-in page of the site that has it
+        throw new UnresolvedFileError(DOWNLOAD_FAILURE.WEB_PAGE, webPage)
+      }
+      return undefined
     }
 
     // A file outside of Moodle, where the URL often does not contain the file name
@@ -1029,30 +1071,27 @@ export class Downloader {
 }
 
 async function onCancel({ courseLink }: CancelDownloadMessage) {
-  const cancelledDownloaders = Object.values(downloaders).filter(
+  const downloadersOfCourse = Object.values(downloaders).filter(
     (downloader) => downloader.courseLink === courseLink
   )
-  for (const downloader of cancelledDownloaders) {
+  for (const downloader of downloadersOfCourse) {
     await downloader.cancel()
     delete downloaders[downloader.id]
+    // It ends, and reports what it saved, once the browser has stopped its running files
+    if (!downloader.isDone()) {
+      cancelledDownloaders.add(downloader)
+    }
   }
 }
 
-async function onDownload(message: DownloadMessage, tabId?: number) {
+async function startDownloader(message: DownloadMessage, tabId?: number) {
   const { id, courseLink, courseName, courseShortcut, resources, options: userOptions } = message
-  logger.debug(`Received download message with id ${id}`)
-
-  if (downloaders[id]) {
-    logger.debug(`Download with id ${id} already exists`)
-    return
-  }
-
   const { options: storageOptions } = (await chrome.storage.local.get(
     "options"
   )) as ExtensionStorage
   const options = { ...storageOptions, ...userOptions }
 
-  const downloader = new Downloader(
+  downloaders[id] = new Downloader(
     id,
     courseLink,
     courseName,
@@ -1060,18 +1099,39 @@ async function onDownload(message: DownloadMessage, tabId?: number) {
     resources,
     options,
     message.diagnostics,
-    (savedResources) => markSavedResourcesAsSeen(message, savedResources, tabId)
+    createSeenMarker(message, tabId)
   )
-  downloaders[downloader.id] = downloader
   keepAliveDuringDownloads(hasDownloaders, isOwnDownload)
 }
 
+async function onDownload(message: DownloadMessage, tabId?: number) {
+  const { id } = message
+  logger.debug(`Received download message with id ${id}`)
+
+  const isAlreadyRequested = downloaders[id] !== undefined || startingDownloadIds.has(id)
+  if (isAlreadyRequested) {
+    logger.debug(`Download with id ${id} already exists`)
+    return
+  }
+
+  startingDownloadIds.add(id)
+  try {
+    await startDownloader(message, tabId)
+  } finally {
+    startingDownloadIds.delete(id)
+  }
+}
+
+function getRunningDownloaders(): Downloader[] {
+  return [...Object.values(downloaders), ...cancelledDownloaders]
+}
+
 function hasDownloaders(): boolean {
-  return Object.keys(downloaders).length > 0
+  return getRunningDownloaders().length > 0
 }
 
 function isOwnDownload(id: number): boolean {
-  return Object.values(downloaders).some((downloader) => downloader.isDownloading(id))
+  return getRunningDownloaders().some((downloader) => downloader.isDownloading(id))
 }
 
 chrome.downloads.onChanged.addListener(async (downloadDelta) => {
@@ -1079,13 +1139,7 @@ chrome.downloads.onChanged.addListener(async (downloadDelta) => {
 
   if (state === undefined) return
 
-  let downloader: Downloader | undefined
-  for (const d of Object.values(downloaders)) {
-    if (d.isDownloading(id)) {
-      logger.debug(`Found downloader with id ${d.id}`)
-      downloader = d
-    }
-  }
+  const downloader = getRunningDownloaders().find((d) => d.isDownloading(id))
 
   if (!downloader) {
     // Some other download of the browser, which must not affect the running downloads

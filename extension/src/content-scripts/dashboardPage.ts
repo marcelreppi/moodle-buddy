@@ -28,6 +28,7 @@ import { getMoodleDiagnostics } from "@shared/moodleDiagnostics"
 import logger from "@shared/logger"
 import { COMMANDS } from "@shared/constants"
 import { loadOptions } from "@shared/options"
+import { hasUpdate } from "../tracking/tracking"
 
 const PAGE_TYPE = "dashboard" satisfies SupportedPage
 const COURSE_LINK_SEARCH_ROOT = "#region-main"
@@ -85,10 +86,11 @@ function courseToDashboardCourseData(course: CoursePage): DashboardCourseData {
 }
 
 /** Tells the popup that a course was scanned again, e.g. after its files were downloaded. */
-function sendCourseUpdate(course: CoursePage) {
+function sendCourseUpdate(course: CoursePage, isAfterDownload = false) {
   chrome.runtime.sendMessage({
     command: COMMANDS.DASHBOARD_UPDATE_COURSE,
     course: courseToDashboardCourseData(course),
+    isAfterDownload,
   } satisfies DashboardUpdateCourseMessage)
 }
 
@@ -201,15 +203,11 @@ function getCourseByLink(link: string): CoursePage {
   return course
 }
 
-async function rescan(course: CoursePage) {
-  await course.scan()
-  updateIconFromCourses(courses)
-}
-
 async function markAsSeenAndRescan(course: CoursePage) {
   await course.updateStoredResources()
   await course.updateStoredActivities()
-  await rescan(course)
+  await course.scan()
+  updateIconFromCourses(courses)
 }
 
 type ResourceSelection = (course: CoursePage) => Resource[]
@@ -237,7 +235,10 @@ function sendDownload(
     courseShortcut: course.shortcut,
     resources: replaceFilesWithFolderArchives(course.resources, selectedResources),
     options,
-    seenAfterDownload: { listedResources: course.resources, includesActivities: true },
+    seenAfterDownload: {
+      items: { resources: course.resources, activities: course.activities },
+      seenActivityHrefs: course.activities.filter(hasUpdate).map((activity) => activity.href),
+    },
   } satisfies DownloadMessage)
 }
 
@@ -251,14 +252,18 @@ async function download(
   sendDownload(command, course, getSelectedResources(course), options)
 }
 
-async function showWhatDownloadMarkedAsSeen({ pageLink }: DownloadMarkedAsSeenMessage) {
+async function showWhatDownloadMarkedAsSeen({
+  pageLink,
+  seenResources,
+}: DownloadMarkedAsSeenMessage) {
   const course = courses.find((c) => c.link === pageLink)
   if (course === undefined) {
     return
   }
 
-  await rescan(course)
-  sendCourseUpdate(course)
+  await course.showSeenAfterDownload(seenResources)
+  updateIconFromCourses(courses)
+  sendCourseUpdate(course, true)
 }
 
 chrome.runtime.onMessage.addListener(async (message: Message) => {

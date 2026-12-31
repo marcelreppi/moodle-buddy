@@ -5,6 +5,7 @@ import {
   FileResource,
   FolderResource,
   Resource,
+  SeenResource,
   SupportedPage,
 } from "types"
 import { type FileType, getFileTypeOfFileName, getFileTypeOfMoodleIcon } from "@shared/fileTypes"
@@ -19,12 +20,7 @@ import {
 } from "@shared/sectionNumbering"
 import { CourseSections } from "../course-context/courseContext"
 import { PageStorage, chromePageStorage } from "../tracking/pageStorage"
-import {
-  applyTracking,
-  countUpdates,
-  markActivitiesAsSeen,
-  markResourcesAsSeen,
-} from "../tracking/tracking"
+import { SeenMarking, countUpdates } from "../tracking/tracking"
 
 const MODULE_SELECTOR = "li[id^='module-']"
 
@@ -424,24 +420,6 @@ abstract class MoodlePage {
     }
   }
 
-  /**
-   * Version 1.59 listed a folder on the course page as its ZIP file. It did not list files in
-   * closed subfolders, but they were part of that ZIP file. So the files in subfolders are not
-   * new for a student who has seen it.
-   */
-  private addFilesSeenAsFolderArchive(stored: CourseData): CourseData {
-    const seenHrefs = new Set(stored.seenResources)
-    const filesSeenAsFolderArchive = this.resources.filter(({ subfolders, folderArchiveURL }) => {
-      const wasFolderArchiveSeen = folderArchiveURL !== undefined && seenHrefs.has(folderArchiveURL)
-      return wasFolderArchiveSeen && subfolders !== undefined
-    })
-    if (filesSeenAsFolderArchive.length === 0) {
-      return stored
-    }
-
-    return markResourcesAsSeen(stored, [], filesSeenAsFolderArchive)
-  }
-
   async scan(storage: PageStorage = chromePageStorage): Promise<void> {
     const storedPageData = await storage.getPageData(this.link)
 
@@ -469,46 +447,60 @@ abstract class MoodlePage {
     await this.detectResourcesAndActivities(await storage.getOptions())
     await this.afterDetection(storage)
 
-    // A file whose date could not be looked up this time is not reported as updated: it keeps
-    // the date that is known from earlier scans.
-    for (const resource of this.resources) {
-      if (this.unknownLastModified.has(resource.href)) {
-        resource.lastModified = storedPageData?.lastModifiedHeaders?.[resource.href]
-      }
-    }
-
-    const knownPageData = storedPageData && this.addFilesSeenAsFolderArchive(storedPageData)
-    const { resources, activities, data } = applyTracking(this, knownPageData, this.options)
+    const { resources, activities } = await storage.trackScan(this.link, {
+      items: { resources: this.resources, activities: this.activities },
+      hrefsWithUnknownDate: [...this.unknownLastModified],
+      detectFileUpdates: this.options.detectFileUpdates,
+    })
     this.resources = resources
     this.activities = activities
+  }
 
-    logger.debug({ data }, `Storing page data in local storage for ${this.link}`)
-    await storage.setPageData(this.link, data)
+  private async storeAsSeen(marking: Omit<SeenMarking, "items">, storage: PageStorage) {
+    const items = { resources: this.resources, activities: this.activities }
+    const result = await storage.markAsSeen(this.link, { ...marking, items })
+    if (!result) {
+      throw new Error(`No stored data for ${this.link}`)
+    }
+    return result.data
   }
 
   async updateStoredResources(
     downloadedResources?: Resource[],
     storage: PageStorage = chromePageStorage
   ): Promise<CourseData> {
-    const storedPageData = await storage.getPageData(this.link)
-    if (!storedPageData) throw new Error(`No stored data for ${this.link}`)
-
     logger.debug(downloadedResources, "Adding resources to list of seen resources")
-    const updatedPageData = markResourcesAsSeen(storedPageData, this.resources, downloadedResources)
-
-    logger.debug(updatedPageData, "Storing updated page data in local storage")
-    await storage.setPageData(this.link, updatedPageData)
-    return updatedPageData
+    return this.storeAsSeen({ seenResources: downloadedResources, seenActivityHrefs: [] }, storage)
   }
 
   async updateStoredActivities(storage: PageStorage = chromePageStorage): Promise<CourseData> {
-    const storedPageData = await storage.getPageData(this.link)
-    if (!storedPageData) throw new Error(`No stored data for ${this.link}`)
+    return this.storeAsSeen({ seenResources: [] }, storage)
+  }
 
-    logger.debug(storedPageData.newActivities, "Adding activities to list of seen activities")
-    const updatedPageData = markActivitiesAsSeen(storedPageData)
-    await storage.setPageData(this.link, updatedPageData)
-    return updatedPageData
+  /**
+   * Takes over what a download has stored as seen. Moodle is not asked again: it would not
+   * tell the date of a file while the student is logged out.
+   */
+  async showSeenAfterDownload(
+    seenResources: SeenResource[],
+    storage: PageStorage = chromePageStorage
+  ): Promise<void> {
+    const seenResourcesByHref = new Map(seenResources.map((resource) => [resource.href, resource]))
+    const resources = this.resources.map((resource) => {
+      const seenResource = seenResourcesByHref.get(resource.href)
+      if (seenResource === undefined) {
+        return resource
+      }
+      return { ...resource, lastModified: seenResource.lastModified }
+    })
+
+    const tracked = await storage.trackScan(this.link, {
+      items: { resources, activities: this.activities },
+      hrefsWithUnknownDate: [],
+      detectFileUpdates: this.options.detectFileUpdates,
+    })
+    this.resources = tracked.resources
+    this.activities = tracked.activities
   }
 
   getNumberOfUpdates(): number {

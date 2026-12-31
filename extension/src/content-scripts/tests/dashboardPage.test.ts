@@ -2,14 +2,16 @@ import { DOMParser, parseHTML } from "linkedom"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { COMMANDS } from "@shared/constants"
-import { markSavedResourcesAsSeen } from "../../background-scripts/seenAfterDownload"
+import { createFakeBrowser } from "../../../test/fakeBrowser"
 import defaultExtensionOptions from "@shared/defaultExtensionOptions"
 import {
   CourseData,
   DashboardDownloadCourseMessage,
   DashboardScanResultMessage,
+  DashboardCourseData,
   DashboardUpdateCourseMessage,
   DownloadMessage,
+  DownloadProgressMessage,
   Message,
 } from "types"
 
@@ -43,40 +45,91 @@ function coursePage(id: number): string {
     </body></html>`
 }
 
-/**
- * Loads the dashboard content script on a dashboard and lets its scan finish. The dashboard
- * links two courses unless other main content is given.
- * Returns what the script sent and a way to send it a message from the popup.
- */
-async function openDashboard(setup: {
-  storedOptions?: typeof defaultExtensionOptions
+const FILE_VIEW_PATH = "/mod/resource/view.php"
+
+interface MoodleSetup {
   failingCourses?: number[]
-  courseData?: Record<string, unknown>
-  mainContent?: string
   coursePages?: Record<number, string>
   lastModifiedByHref?: Record<string, string>
-}) {
-  const local: Record<string, unknown> = {
-    courseData: setup.courseData ?? {},
-    options: setup.storedOptions,
-  }
-  const sent: Message[] = []
-  const listeners: ((message: Message) => unknown)[] = []
+}
 
-  vi.stubGlobal("chrome", {
-    runtime: {
-      sendMessage: vi.fn((message: Message) => sent.push(message)),
-      onMessage: {
-        addListener: (listener: (message: Message) => unknown) => listeners.push(listener),
-      },
+/**
+ * Answers requests like Moodle does: a course link with the page of the course, the link of a
+ * file with the file. While the student is logged out, it answers a file with its login page.
+ */
+function createMoodle(setup: MoodleSetup) {
+  const moodle = {
+    lastModifiedByHref: { ...setup.lastModifiedByHref },
+    isLoggedOut: false,
+    requests: [] as { link: string; method: string }[],
+    /** Requests for the date of a file wait for this, like on a slow connection. */
+    dateRequestsMayBeAnswered: Promise.resolve(),
+    async fetch(link: string, init?: RequestInit) {
+      const method = init?.method ?? "GET"
+      moodle.requests.push({ link, method })
+      const url = new URL(link)
+      const id = Number(url.searchParams.get("id"))
+      const isFile = url.pathname === FILE_VIEW_PATH
+      if (!isFile) {
+        if (setup.failingCourses?.includes(id)) {
+          throw new TypeError("Failed to fetch")
+        }
+        return {
+          url: link,
+          headers: new Headers(),
+          text: async () => setup.coursePages?.[id] ?? coursePage(id),
+        }
+      }
+
+      if (method === "HEAD") {
+        await moodle.dateRequestsMayBeAnswered
+      }
+      const headers = new Headers({ "content-type": "application/pdf" })
+      const lastModified = moodle.lastModifiedByHref[link]
+      if (lastModified !== undefined) {
+        headers.set("last-modified", lastModified)
+      }
+      const fileAnswer = {
+        url: `${origin}/pluginfile.php/${id}/mod_resource/content/1/file-${id}.pdf`,
+        headers,
+      }
+      const loginPageAnswer = {
+        url: `${origin}/login/index.php`,
+        headers: new Headers({ "content-type": "text/html" }),
+      }
+      return {
+        ...(moodle.isLoggedOut ? loginPageAnswer : fileAnswer),
+        ok: true,
+        status: 200,
+        body: { cancel: async () => undefined },
+        text: async () => "",
+      }
     },
-    storage: {
-      local: {
-        get: vi.fn(async (key?: string) => (key ? { [key]: local[key] } : local)),
-        set: vi.fn(async (items: Record<string, unknown>) => Object.assign(local, items)),
-      },
-    },
+  }
+  return moodle
+}
+
+/**
+ * Loads the dashboard content script on a dashboard and lets its scan finish, next to the
+ * background script that downloads and stores what was seen. The dashboard links two courses
+ * unless other main content is given.
+ * Returns what the scripts sent and a way to send the page a message from the popup.
+ */
+async function openDashboard(
+  setup: MoodleSetup & {
+    storedOptions?: typeof defaultExtensionOptions
+    courseData?: Record<string, unknown>
+    mainContent?: string
+  }
+) {
+  const browser = createFakeBrowser({
+    courseData: setup.courseData ?? {},
+    ...(setup.storedOptions && { options: setup.storedOptions }),
   })
+  const moodle = createMoodle(setup)
+  const { sent } = browser
+
+  vi.stubGlobal("chrome", browser.chrome)
   vi.stubGlobal(
     "document",
     parseHTML(`
@@ -89,39 +142,44 @@ async function openDashboard(setup: {
   vi.stubGlobal("location", { href: `${origin}/my/` })
   vi.stubGlobal("getComputedStyle", () => ({ display: "block" }))
   vi.stubGlobal("DOMParser", DOMParser)
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async (link: string) => {
-      const id = Number(new URL(link).searchParams.get("id"))
-      if (setup.failingCourses?.includes(id)) throw new TypeError("Failed to fetch")
-      return {
-        url: link,
-        headers: { get: () => setup.lastModifiedByHref?.[link] ?? null },
-        text: async () => setup.coursePages?.[id] ?? coursePage(id),
-      }
-    })
-  )
+  vi.stubGlobal("fetch", vi.fn(moodle.fetch))
 
+  await import("../../background-scripts/downloader")
   await import("../dashboardPage")
   // The scan waits two seconds for the dashboard to finish loading
   await vi.advanceTimersByTimeAsync(3000)
 
+  /** Lets everything happen that the scripts started, and returns what they sent meanwhile. */
+  async function sentWhile(action: () => Promise<unknown>): Promise<Message[]> {
+    const before = sent.length
+    await action()
+    await vi.advanceTimersByTimeAsync(1000)
+    return sent.slice(before)
+  }
+
   return {
     sent,
+    browser,
+    moodle,
     storedCourseData(link: string): CourseData {
-      return (local.courseData as Record<string, CourseData>)[link]
+      return browser.storage().courseData[link]
     },
-    async openPopup(): Promise<Message[]> {
-      const before = sent.length
-      await Promise.all(listeners.map((listener) => listener({ command: COMMANDS.INIT_SCAN })))
-      return sent.slice(before)
+    openPopup(): Promise<Message[]> {
+      return sentWhile(() => browser.sendFromPopup({ command: COMMANDS.INIT_SCAN }))
     },
-    /** Sends a message from the popup and returns what the script sent in the next second. */
-    async send(message: Message): Promise<Message[]> {
-      const before = sent.length
-      await Promise.all(listeners.map((listener) => listener(message)))
-      await vi.advanceTimersByTimeAsync(1000)
-      return sent.slice(before)
+    /** Sends a message from the popup and returns what the scripts sent in the next second. */
+    send(message: Message): Promise<Message[]> {
+      return sentWhile(() => browser.sendFromPopup(message))
+    },
+    /** Lets the browser finish downloads and returns what the scripts sent in the next second. */
+    saveDownloads(...ids: number[]): Promise<Message[]> {
+      return sentWhile(() => Promise.all(ids.map((id) => browser.completeDownload(id))))
+    },
+    failDownloads(...ids: number[]): Promise<Message[]> {
+      return sentWhile(() => Promise.all(ids.map((id) => browser.interruptDownload(id))))
+    },
+    downloadedHrefs(): string[] {
+      return browser.downloads.map((download) => download.url)
     },
   }
 }
@@ -134,6 +192,7 @@ const NEW_ACTIVITY = `${origin}/mod/forum/view.php?id=15`
 const FILES_OF_COURSE = [SEEN_FILE, NEW_FILE, UPDATED_FILE, REAPPEARED_FILE]
 const DATE_AT_LAST_VISIT = "Mon, 01 Jun 2026 08:00:00 GMT"
 const DATE_NOW = "Tue, 02 Jun 2026 08:00:00 GMT"
+const DATE_BEFORE_LAST_VISIT = "Sun, 31 May 2026 08:00:00 GMT"
 
 function fileModule(href: string, name: string): string {
   return `
@@ -160,7 +219,7 @@ const COURSE_WITH_EVERY_KIND_OF_UPDATE = `
  * Opens a dashboard whose first course has a seen, a new, an updated and a reappeared file and a
  * new activity.
  */
-async function openDashboardWithEveryKindOfUpdate() {
+async function openDashboardWithEveryKindOfUpdate(storedDates: Record<string, string> = {}) {
   const dashboard = await openDashboard({
     storedOptions: { ...defaultExtensionOptions, detectFileUpdates: true },
     coursePages: { 1: COURSE_WITH_EVERY_KIND_OF_UPDATE },
@@ -180,6 +239,7 @@ async function openDashboardWithEveryKindOfUpdate() {
         lastModifiedHeaders: {
           [SEEN_FILE]: DATE_AT_LAST_VISIT,
           [UPDATED_FILE]: DATE_AT_LAST_VISIT,
+          ...storedDates,
         },
       },
     },
@@ -194,38 +254,33 @@ function downloadOfFirstCourse(
   return { command, link: courseLinks[0] }
 }
 
-const COMMANDS_AFTER_A_DOWNLOAD = [COMMANDS.DASHBOARD_UPDATE_COURSE, COMMANDS.SET_BADGE]
-
 type Dashboard = Awaited<ReturnType<typeof openDashboard>>
 
-/**
- * Starts a download of the first course and returns what the downloader is asked to do. Nothing
- * else may happen before the download has ended.
- */
+/** Clicks a download of the first course and returns what the downloader is asked to do. */
 async function startDownloadOfFirstCourse(
   dashboard: Dashboard,
   command: DashboardDownloadCourseMessage["command"]
 ): Promise<DownloadMessage> {
   const messages = await dashboard.send(downloadOfFirstCourse(command))
-  expect(commandsOf(messages)).toEqual([COMMANDS.DOWNLOAD])
-  return messages[0] as DownloadMessage
+  const download = messages.find(
+    (message): message is DownloadMessage => message.command === COMMANDS.DOWNLOAD
+  )
+  if (!download) {
+    throw new Error("The page did not ask for a download")
+  }
+  return download
 }
 
-/**
- * Ends a download like the downloader does: it marks the saved files as seen and tells the page.
- * Returns what the page sent after that.
- */
-async function endDownload(
-  dashboard: Dashboard,
-  download: DownloadMessage,
-  savedHrefs: string[] = download.resources.map((resource) => resource.href)
-): Promise<Message[]> {
-  const savedResources = download.resources.filter((r) => savedHrefs.includes(r.href))
-  await markSavedResourcesAsSeen(download, savedResources)
-  return dashboard.send({
-    command: COMMANDS.DOWNLOAD_MARKED_AS_SEEN,
-    pageLink: download.courseLink,
-  } as Message)
+function fileOfDownload(href: string): string {
+  const id = new URL(href).searchParams.get("id")
+  return `${origin}/pluginfile.php/${id}/mod_resource/content/1/file-${id}.pdf`
+}
+
+function endOfDownload(messages: Message[]): DownloadProgressMessage | undefined {
+  return messages.find(
+    (message): message is DownloadProgressMessage =>
+      message.command === COMMANDS.DOWNLOAD_PROGRESS && (message as DownloadProgressMessage).isDone
+  )
 }
 
 function commandsOf(messages: Message[]): string[] {
@@ -250,6 +305,14 @@ function announcedHrefs(update: DashboardUpdateCourseMessage | undefined): strin
 function scannedCourseNames(messages: Message[]): string[] | undefined {
   const result = messages.find((message) => message.command === COMMANDS.SCAN_RESULT)
   return (result as { courses?: { name: string }[] } | undefined)?.courses?.map((c) => c.name)
+}
+
+function scannedCoursesOf(messages: Message[]): DashboardCourseData[] {
+  const result = messages.find((message) => message.command === COMMANDS.SCAN_RESULT)
+  if (!isDashboardScanResult(result)) {
+    throw new Error("The page did not send the courses of the dashboard")
+  }
+  return result.courses
 }
 
 describe("dashboard scan", () => {
@@ -368,10 +431,10 @@ describe("dashboard scan", () => {
     expect(scanResult.courses[0].resources.map((r) => r.isNew)).toEqual([true])
 
     const download = await startDownloadOfFirstCourse(dashboard, COMMANDS.DASHBOARD_DOWNLOAD_COURSE)
-    const update = courseUpdateOf(await endDownload(dashboard, download))
+    const update = courseUpdateOf(await dashboard.saveDownloads(1))
 
     expect(download).toMatchObject({ diagnostics: { courseFormat: "weeks" } })
-    expect(update?.course.link).toBe(courseLinks[0])
+    expect(update).toMatchObject({ isAfterDownload: true, course: { link: courseLinks[0] } })
     expect(update?.course.resources.map((r) => r.isNew)).toEqual([false])
   })
 
@@ -379,18 +442,19 @@ describe("dashboard scan", () => {
     const dashboard = await openDashboardWithEveryKindOfUpdate()
 
     const download = await startDownloadOfFirstCourse(dashboard, COMMANDS.DASHBOARD_DOWNLOAD_NEW)
-    const messages = await endDownload(dashboard, download)
+    const messages = await dashboard.saveDownloads(1, 2)
 
     expect(download).toMatchObject({
       id: `${COMMANDS.DASHBOARD_DOWNLOAD_NEW}_${courseLinks[0]}`,
       courseLink: courseLinks[0],
       courseName: "Course 1",
       options: { ...defaultExtensionOptions, detectFileUpdates: true },
-      seenAfterDownload: { includesActivities: true },
+      seenAfterDownload: { seenActivityHrefs: [NEW_ACTIVITY] },
     })
     expect(download.resources.map((r) => r.href)).toEqual([NEW_FILE, UPDATED_FILE])
-    expect(download.seenAfterDownload?.listedResources.map((r) => r.href)).toEqual(FILES_OF_COURSE)
-    expect(commandsOf(messages)).toEqual(COMMANDS_AFTER_A_DOWNLOAD)
+    expect(download.seenAfterDownload?.items.resources.map((r) => r.href)).toEqual(FILES_OF_COURSE)
+    expect(dashboard.downloadedHrefs()).toEqual([NEW_FILE, UPDATED_FILE].map(fileOfDownload))
+    expect(endOfDownload(messages)).toMatchObject({ completed: 2, errors: 0 })
     expect(announcedHrefs(courseUpdateOf(messages))).toEqual([REAPPEARED_FILE])
     expect(dashboard.storedCourseData(courseLinks[0])).toMatchObject({
       seenResources: FILES_OF_COURSE,
@@ -406,7 +470,7 @@ describe("dashboard scan", () => {
     const dashboard = await openDashboardWithEveryKindOfUpdate()
 
     const download = await startDownloadOfFirstCourse(dashboard, COMMANDS.DASHBOARD_DOWNLOAD_COURSE)
-    const messages = await endDownload(dashboard, download)
+    const messages = await dashboard.saveDownloads(1, 2, 3, 4)
 
     expect(download).toMatchObject({
       id: `${COMMANDS.DASHBOARD_DOWNLOAD_COURSE}_${courseLinks[0]}`,
@@ -415,7 +479,6 @@ describe("dashboard scan", () => {
       options: { ...defaultExtensionOptions, detectFileUpdates: true },
     })
     expect(download.resources.map((r) => r.href)).toEqual(FILES_OF_COURSE)
-    expect(commandsOf(messages)).toEqual(COMMANDS_AFTER_A_DOWNLOAD)
     expect(announcedHrefs(courseUpdateOf(messages))).toEqual([])
     const storedCourseData = dashboard.storedCourseData(courseLinks[0])
     expect(storedCourseData).toMatchObject({
@@ -428,7 +491,7 @@ describe("dashboard scan", () => {
     expect(storedCourseData.reappearedResources).toBeUndefined()
   })
 
-  it("marks nothing as seen before the download has ended", async () => {
+  it("marks the activities at the click, but no file before it is saved", async () => {
     const dashboard = await openDashboardWithEveryKindOfUpdate()
 
     await startDownloadOfFirstCourse(dashboard, COMMANDS.DASHBOARD_DOWNLOAD_COURSE)
@@ -436,17 +499,21 @@ describe("dashboard scan", () => {
     expect(dashboard.storedCourseData(courseLinks[0])).toMatchObject({
       newResources: [NEW_FILE],
       reappearedResources: [REAPPEARED_FILE],
-      newActivities: [NEW_ACTIVITY],
+      seenActivities: [NEW_ACTIVITY],
+      newActivities: [],
       lastModifiedHeaders: { [UPDATED_FILE]: DATE_AT_LAST_VISIT },
     })
+    expect(courseUpdateOf(dashboard.sent)).toBeUndefined()
   })
 
   it("keeps announcing the files of a course download that were not saved", async () => {
     const dashboard = await openDashboardWithEveryKindOfUpdate()
 
-    const download = await startDownloadOfFirstCourse(dashboard, COMMANDS.DASHBOARD_DOWNLOAD_COURSE)
-    const messages = await endDownload(dashboard, download, [SEEN_FILE, UPDATED_FILE])
+    await startDownloadOfFirstCourse(dashboard, COMMANDS.DASHBOARD_DOWNLOAD_COURSE)
+    await dashboard.saveDownloads(1, 3)
+    const messages = await dashboard.failDownloads(2, 4)
 
+    expect(endOfDownload(messages)).toMatchObject({ completed: 2, errors: 2 })
     expect(announcedHrefs(courseUpdateOf(messages))).toEqual([NEW_FILE, REAPPEARED_FILE])
     expect(dashboard.storedCourseData(courseLinks[0])).toMatchObject({
       newResources: [NEW_FILE],
@@ -457,23 +524,140 @@ describe("dashboard scan", () => {
     })
   })
 
-  it("keeps announcing everything, activities too, when no file of a download was saved", async () => {
+  it("keeps announcing every file, but not the activities, when no file was saved", async () => {
     const dashboard = await openDashboardWithEveryKindOfUpdate()
 
-    const download = await startDownloadOfFirstCourse(dashboard, COMMANDS.DASHBOARD_DOWNLOAD_NEW)
-    const messages = await endDownload(dashboard, download, [])
+    await startDownloadOfFirstCourse(dashboard, COMMANDS.DASHBOARD_DOWNLOAD_NEW)
+    const messages = await dashboard.failDownloads(1, 2)
 
     expect(announcedHrefs(courseUpdateOf(messages))).toEqual([
       NEW_FILE,
       UPDATED_FILE,
       REAPPEARED_FILE,
-      NEW_ACTIVITY,
     ])
     expect(dashboard.storedCourseData(courseLinks[0])).toMatchObject({
       newResources: [NEW_FILE],
-      newActivities: [NEW_ACTIVITY],
+      seenActivities: [NEW_ACTIVITY],
       lastModifiedHeaders: { [UPDATED_FILE]: DATE_AT_LAST_VISIT },
     })
+  })
+
+  it("keeps announcing an updated file that failed because the student was logged out", async () => {
+    const dashboard = await openDashboardWithEveryKindOfUpdate()
+    dashboard.moodle.isLoggedOut = true
+    const requestsBeforeDownload = dashboard.moodle.requests.length
+
+    await startDownloadOfFirstCourse(dashboard, COMMANDS.DASHBOARD_DOWNLOAD_NEW)
+    await vi.advanceTimersByTimeAsync(1000)
+
+    const update = courseUpdateOf(dashboard.sent)
+    expect(endOfDownload(dashboard.sent)).toMatchObject({ completed: 0, errors: 2 })
+    expect(announcedHrefs(update)).toEqual([NEW_FILE, UPDATED_FILE, REAPPEARED_FILE])
+    expect(update?.course.resources.find((r) => r.href === UPDATED_FILE)?.isUpdated).toBe(true)
+    // Moodle would not tell the date of a file now, so it is not asked for it
+    const requestsSinceDownload = dashboard.moodle.requests.slice(requestsBeforeDownload)
+    expect(requestsSinceDownload.map((request) => request.method)).toEqual(["GET", "GET"])
+  })
+
+  it("does not announce a saved file as updated when Moodle had a newer revision of it", async () => {
+    const dateOfSavedRevision = "Wed, 03 Jun 2026 08:00:00 GMT"
+    const dashboard = await openDashboardWithEveryKindOfUpdate()
+    dashboard.moodle.lastModifiedByHref[UPDATED_FILE] = dateOfSavedRevision
+
+    await startDownloadOfFirstCourse(dashboard, COMMANDS.DASHBOARD_DOWNLOAD_NEW)
+    const messages = await dashboard.saveDownloads(1, 2)
+
+    expect(announcedHrefs(courseUpdateOf(messages))).toEqual([REAPPEARED_FILE])
+    expect(dashboard.storedCourseData(courseLinks[0]).lastModifiedHeaders).toMatchObject({
+      [UPDATED_FILE]: dateOfSavedRevision,
+    })
+  })
+
+  it("leaves a file that is back to the full download, also when it has changed meanwhile", async () => {
+    const dashboard = await openDashboardWithEveryKindOfUpdate({
+      [REAPPEARED_FILE]: DATE_BEFORE_LAST_VISIT,
+    })
+    const [courseAtFirst] = scannedCoursesOf(await dashboard.openPopup())
+    const reappearedFile = courseAtFirst.resources.find((r) => r.href === REAPPEARED_FILE)
+    expect(reappearedFile).toMatchObject({ isReappeared: true, isUpdated: false, isNew: false })
+
+    const download = await startDownloadOfFirstCourse(dashboard, COMMANDS.DASHBOARD_DOWNLOAD_NEW)
+    const messages = await dashboard.saveDownloads(1, 2)
+
+    expect(download.resources.map((r) => r.href)).toEqual([NEW_FILE, UPDATED_FILE])
+    expect(announcedHrefs(courseUpdateOf(messages))).toEqual([REAPPEARED_FILE])
+    expect(dashboard.storedCourseData(courseLinks[0]).reappearedResources).toEqual([
+      REAPPEARED_FILE,
+    ])
+  })
+
+  it("forgets that a changed file is back once the course is marked as seen", async () => {
+    const dashboard = await openDashboardWithEveryKindOfUpdate({
+      [REAPPEARED_FILE]: DATE_BEFORE_LAST_VISIT,
+    })
+
+    await dashboard.send({ command: COMMANDS.MARK_AS_SEEN, link: courseLinks[0] } as Message)
+    const [course] = scannedCoursesOf(await dashboard.openPopup())
+
+    expect(announcedHrefs({ course } as DashboardUpdateCourseMessage)).toEqual([])
+  })
+
+  it("keeps a file as seen that was saved while a scan of the dashboard was running", async () => {
+    const dashboard = await openDashboardWithEveryKindOfUpdate()
+    await startDownloadOfFirstCourse(dashboard, COMMANDS.DASHBOARD_DOWNLOAD_NEW)
+    let answerDateRequests!: () => void
+    dashboard.moodle.dateRequestsMayBeAnswered = new Promise((resolve) => {
+      answerDateRequests = resolve
+    })
+    // The student changes the overview, so the dashboard is scanned again
+    document.querySelector<HTMLElement>("[data-region='courses-view']")!.dataset.grouping = "all2"
+    await dashboard.openPopup()
+    await vi.advanceTimersByTimeAsync(3000)
+
+    await dashboard.saveDownloads(1, 2)
+    expect(dashboard.storedCourseData(courseLinks[0]).seenResources).toContain(NEW_FILE)
+    answerDateRequests()
+    await vi.advanceTimersByTimeAsync(3000)
+
+    expect(dashboard.storedCourseData(courseLinks[0])).toMatchObject({
+      seenResources: FILES_OF_COURSE,
+      newResources: [],
+      lastModifiedHeaders: { [UPDATED_FILE]: DATE_NOW },
+    })
+    const [course] = scannedCoursesOf(await dashboard.openPopup())
+    expect(announcedHrefs({ course } as DashboardUpdateCourseMessage)).toEqual([REAPPEARED_FILE])
+  })
+
+  it("keeps the saved files of two courses whose downloads end at the same time", async () => {
+    const neverScanned = {
+      seenResources: [],
+      newResources: [],
+      seenActivities: [],
+      newActivities: [],
+    }
+    const dashboard = await openDashboard({
+      storedOptions: defaultExtensionOptions,
+      courseData: { [courseLinks[0]]: neverScanned, [courseLinks[1]]: neverScanned },
+    })
+    await dashboard.openPopup()
+    await dashboard.send({
+      command: COMMANDS.DASHBOARD_DOWNLOAD_NEW,
+      link: courseLinks[0],
+    } as Message)
+    await dashboard.send({
+      command: COMMANDS.DASHBOARD_DOWNLOAD_NEW,
+      link: courseLinks[1],
+    } as Message)
+
+    await dashboard.saveDownloads(1, 2)
+
+    expect(dashboard.storedCourseData(courseLinks[0]).newResources).toEqual([])
+    expect(dashboard.storedCourseData(courseLinks[1]).newResources).toEqual([])
+    const courses = scannedCoursesOf(await dashboard.openPopup())
+    expect(courses.flatMap((course) => course.resources).map((r) => r.isNew)).toEqual([
+      false,
+      false,
+    ])
   })
 
   it("ignores the end of a download of a course that the dashboard does not show", async () => {
@@ -482,6 +666,7 @@ describe("dashboard scan", () => {
     const messages = await dashboard.send({
       command: COMMANDS.DOWNLOAD_MARKED_AS_SEEN,
       pageLink: courseLink(99),
+      seenResources: [],
     } as Message)
 
     expect(messages).toEqual([])

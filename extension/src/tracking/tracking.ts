@@ -68,7 +68,8 @@ export function applyTracking<R extends Resource>(
     const areDatesKnown = storedDate !== undefined && resource.lastModified !== undefined
     const dateChanged =
       options.detectFileUpdates && !isNew && areDatesKnown && storedDate !== resource.lastModified
-    const isUpdated = isReupload || dateChanged
+    // A file that is back counts as reappeared only, whatever happened to it in the meantime
+    const isUpdated = isReupload || (dateChanged && !isReappeared)
 
     return { ...resource, isNew, isUpdated, isReappeared }
   })
@@ -128,8 +129,8 @@ export function applyTracking<R extends Resource>(
 
 /**
  * Adds resources to the seen list. Without `downloadedResources` all new resources are marked
- * as seen and all updated resources get their stored last-modified date refreshed. With
- * `downloadedResources` only those resources are marked as seen and refreshed.
+ * as seen and all updated and reappeared resources get their stored last-modified date
+ * refreshed. With `downloadedResources` only those resources are marked as seen and refreshed.
  */
 export function markResourcesAsSeen(
   stored: CourseData,
@@ -140,15 +141,14 @@ export function markResourcesAsSeen(
   const toBeMerged = downloadedResources ?? newResources
 
   const seenResources = new Set(stored.seenResources.concat(toBeMerged.map((r) => r.href)))
-  const stillNewResources = newResources
-    .filter((r) => !seenResources.has(r.href))
-    .map((r) => r.href)
+  const knownNewHrefs = new Set(stored.newResources.concat(newResources.map((r) => r.href)))
+  const stillNewResources = [...knownNewHrefs].filter((href) => !seenResources.has(href))
 
   let lastModifiedHeaders = stored.lastModifiedHeaders
   if (lastModifiedHeaders) {
     const toBeRefreshed = downloadedResources
       ? toBeMerged
-      : [...toBeMerged, ...currentResources.filter((r) => r.isUpdated)]
+      : [...toBeMerged, ...currentResources.filter((r) => r.isUpdated || r.isReappeared)]
 
     lastModifiedHeaders = { ...lastModifiedHeaders }
     for (const resource of toBeRefreshed) {
@@ -178,14 +178,113 @@ export function markResourcesAsSeen(
   }
 }
 
-/** Marks all new and reappeared activities as seen. */
-export function markActivitiesAsSeen(stored: CourseData): CourseData {
+/** Marks the given activities as seen, or all new and reappeared ones when none are given. */
+export function markActivitiesAsSeen(stored: CourseData, hrefs?: string[]): CourseData {
+  if (hrefs === undefined) {
+    return {
+      ...stored,
+      seenActivities: Array.from(new Set(stored.seenActivities.concat(stored.newActivities))),
+      newActivities: [],
+      reappearedActivities: undefined,
+    }
+  }
+
+  const seenHrefs = new Set(hrefs)
+  const stillReappearedHrefs = stored.reappearedActivities?.filter((href) => !seenHrefs.has(href))
   return {
     ...stored,
-    seenActivities: Array.from(new Set(stored.seenActivities.concat(stored.newActivities))),
-    newActivities: [],
-    reappearedActivities: undefined,
+    seenActivities: Array.from(new Set(stored.seenActivities.concat(hrefs))),
+    newActivities: stored.newActivities.filter((href) => !seenHrefs.has(href)),
+    reappearedActivities: getNonEmptyHrefs(stillReappearedHrefs),
   }
+}
+
+/** What a scan found on a page, before it is compared with what was seen earlier. */
+export interface PageScan {
+  items: PageItems
+  /** Files whose date could not be looked up in this scan. */
+  hrefsWithUnknownDate: string[]
+  detectFileUpdates: boolean
+}
+
+/**
+ * Version 1.59 listed a folder on the course page as its ZIP file. It did not list files in
+ * closed subfolders, but they were part of that ZIP file. So the files in subfolders are not
+ * new for a student who has seen it.
+ */
+function addFilesSeenAsFolderArchive(stored: CourseData, resources: Resource[]): CourseData {
+  const seenHrefs = new Set(stored.seenResources)
+  const filesSeenAsFolderArchive = resources.filter(({ subfolders, folderArchiveURL }) => {
+    const wasFolderArchiveSeen = folderArchiveURL !== undefined && seenHrefs.has(folderArchiveURL)
+    return wasFolderArchiveSeen && subfolders !== undefined
+  })
+  if (filesSeenAsFolderArchive.length === 0) {
+    return stored
+  }
+
+  return markResourcesAsSeen(stored, [], filesSeenAsFolderArchive)
+}
+
+/** Compares a scan with the data that is stored for its page at this moment. */
+export function trackScan(stored: CourseData | undefined, scan: PageScan): TrackingResult {
+  // A file whose date could not be looked up this time is not reported as updated: it keeps
+  // the date that is known from earlier scans.
+  const hrefsWithUnknownDate = new Set(scan.hrefsWithUnknownDate)
+  const resources = scan.items.resources.map((resource) => {
+    if (!hrefsWithUnknownDate.has(resource.href)) {
+      return resource
+    }
+    return { ...resource, lastModified: stored?.lastModifiedHeaders?.[resource.href] }
+  })
+
+  const knownPageData = stored && addFilesSeenAsFolderArchive(stored, resources)
+  return applyTracking({ resources, activities: scan.items.activities }, knownPageData, scan)
+}
+
+/** What a student has seen of a page, by downloading it or by saying so. */
+export interface SeenMarking {
+  /** What the page listed when the student saw it. */
+  items: PageItems
+  /** Missing when every listed resource was seen. They carry the date of the saved revision. */
+  seenResources?: Resource[]
+  /** Missing when every new and reappeared activity was seen. */
+  seenActivityHrefs?: string[]
+}
+
+function withDatesOfSeenResources(resources: Resource[], seenResources: Resource[]): Resource[] {
+  const seenResourcesByHref = new Map(seenResources.map((resource) => [resource.href, resource]))
+  return resources.map((resource) => {
+    const seenResource = seenResourcesByHref.get(resource.href)
+    if (seenResource === undefined) {
+      return resource
+    }
+    return { ...resource, lastModified: seenResource.lastModified }
+  })
+}
+
+/**
+ * Returns the data to store once the marking is applied to the data that is stored at this
+ * moment, and how the listed items are announced after that.
+ */
+export function trackSeenMarking(
+  stored: CourseData,
+  { items, seenResources, seenActivityHrefs }: SeenMarking,
+  options: Pick<ExtensionOptions, "detectFileUpdates">
+): TrackingResult {
+  let data = stored
+  // Nothing to do, and the list of a download can be older than the stored one
+  const marksResources = seenResources === undefined || seenResources.length > 0
+  if (marksResources) {
+    data = markResourcesAsSeen(data, items.resources, seenResources)
+  }
+  const marksActivities = seenActivityHrefs === undefined || seenActivityHrefs.length > 0
+  if (marksActivities) {
+    data = markActivitiesAsSeen(data, seenActivityHrefs)
+  }
+
+  const resources = withDatesOfSeenResources(items.resources, seenResources ?? [])
+  const announced = applyTracking({ resources, activities: items.activities }, data, options)
+  return { ...announced, data }
 }
 
 export function hasUpdate(item: Resource): boolean {

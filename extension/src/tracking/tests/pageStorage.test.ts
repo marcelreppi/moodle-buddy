@@ -17,7 +17,7 @@ afterEach(() => {
 })
 
 describe("chromePageStorage", () => {
-  it("reads and writes one page entry without touching the others", async () => {
+  it("reads the options and one page entry", async () => {
     const storedOptions = { ...defaultExtensionOptions, includeImage: true }
     const local: Record<string, unknown> = {
       options: storedOptions,
@@ -25,20 +25,13 @@ describe("chromePageStorage", () => {
     }
     vi.stubGlobal("chrome", {
       storage: {
-        local: {
-          get: vi.fn(async (key: string) => ({ [key]: local[key] })),
-          set: vi.fn(async (items: Record<string, unknown>) => Object.assign(local, items)),
-        },
+        local: { get: vi.fn(async (key: string) => ({ [key]: local[key] })) },
       },
     })
 
     expect(await chromePageStorage.getOptions()).toBe(storedOptions)
     expect(await chromePageStorage.getPageData("page")).toBeUndefined()
-
-    await chromePageStorage.setPageData("page", data)
-
-    expect(local.courseData).toEqual({ "other-page": data, page: data })
-    expect(await chromePageStorage.getPageData("page")).toEqual(data)
+    expect(await chromePageStorage.getPageData("other-page")).toEqual(data)
   })
 })
 

@@ -1,16 +1,29 @@
 import { CourseContext, CourseData, ExtensionOptions, ExtensionStorage } from "types"
 import { loadOptions } from "@shared/options"
 import { SectionNumbering, resolveSectionNumbering } from "@shared/sectionNumbering"
+import type { PageScan, SeenMarking, TrackingResult } from "./tracking"
+import {
+  TRACKING_OPERATION,
+  TRACKING_PORT,
+  TrackingRequest,
+  TrackingResponse,
+} from "./trackingRequest"
 
 /**
  * Storage used while scanning a page: the current options and the tracking data stored per page
  * link. This is the only place where scanning touches `chrome.storage`.
+ *
+ * The tracking data is never written as a whole. A page hands in what it scanned or what was
+ * seen, and that is applied to the data that is stored at that moment. Otherwise a scan that
+ * takes seconds would overwrite what a download has marked as seen in the meantime.
  */
 export interface PageStorage {
   getOptions(): Promise<ExtensionOptions>
   getSectionNumbering(): Promise<SectionNumbering>
   getPageData(link: string): Promise<CourseData | undefined>
-  setPageData(link: string, data: CourseData): Promise<void>
+  trackScan(link: string, scan: PageScan): Promise<TrackingResult>
+  /** Resolves without a result when nothing is stored for the page. */
+  markAsSeen(link: string, marking: SeenMarking): Promise<TrackingResult | undefined>
   getCourseContext(courseLink: string): Promise<CourseContext | undefined>
   setCourseContext(courseLink: string, context: CourseContext): Promise<void>
   fetchDocument?(url: string): Promise<Document | undefined>
@@ -21,6 +34,32 @@ export interface PageStorage {
 const COURSE_CONTEXT_KEY_PREFIX = "courseContext:"
 
 const COURSE_PAGE_TIMEOUT_MS = 10_000
+
+const NO_ANSWER_MESSAGE = "The background script did not answer the tracking request"
+
+/**
+ * Lets the background script change the tracking data. It is the only one that writes it, one
+ * change after the other, because every page and the downloader share one storage entry.
+ */
+function requestTracking(request: TrackingRequest): Promise<TrackingResult | undefined> {
+  return new Promise((resolve, reject) => {
+    const port = chrome.runtime.connect({ name: TRACKING_PORT })
+    port.onMessage.addListener(({ result, error }: TrackingResponse) => {
+      port.disconnect()
+      if (error !== undefined) {
+        reject(new Error(error))
+        return
+      }
+      resolve(result)
+    })
+    port.onDisconnect.addListener(() => {
+      // The browser reports an error that nobody has read
+      void chrome.runtime.lastError
+      reject(new Error(NO_ANSWER_MESSAGE))
+    })
+    port.postMessage(request)
+  })
+}
 
 function getCourseContextKey(courseLink: string): string {
   return `${COURSE_CONTEXT_KEY_PREFIX}${courseLink}`
@@ -50,11 +89,16 @@ export const chromePageStorage: PageStorage = {
     return courseData?.[link]
   },
 
-  async setPageData(link, data) {
-    const { courseData } = (await chrome.storage.local.get("courseData")) as ExtensionStorage
-    await chrome.storage.local.set({
-      courseData: { ...courseData, [link]: data },
-    } satisfies Partial<ExtensionStorage>)
+  async trackScan(pageLink, scan) {
+    const result = await requestTracking({ operation: TRACKING_OPERATION.SCAN, pageLink, scan })
+    if (!result) {
+      throw new Error(`The scan of ${pageLink} was not stored`)
+    }
+    return result
+  },
+
+  markAsSeen(pageLink, marking) {
+    return requestTracking({ operation: TRACKING_OPERATION.MARK_AS_SEEN, pageLink, marking })
   },
 
   async getCourseContext(courseLink) {

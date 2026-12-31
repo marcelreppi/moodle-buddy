@@ -21,6 +21,7 @@ import {
   resolveSectionNumbering,
 } from "@shared/sectionNumbering"
 import { uuidv4, setIcon, setBadgeText } from "./helpers"
+import { changeTrackingData } from "./trackingStore"
 import { sendEvent, sendPageData, sendFeedback, sendLog } from "./tracker"
 import { addDevLogEntry } from "@shared/devLog"
 import logger from "@shared/logger"
@@ -70,6 +71,26 @@ function getWebsiteUninstallUrl(browserId: string): string {
   })
 
   return `${WEBSITE_UNINSTALL_PAGE_URL}?${queryParams.toString()}`
+}
+
+/** Returns the number of courses whose seen resources were forgotten. */
+async function forgetSeenResources(): Promise<number> {
+  const { courseData } = (await chrome.storage.local.get("courseData")) as ExtensionStorage
+  Object.keys(courseData).forEach((courseLink) => {
+    const data = courseData[courseLink]
+    data.seenResources = []
+    delete data.seenFileKeys
+    delete data.reuploadedResources
+    delete data.missingResources
+    delete data.reappearedResources
+    delete data.missingActivities
+    delete data.reappearedActivities
+    data.seenActivities = []
+  })
+  await chrome.storage.local.set({
+    courseData,
+  } satisfies Partial<ExtensionStorage>)
+  return Object.keys(courseData).length
 }
 
 // Newer versions of Firefox ask in their installation dialog
@@ -217,37 +238,27 @@ chrome.runtime.onMessage.addListener(
         break
       case COMMANDS.CLEAR_COURSE_DATA:
         await clearCourseContexts()
-        await chrome.storage.local.set({
-          courseData: {},
-        } satisfies Partial<ExtensionStorage>)
+        await changeTrackingData(() =>
+          chrome.storage.local.set({
+            courseData: {},
+          } satisfies Partial<ExtensionStorage>)
+        )
         void addDevLogEntry("Cleared the stored data of all courses")
         break
       case COMMANDS.RESET_STORAGE:
         await clearCourseContexts()
-        await chrome.storage.local.set({
-          ...initialStorage,
-        } satisfies Partial<ExtensionStorage>)
+        await changeTrackingData(() =>
+          chrome.storage.local.set({
+            ...initialStorage,
+          } satisfies Partial<ExtensionStorage>)
+        )
         await setBadgeText("")
         void addDevLogEntry("Reset the storage. Open your Moodle dashboard to find courses again")
         break
       case COMMANDS.DEV_CLEAR_SEEN_RESOURCES:
-        const { courseData } = (await chrome.storage.local.get("courseData")) as ExtensionStorage
-        Object.keys(courseData).forEach((courseLink) => {
-          const data = courseData[courseLink]
-          data.seenResources = []
-          delete data.seenFileKeys
-          delete data.reuploadedResources
-          delete data.missingResources
-          delete data.reappearedResources
-          delete data.missingActivities
-          delete data.reappearedActivities
-          data.seenActivities = []
-        })
-        await chrome.storage.local.set({
-          courseData,
-        } satisfies Partial<ExtensionStorage>)
+        const courseCount = await changeTrackingData(forgetSeenResources)
         void addDevLogEntry(
-          `Forgot the seen resources of all known courses (${Object.keys(courseData).length}). Reload the page or scan to see them as new`
+          `Forgot the seen resources of all known courses (${courseCount}). Reload the page or scan to see them as new`
         )
         break
       case COMMANDS.EXECUTE_SCRIPT:

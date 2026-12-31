@@ -1,131 +1,25 @@
 import { expect, vi } from "vitest"
 
-import { Downloader, type DownloadEndListener } from "../src/background-scripts/downloader"
+import { Downloader } from "../src/background-scripts/downloader"
+import type { DownloadObserver } from "../src/background-scripts/downloadObserver"
 import defaultExtensionOptions from "../src/shared/defaultExtensionOptions"
 import { COMMANDS } from "../src/shared/constants"
 import type {
   DownloadMessage,
   DownloadProgressMessage,
   ExtensionOptions,
-  FileResource,
-  FolderResource,
   Resource,
 } from "../src/types"
 
-export const MOODLE = "https://moodle.example.edu"
-export const COURSE_LINK = `${MOODLE}/course/view.php?id=1`
+import { COURSE_LINK } from "./moodleFakes"
 
-const baseResource = {
-  section: "Oscillations",
-  isNew: false,
-  isUpdated: false,
-  resourceIndex: 1,
-  sectionIndex: 4,
-}
-
-export function pluginFile(overrides: Partial<FileResource> = {}): FileResource {
-  return {
-    ...baseResource,
-    href: `${MOODLE}/pluginfile.php/11/mod_resource/content/1/lecture.pdf`,
-    name: "lecture.pdf",
-    type: "pluginfile",
-    ...overrides,
-  }
-}
-
-export function fileResource(overrides: Partial<FileResource> = {}): FileResource {
-  return {
-    ...baseResource,
-    href: `${MOODLE}/mod/resource/view.php?id=21`,
-    name: "Lecture notes",
-    type: "file",
-    ...overrides,
-  }
-}
-
-export function urlResource(overrides: Partial<FileResource> = {}): FileResource {
-  return {
-    ...baseResource,
-    href: `${MOODLE}/mod/url/view.php?id=31`,
-    name: "Reading",
-    type: "url",
-    ...overrides,
-  }
-}
-
-export function folderResource(overrides: Partial<FolderResource> = {}): FolderResource {
-  return {
-    ...baseResource,
-    href: `${MOODLE}/mod/folder/view.php?id=41`,
-    name: "Exercises",
-    type: "folder",
-    isInline: false,
-    ...overrides,
-  }
-}
-
-export interface FakeResponse {
-  url?: string
-  status?: number
-  contentType?: string | null
-  lastModified?: string
-  contentDisposition?: string
-  body?: string
-}
-
-type Route = FakeResponse | Error | (() => FakeResponse | Promise<FakeResponse>)
-
-export function htmlPage(mainRegion: string, head = ""): string {
-  return `<!DOCTYPE html><html><head><title>Page</title>${head}</head><body>
-    <div id="page"><div id="region-main">${mainRegion}</div></div>
-  </body></html>`
-}
-
-/**
- * Sets the answers of the global fetch. Every request must be listed; the value describes the final
- * response after redirects (url defaults to the requested one).
- */
-export function mockFetch(routes: Record<string, Route>) {
-  const fetchMock = vi.mocked(fetch)
-  fetchMock.mockImplementation((async (input: string) => {
-    const route = routes[input]
-    if (route === undefined) {
-      throw new TypeError(`Unexpected request in test: ${input}`)
-    }
-    if (route instanceof Error) {
-      throw route
-    }
-
-    const response = typeof route === "function" ? await route() : route
-    const status = response.status ?? 200
-    const headers = new Headers()
-    if (response.contentType !== null) {
-      headers.set("content-type", response.contentType ?? "text/html; charset=utf-8")
-    }
-    if (response.lastModified) {
-      headers.set("last-modified", response.lastModified)
-    }
-    if (response.contentDisposition) {
-      headers.set("content-disposition", response.contentDisposition)
-    }
-
-    return {
-      url: response.url ?? input,
-      ok: status >= 200 && status < 300,
-      status,
-      headers,
-      body: { cancel: vi.fn().mockResolvedValue(undefined) },
-      text: async () => response.body ?? "",
-    }
-  }) as unknown as typeof fetch)
-  return fetchMock
-}
+export * from "./moodleFakes"
 
 export function startDownload(
   resources: Resource[],
   options: Partial<ExtensionOptions> = {},
   course: { name?: string; shortcut?: string } = {},
-  onEnd?: DownloadEndListener
+  observer?: DownloadObserver
 ): Downloader {
   return new Downloader(
     "download-id",
@@ -135,22 +29,30 @@ export function startDownload(
     resources,
     { ...defaultExtensionOptions, ...options },
     {},
-    onEnd
+    observer
   )
 }
 
-/** Starts a download and collects the resources it reports as saved when it ends. */
-export function startDownloadAndWatchEnd(
+export function createDownloadObserver() {
+  return {
+    onStart: vi.fn(),
+    onResourceSaved: vi.fn<DownloadObserver["onResourceSaved"]>(),
+    onEnd: vi.fn<DownloadObserver["onEnd"]>(async () => {}),
+  } satisfies DownloadObserver
+}
+
+/** Starts a download and collects the resources that it reports as saved. */
+export function startObservedDownload(
   resources: Resource[],
   options: Partial<ExtensionOptions> = {}
 ) {
-  const onEnd = vi.fn<DownloadEndListener>(async () => {})
-  const downloader = startDownload(resources, options, {}, onEnd)
+  const observer = createDownloadObserver()
+  const downloader = startDownload(resources, options, {}, observer)
   return {
     downloader,
-    onEnd,
-    savedHrefs(): string[] | undefined {
-      return onEnd.mock.calls[0]?.[0].map((resource) => resource.href)
+    observer,
+    savedHrefs(): string[] {
+      return observer.onResourceSaved.mock.calls.map(([resource]) => resource.href)
     },
   }
 }

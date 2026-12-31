@@ -1,6 +1,6 @@
 import type { DownloadFailure } from "@shared/downloadFailure"
 import { COMMANDS } from "@shared/constants"
-import { PageItems, Resource, VideoServiceResource } from "./course.types"
+import { PageItems, Resource, SeenResource, VideoServiceResource } from "./course.types"
 import { ExtensionOptions, ExtensionStorage, SupportedPage } from "./extension.types"
 import {
   FeedbackPayloadData,
@@ -102,6 +102,8 @@ export interface DashboardScanResultMessage extends ScanResultMessage {
 export interface DashboardUpdateCourseMessage extends Message {
   command: typeof COMMANDS.DASHBOARD_UPDATE_COURSE
   course: DashboardCourseData
+  /** The course as it is announced once a download has marked what it saved. */
+  isAfterDownload: boolean
 }
 
 export interface VideoScanResultMessage extends ScanResultMessage {
@@ -130,11 +132,13 @@ export interface StateMessage extends Message {
   state: StateData
 }
 
-// What the end of a download marks as seen on the page it was started from
+// What a download marks as seen on the page it was started from
 export interface SeenAfterDownload {
-  // Everything the page lists. A ZIP file of a folder stands for the files listed in its place.
-  listedResources: Resource[]
-  includesActivities: boolean
+  // What the page lists when the download starts. A ZIP file of a folder stands for the files
+  // listed in its place.
+  items: PageItems
+  // Marked whatever becomes of the files. Other activities can be found while the files are saved.
+  seenActivityHrefs: string[]
 }
 
 export interface DownloadMessage extends Message {
@@ -153,6 +157,13 @@ export interface DownloadMessage extends Message {
 export interface DownloadMarkedAsSeenMessage extends Message {
   command: typeof COMMANDS.DOWNLOAD_MARKED_AS_SEEN
   pageLink: string
+  seenResources: SeenResource[]
+}
+
+// How a page announces its items after a download has marked some of them as seen
+export interface PageUpdateMessage extends Message, PageItems {
+  command: typeof COMMANDS.PAGE_UPDATE
+  courseLink: string
 }
 
 export interface CancelDownloadMessage extends Message {

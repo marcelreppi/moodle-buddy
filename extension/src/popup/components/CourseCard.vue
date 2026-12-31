@@ -3,7 +3,7 @@
     <div class="flex items-start justify-between">
       <div>
         {{ course.name }}
-        <div v-if="hasUpdates" class="inline-block w-1.5 h-1.5 mb-2 rounded-full bg-mb-red" />
+        <div v-if="showsUpdateDot" class="inline-block w-1.5 h-1.5 mb-2 rounded-full bg-mb-red" />
         <button
           ref="downloadCourseButton"
           v-if="!isDownloadInProgress"
@@ -182,6 +182,8 @@ const hasUpdates = computed(() => allNewNodes.value.length > 0)
 
 const progressBar = ref<InstanceType<typeof ProgressBar> | null>(null)
 const isDownloadInProgress = computed(() => !!props.downloadState)
+// The progress bar takes the place of the lines that explain the dot
+const showsUpdateDot = computed(() => hasUpdates.value && !isDownloadInProgress.value)
 watch(
   () => props.downloadState,
   () => {

@@ -49,6 +49,7 @@ import { activeTab, sendToActiveTab } from "../state"
 import logger from "@shared/logger"
 import { COMMANDS } from "@shared/constants"
 import { isFromOtherTab } from "../messageSender"
+import { createDownloadEndTracker } from "../downloadEnd"
 import { countUpdates } from "../../tracking/tracking"
 
 const COMPLETED_DOWNLOAD_DISPLAY_MS = 2000
@@ -71,6 +72,13 @@ function isLoginRequired(course: DashboardCourseData): boolean {
   return coursesRequiringLogin.has(course.link)
 }
 
+const downloadEnd = createDownloadEndTracker()
+
+function showCourseAgain(courseLink: string) {
+  downloadEnd.forget(courseLink)
+  Object.assign(downloadState, { [courseLink]: undefined })
+}
+
 function rememberFailures(progress: DownloadProgressMessage) {
   const { courseLink, failure, loginRequired } = progress
 
@@ -78,6 +86,7 @@ function rememberFailures(progress: DownloadProgressMessage) {
   if (isFirstMessageOfDownload) {
     delete failuresByCourseLink.value[courseLink]
     coursesRequiringLogin.delete(courseLink)
+    downloadEnd.forget(courseLink)
   }
 
   if (failure) {
@@ -131,6 +140,7 @@ function resetDownloadState(coursesToDownload: DashboardCourseData[]) {
   Object.keys(downloadState).forEach((key) => {
     Object.assign(downloadState, { [key]: undefined })
   })
+  downloadEnd.forgetAll()
   coursesToDownload.forEach((course) => {
     const initialDownloadState: DownloadProgressMessage = {
       command: COMMANDS.DOWNLOAD_PROGRESS,
@@ -200,18 +210,17 @@ chrome.runtime.onMessage.addListener(async (message: Message, sender) => {
     downloadState[downloadProgressMessage.courseLink] = downloadProgressMessage
 
     if (downloadProgressMessage.isDone) {
-      setTimeout(
-        () =>
-          Object.assign(downloadState, {
-            [downloadProgressMessage.courseLink]: undefined,
-          }),
-        COMPLETED_DOWNLOAD_DISPLAY_MS
-      )
+      const { courseLink } = downloadProgressMessage
+      setTimeout(() => {
+        if (downloadEnd.endWasShown(courseLink)) {
+          showCourseAgain(courseLink)
+        }
+      }, COMPLETED_DOWNLOAD_DISPLAY_MS)
     }
   }
 
   if (command === COMMANDS.DASHBOARD_UPDATE_COURSE) {
-    const { course } = message as DashboardUpdateCourseMessage
+    const { course, isAfterDownload } = message as DashboardUpdateCourseMessage
     if (!courses.value) {
       logger.debug(`Courses are undefined. Can't update course ${course.name}`)
       return
@@ -221,6 +230,10 @@ chrome.runtime.onMessage.addListener(async (message: Message, sender) => {
     const courseIndex = courses.value.findIndex((c) => c.link === course.link)
     if (courseIndex !== -1) {
       courses.value.splice(courseIndex, 1, course)
+    }
+
+    if (isAfterDownload && downloadEnd.courseWasUpdated(course.link)) {
+      showCourseAgain(course.link)
     }
   }
 })
