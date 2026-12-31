@@ -6,6 +6,7 @@ import {
   Message,
   SupportedPage,
   ScanInProgressMessage,
+  ExtensionOptions,
   ExtensionStorage,
   DashboardUpdateCourseMessage,
   DashboardCourseData,
@@ -209,6 +210,47 @@ async function markAsSeenAndRescan(course: CoursePage, downloadedResources?: Res
   updateIconFromCourses(courses)
 }
 
+type ResourceSelection = (course: CoursePage) => Resource[]
+
+function getNewAndUpdatedResources(course: CoursePage): Resource[] {
+  return course.resources.filter((r) => r.isNew || r.isUpdated)
+}
+
+function getAllResources(course: CoursePage): Resource[] {
+  return course.resources
+}
+
+function sendDownload(
+  command: DashboardDownloadCourseMessage["command"],
+  course: CoursePage,
+  selectedResources: Resource[],
+  options: ExtensionOptions
+) {
+  chrome.runtime.sendMessage({
+    command: COMMANDS.DOWNLOAD,
+    diagnostics: getMoodleDiagnostics(course.HTMLDocument),
+    id: getCourseDownloadId(command, course),
+    courseLink: course.link,
+    courseName: course.name,
+    courseShortcut: course.shortcut,
+    resources: replaceFilesWithFolderArchives(course.resources, selectedResources),
+    options,
+  } satisfies DownloadMessage)
+}
+
+async function downloadAndMarkAsSeen(
+  { command, link }: DashboardDownloadCourseMessage,
+  getSelectedResources: ResourceSelection
+) {
+  const course = getCourseByLink(link)
+  const options = await loadOptions()
+  const selectedResources = getSelectedResources(course)
+
+  sendDownload(command, course, selectedResources, options)
+  await markAsSeenAndRescan(course, selectedResources)
+  sendCourseUpdate(course)
+}
+
 chrome.runtime.onMessage.addListener(async (message: Message) => {
   const { command } = message
   if (command === COMMANDS.INIT_SCAN) {
@@ -253,27 +295,8 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
   }
 
   if (command === COMMANDS.DASHBOARD_DOWNLOAD_NEW) {
-    const { link } = message as DashboardDownloadCourseMessage
-    const course = getCourseByLink(link)
-
-    const options = await loadOptions()
-
-    const downloadNodes = course.resources.filter((r) => r.isNew || r.isUpdated)
-
-    chrome.runtime.sendMessage({
-      command: COMMANDS.DOWNLOAD,
-      diagnostics: getMoodleDiagnostics(course.HTMLDocument),
-      id: getCourseDownloadId(command, course),
-      courseLink: course.link,
-      courseName: course.name,
-      courseShortcut: course.shortcut,
-      resources: replaceFilesWithFolderArchives(course.resources, downloadNodes),
-      options,
-    } satisfies DownloadMessage)
-
-    await markAsSeenAndRescan(course, downloadNodes)
-
-    sendCourseUpdate(course)
+    const downloadMessage = message as DashboardDownloadCourseMessage
+    await downloadAndMarkAsSeen(downloadMessage, getNewAndUpdatedResources)
   }
 
   if (command === COMMANDS.ENSURE_CORRECT_BADGE) {
@@ -281,26 +304,7 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
   }
 
   if (command === COMMANDS.DASHBOARD_DOWNLOAD_COURSE) {
-    const options = await loadOptions()
-    const { link } = message as DashboardDownloadCourseMessage
-    const course = getCourseByLink(link)
-
-    const id = getCourseDownloadId(command, course)
-
-    chrome.runtime.sendMessage({
-      command: COMMANDS.DOWNLOAD,
-      diagnostics: getMoodleDiagnostics(course.HTMLDocument),
-      id,
-      courseLink: course.link,
-      courseName: course.name,
-      courseShortcut: course.shortcut,
-      resources: replaceFilesWithFolderArchives(course.resources, course.resources),
-      options,
-    } satisfies DownloadMessage)
-
-    await markAsSeenAndRescan(course, course.resources)
-
-    // The downloaded files are not new any more. The card of the course has to learn that too.
-    sendCourseUpdate(course)
+    const downloadMessage = message as DashboardDownloadCourseMessage
+    await downloadAndMarkAsSeen(downloadMessage, getAllResources)
   }
 })

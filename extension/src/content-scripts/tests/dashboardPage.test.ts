@@ -3,7 +3,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { COMMANDS } from "@shared/constants"
 import defaultExtensionOptions from "@shared/defaultExtensionOptions"
-import { DashboardScanResultMessage, DashboardUpdateCourseMessage, Message } from "types"
+import {
+  CourseData,
+  DashboardDownloadCourseMessage,
+  DashboardScanResultMessage,
+  DashboardUpdateCourseMessage,
+  DownloadMessage,
+  Message,
+} from "types"
 
 function isDashboardScanResult(
   message: Message | undefined
@@ -45,6 +52,8 @@ async function openDashboard(setup: {
   failingCourses?: number[]
   courseData?: Record<string, unknown>
   mainContent?: string
+  coursePages?: Record<number, string>
+  lastModifiedByHref?: Record<string, string>
 }) {
   const local: Record<string, unknown> = {
     courseData: setup.courseData ?? {},
@@ -84,7 +93,11 @@ async function openDashboard(setup: {
     vi.fn(async (link: string) => {
       const id = Number(new URL(link).searchParams.get("id"))
       if (setup.failingCourses?.includes(id)) throw new TypeError("Failed to fetch")
-      return { url: link, text: async () => coursePage(id) }
+      return {
+        url: link,
+        headers: { get: () => setup.lastModifiedByHref?.[link] ?? null },
+        text: async () => setup.coursePages?.[id] ?? coursePage(id),
+      }
     })
   )
 
@@ -94,6 +107,9 @@ async function openDashboard(setup: {
 
   return {
     sent,
+    storedCourseData(link: string): CourseData {
+      return (local.courseData as Record<string, CourseData>)[link]
+    },
     async openPopup(): Promise<Message[]> {
       const before = sent.length
       await Promise.all(listeners.map((listener) => listener({ command: COMMANDS.INIT_SCAN })))
@@ -107,6 +123,105 @@ async function openDashboard(setup: {
       return sent.slice(before)
     },
   }
+}
+
+const SEEN_FILE = `${origin}/mod/resource/view.php?id=11`
+const NEW_FILE = `${origin}/mod/resource/view.php?id=12`
+const UPDATED_FILE = `${origin}/mod/resource/view.php?id=13`
+const REAPPEARED_FILE = `${origin}/mod/resource/view.php?id=14`
+const NEW_ACTIVITY = `${origin}/mod/forum/view.php?id=15`
+const FILES_OF_COURSE = [SEEN_FILE, NEW_FILE, UPDATED_FILE, REAPPEARED_FILE]
+const DATE_AT_LAST_VISIT = "Mon, 01 Jun 2026 08:00:00 GMT"
+const DATE_NOW = "Tue, 02 Jun 2026 08:00:00 GMT"
+
+function fileModule(href: string, name: string): string {
+  return `
+    <li id="module-${new URL(href).searchParams.get("id")}" class="activity resource">
+      <a href="${href}"><span class="instancename">${name}</span></a>
+    </li>`
+}
+
+const COURSE_WITH_EVERY_KIND_OF_UPDATE = `
+  <html><body class="format-weeks">
+    <div class="page-header-headings"><h1>Course 1</h1></div>
+    <main id="region-main">
+      ${fileModule(SEEN_FILE, "Seen file")}
+      ${fileModule(NEW_FILE, "New file")}
+      ${fileModule(UPDATED_FILE, "Updated file")}
+      ${fileModule(REAPPEARED_FILE, "Reappeared file")}
+      <li id="module-15" class="activity forum">
+        <a href="${NEW_ACTIVITY}"><span class="instancename">New forum</span></a>
+      </li>
+    </main>
+  </body></html>`
+
+/**
+ * Opens a dashboard whose first course has a seen, a new, an updated and a reappeared file and a
+ * new activity.
+ */
+async function openDashboardWithEveryKindOfUpdate() {
+  const dashboard = await openDashboard({
+    storedOptions: { ...defaultExtensionOptions, detectFileUpdates: true },
+    coursePages: { 1: COURSE_WITH_EVERY_KIND_OF_UPDATE },
+    lastModifiedByHref: {
+      [SEEN_FILE]: DATE_AT_LAST_VISIT,
+      [NEW_FILE]: DATE_NOW,
+      [UPDATED_FILE]: DATE_NOW,
+      [REAPPEARED_FILE]: DATE_AT_LAST_VISIT,
+    },
+    courseData: {
+      [courseLinks[0]]: {
+        seenResources: [SEEN_FILE, UPDATED_FILE],
+        newResources: [],
+        missingResources: [REAPPEARED_FILE],
+        seenActivities: [],
+        newActivities: [],
+        lastModifiedHeaders: {
+          [SEEN_FILE]: DATE_AT_LAST_VISIT,
+          [UPDATED_FILE]: DATE_AT_LAST_VISIT,
+        },
+      },
+    },
+  })
+  await dashboard.openPopup()
+  return dashboard
+}
+
+function downloadOfFirstCourse(
+  command: DashboardDownloadCourseMessage["command"]
+): DashboardDownloadCourseMessage {
+  return { command, link: courseLinks[0] }
+}
+
+const COMMANDS_OF_A_DOWNLOAD = [
+  COMMANDS.DOWNLOAD,
+  COMMANDS.SET_BADGE,
+  COMMANDS.DASHBOARD_UPDATE_COURSE,
+]
+
+function commandsOf(messages: Message[]): string[] {
+  return messages.map((message) => message.command)
+}
+
+function downloadOf(messages: Message[]): DownloadMessage | undefined {
+  return messages.find(
+    (message): message is DownloadMessage => message.command === COMMANDS.DOWNLOAD
+  )
+}
+
+function courseUpdateOf(messages: Message[]): DashboardUpdateCourseMessage | undefined {
+  return messages.find(
+    (message): message is DashboardUpdateCourseMessage =>
+      message.command === COMMANDS.DASHBOARD_UPDATE_COURSE
+  )
+}
+
+/** The addresses of the files and activities that the card of the course still announces. */
+function announcedHrefs(update: DashboardUpdateCourseMessage | undefined): string[] {
+  const items = [...(update?.course.resources ?? []), ...(update?.course.activities ?? [])]
+  return items
+    .filter((item) => item.isNew || item.isUpdated || item.isReappeared)
+    .map((i) => i.href)
 }
 
 function scannedCourseNames(messages: Message[]): string[] | undefined {
@@ -243,5 +358,62 @@ describe("dashboard scan", () => {
     )
     expect(update?.course.link).toBe(courseLinks[0])
     expect(update?.course.resources.map((r) => r.isNew)).toEqual([false])
+  })
+
+  it("downloads only the new and updated files of a course and keeps the other updates", async () => {
+    const dashboard = await openDashboardWithEveryKindOfUpdate()
+
+    const messages = await dashboard.send(downloadOfFirstCourse(COMMANDS.DASHBOARD_DOWNLOAD_NEW))
+
+    expect(commandsOf(messages)).toEqual(COMMANDS_OF_A_DOWNLOAD)
+    expect(downloadOf(messages)).toMatchObject({
+      id: `${COMMANDS.DASHBOARD_DOWNLOAD_NEW}_${courseLinks[0]}`,
+      courseLink: courseLinks[0],
+      courseName: "Course 1",
+      options: { ...defaultExtensionOptions, detectFileUpdates: true },
+    })
+    expect(downloadOf(messages)?.resources.map((r) => r.href)).toEqual([NEW_FILE, UPDATED_FILE])
+    expect(announcedHrefs(courseUpdateOf(messages))).toEqual([REAPPEARED_FILE])
+    expect(dashboard.storedCourseData(courseLinks[0])).toMatchObject({
+      seenResources: FILES_OF_COURSE,
+      newResources: [],
+      reappearedResources: [REAPPEARED_FILE],
+      seenActivities: [NEW_ACTIVITY],
+      newActivities: [],
+      lastModifiedHeaders: { [UPDATED_FILE]: DATE_NOW },
+    })
+  })
+
+  it("downloads every file of a course and keeps no update", async () => {
+    const dashboard = await openDashboardWithEveryKindOfUpdate()
+
+    const messages = await dashboard.send(downloadOfFirstCourse(COMMANDS.DASHBOARD_DOWNLOAD_COURSE))
+
+    expect(commandsOf(messages)).toEqual(COMMANDS_OF_A_DOWNLOAD)
+    expect(downloadOf(messages)).toMatchObject({
+      id: `${COMMANDS.DASHBOARD_DOWNLOAD_COURSE}_${courseLinks[0]}`,
+      courseLink: courseLinks[0],
+      courseName: "Course 1",
+      options: { ...defaultExtensionOptions, detectFileUpdates: true },
+    })
+    expect(downloadOf(messages)?.resources.map((r) => r.href)).toEqual(FILES_OF_COURSE)
+    expect(announcedHrefs(courseUpdateOf(messages))).toEqual([])
+    const storedCourseData = dashboard.storedCourseData(courseLinks[0])
+    expect(storedCourseData).toMatchObject({
+      seenResources: FILES_OF_COURSE,
+      newResources: [],
+      seenActivities: [NEW_ACTIVITY],
+      newActivities: [],
+      lastModifiedHeaders: { [UPDATED_FILE]: DATE_NOW },
+    })
+    expect(storedCourseData.reappearedResources).toBeUndefined()
+  })
+
+  it("marks the files as seen without waiting for the result of the download", async () => {
+    const dashboard = await openDashboardWithEveryKindOfUpdate()
+
+    await dashboard.send(downloadOfFirstCourse(COMMANDS.DASHBOARD_DOWNLOAD_NEW))
+
+    expect(dashboard.storedCourseData(courseLinks[0]).newResources).toEqual([])
   })
 })
