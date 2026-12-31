@@ -13,6 +13,7 @@ import {
 } from "../support/moodleFixture"
 
 const COURSE_KEY = MOODLE_ORIGIN + MARINE_BIOLOGY_COURSE
+const STATISTICS_KEY = MOODLE_ORIGIN + STATISTICS_COURSE
 const COURSE_FOLDER = "Marine Biology 101"
 const SECTION_VIEW = MARINE_BIOLOGY_COURSE + "&section=1"
 const SECTION_FIXTURE = "section-5101.html"
@@ -270,6 +271,11 @@ test("a file added since the last visit is the one new resource", async ({ exten
   await popup.download()
   await extension.expectDownloads([`${COURSE_FOLDER}/Lecture 3 slides.pdf`])
 
+  // The open popup stops announcing the file without a new scan of the page
+  await expect(popup.downloadButton).toBeVisible()
+  await expect(popup.page.getByText(/new\s+resource/)).toBeHidden()
+  await expect(popup.onlyNewCheckbox).toBeHidden()
+
   // The downloaded file and the activity shown in the popup count as seen from now on
   await expect.poll(() => extension.badgeText(page)).toBe("")
   await extension.reload(page)
@@ -307,6 +313,43 @@ test("a new file whose download failed stays new, the saved files do not", async
   expect(resources.filter((r) => r.isNew).map((r) => r.name)).toEqual(["Exercise sheet 3"])
   await expect(nextPopup.page.getByText(/Since last visit\s+1\s+new\s+resource/)).toBeVisible()
   await expect(nextPopup.onlyNewCheckbox).toBeVisible()
+})
+
+test("a new file that was saved before the download was cancelled counts as seen", async ({
+  extension,
+  moodle,
+}) => {
+  const page = await extension.openMoodlePage(STATISTICS_COURSE)
+  await expect.poll(() => extension.messages("SCAN_RESULT")).toHaveLength(1)
+  moodle.override(STATISTICS_COURSE, { file: STATISTICS_COURSE_UPDATE })
+  await extension.reload(page)
+  const popup = await extension.openPopup(page)
+  expect(await popup.waitForScan()).toBe(3)
+  await expect(popup.page.getByText(/Since last visit\s+1\s+new\s+resource/)).toBeVisible()
+  let release!: () => void
+  const waitFor = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  moodle.override(FORMULA_SHEET, { waitFor, body: "late", contentType: "application/pdf" })
+
+  await popup.downloadButton.click()
+  await extension.expectDownloads([
+    "Statistics Basics/Dataset description.xlsx",
+    "Statistics Basics/Exercise sheet 3.pdf",
+  ])
+  await popup.page.getByRole("button", { name: "Cancel" }).click()
+  await expect
+    .poll(async () => (await extension.messages("DOWNLOAD_PROGRESS")).at(-1)?.isDone)
+    .toBe(true)
+  release()
+
+  await expect
+    .poll(async () => (await extension.storage()).courseData[STATISTICS_KEY].newResources)
+    .toEqual([])
+  await expect(popup.downloadButton).toBeVisible()
+  await expect(popup.page.getByText(/new\s+resource/)).toBeHidden()
+  await expect.poll(() => extension.badgeText(page)).toBe("")
+  expect(extension.downloadedFiles()).not.toContain("Statistics Basics/Formula sheet.pdf")
 })
 
 test("new resources stay new until they are downloaded or marked as seen", async ({

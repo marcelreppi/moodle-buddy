@@ -14,6 +14,8 @@ const courseLink = (id: number) => `${MOODLE_ORIGIN}/course/view.php?id=${id}`
 const EXERCISE_SHEET_3 = "/mod/resource/view.php?id=1024"
 const EXERCISE_SHEET_3_FILE = "/pluginfile.php/6024/mod_resource/content/1/exercise-sheet-3.pdf"
 const LECTURE_2_SLIDES = "Lecture 2 slides"
+const LECTURE_3_FILE = "/pluginfile.php/6015/mod_resource/content/1/lecture-03.pdf"
+const UPDATE_DOT = "div.rounded-full.bg-mb-red"
 
 test("lists the courses of the dashboard on the first visit", async ({ extension, moodle }) => {
   const page = await extension.openMoodlePage(DASHBOARD)
@@ -209,14 +211,20 @@ test.describe("on a later visit", () => {
     await expect.poll(() => moodle.requestsTo(EXERCISE_SHEET_3_FILE).length).toBeGreaterThan(0)
     await popup.page.close()
     await page.close()
-    const { courseData } = await extension.storage()
-    expect(courseData[courseLink(102)].newResources).toEqual([MOODLE_ORIGIN + EXERCISE_SHEET_3])
+    const whileDownloading = await extension.storage()
+    expect(whileDownloading.courseData[courseLink(102)].newResources).toEqual([
+      MOODLE_ORIGIN + EXERCISE_SHEET_3,
+    ])
+    expect(whileDownloading.nUpdates).toBe(1)
     release()
 
     await extension.expectDownloads(["Statistics Basics/Exercise sheet 3.pdf"])
     await expect
       .poll(async () => (await extension.storage()).courseData[courseLink(102)].newResources)
       .toEqual([])
+    // The number that the icon shows on other pages, before Moodle is opened again
+    await expect.poll(async () => (await extension.storage()).nUpdates).toBe(0)
+    expect((await extension.storage()).nUpdatesByCourseLink?.[courseLink(102)]).toBe(0)
     const nextPage = await extension.openMoodlePage(DASHBOARD)
     const nextPopup = await extension.openPopup(nextPage)
     await nextPopup.waitForCourses()
@@ -272,7 +280,9 @@ test("explains the red dot of a course whose new file was downloaded while anoth
   const courseWithoutLecture = await coursePage.evaluate((name) => {
     const copy = document.documentElement.cloneNode(true) as HTMLElement
     const module = copy.querySelector(`[data-activityname="${name}"]`)?.closest("li.activity")
-    if (!module) throw new Error("Missing lecture in course fixture")
+    if (!module) {
+      throw new Error("Missing lecture in course fixture")
+    }
     module.remove()
     return copy.outerHTML
   }, LECTURE_2_SLIDES)
@@ -283,6 +293,12 @@ test("explains the red dot of a course whose new file was downloaded while anoth
   await extension.watchDashboardCourses()
   moodle.override(MARINE_BIOLOGY_COURSE, { file: MARINE_BIOLOGY_COURSE_UPDATE })
 
+  let releaseLecture3!: () => void
+  const waitFor = new Promise<void>((resolve) => {
+    releaseLecture3 = resolve
+  })
+  moodle.override(LECTURE_3_FILE, { waitFor, body: "slides", contentType: "application/pdf" })
+
   const page = await extension.openMoodlePage(DASHBOARD)
   const popup = await extension.openPopup(page)
   await popup.waitForCourses()
@@ -292,12 +308,19 @@ test("explains the red dot of a course whose new file was downloaded while anoth
   await expect(biology).toContainText("1 new activity")
 
   await biology.getByRole("button", { name: "Download new resources" }).click()
+  // The progress bar takes the place of the explanation, so the dot is not shown either
+  await expect(biology.getByRole("progressbar")).toBeVisible()
+  await expect.poll(() => moodle.requestsTo(LECTURE_3_FILE).length).toBeGreaterThan(0)
+  await expect(biology).not.toContainText("reappeared resource")
+  await expect(biology.locator(UPDATE_DOT)).toHaveCount(0)
+  releaseLecture3()
   await extension.expectDownloads(["Marine Biology 101/Lecture 3 slides.pdf"])
 
+  await expect(biology.getByRole("progressbar")).toHaveCount(0)
+  await expect(biology).toContainText("1 reappeared resource")
   await expect(biology).not.toContainText("new resource")
   await expect(biology).not.toContainText("new activity")
-  await expect(biology).toContainText("1 reappeared resource")
-  await expect(biology.locator("div.rounded-full.bg-mb-red")).toBeVisible()
+  await expect(biology.locator(UPDATE_DOT)).toBeVisible()
   await expect(biology.getByRole("button", { name: /Download/ })).toHaveCount(0)
   await biology.getByText("Show details").click()
   await expect(biology).toContainText(`${LECTURE_2_SLIDES} (File)`)
@@ -307,7 +330,7 @@ test("explains the red dot of a course whose new file was downloaded while anoth
   await expect(biology.getByRole("button")).toHaveCount(3)
   await biology.getByRole("button").nth(1).click()
   await expect(biology).toContainText("No new updates")
-  await expect(biology.locator("div.rounded-full.bg-mb-red")).toHaveCount(0)
+  await expect(biology.locator(UPDATE_DOT)).toHaveCount(0)
 })
 
 test("downloads a single course from its card", async ({ extension }) => {
