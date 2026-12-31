@@ -114,25 +114,41 @@ export function storeSeenMarking(
   })
 }
 
+/** Tells what was stored as the revision to be seen of a file whose found one was not stored. */
+export class FoundRevisionNotStoredError extends Error {
+  constructor(
+    cause: unknown,
+    readonly unseenRevisionBefore: string | null
+  ) {
+    super(cause instanceof Error ? cause.message : String(cause))
+  }
+}
+
 /** Stores the revision of a file that the downloader has found on Moodle. */
-export function storeFoundRevision(
+export async function storeFoundRevision(
   pageLink: string,
   href: string,
   lastModified: string
 ): Promise<void> {
-  return changeTracking(({ courseData, updateCounts }) => {
-    const stored = courseData[pageLink]
-    if (!stored) {
-      return { result: undefined }
-    }
+  let unseenRevisionBefore: string | null = null
+  try {
+    await changeTracking(({ courseData, updateCounts }) => {
+      const stored = courseData[pageLink]
+      if (!stored) {
+        return { result: undefined }
+      }
 
-    const data = trackFoundRevision(stored, href, lastModified)
-    return {
-      result: undefined,
-      courseData: { ...courseData, [pageLink]: data },
-      updateCounts: getChangedUpdateCounts(updateCounts, pageLink, data),
-    }
-  })
+      unseenRevisionBefore = stored.unseenRevisions?.[href] ?? null
+      const data = trackFoundRevision(stored, href, lastModified)
+      return {
+        result: undefined,
+        courseData: { ...courseData, [pageLink]: data },
+        updateCounts: getChangedUpdateCounts(updateCounts, pageLink, data),
+      }
+    })
+  } catch (err) {
+    throw new FoundRevisionNotStoredError(err, unseenRevisionBefore)
+  }
 }
 
 /**

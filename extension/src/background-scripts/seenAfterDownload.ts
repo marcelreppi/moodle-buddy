@@ -2,7 +2,8 @@ import { DownloadMarkedAsSeenMessage, DownloadMessage, Resource, SeenAfterDownlo
 import { COMMANDS } from "@shared/constants"
 import logger from "@shared/logger"
 import { DownloadObserver, NO_DOWNLOAD_OBSERVER } from "./downloadObserver"
-import { storeFoundRevision, storeSeenMarking } from "./trackingStore"
+import type { FoundRevision } from "../tracking/tracking"
+import { FoundRevisionNotStoredError, storeFoundRevision, storeSeenMarking } from "./trackingStore"
 
 type TrackedDownload = Pick<DownloadMessage, "courseLink" | "seenAfterDownload">
 
@@ -16,14 +17,10 @@ interface SavedResource {
   foundRevision?: string
 }
 
-function getFoundRevisions(saved: SavedResource[]): Record<string, string> {
-  const foundRevisions: Record<string, string> = {}
-  for (const { href, foundRevision } of saved) {
-    if (foundRevision !== undefined) {
-      foundRevisions[href] = foundRevision
-    }
-  }
-  return foundRevisions
+function getFoundRevisions(saved: SavedResource[]): FoundRevision[] {
+  return saved.flatMap(({ href, foundRevision }) =>
+    foundRevision === undefined ? [] : [{ href, lastModified: foundRevision }]
+  )
 }
 
 /**
@@ -37,6 +34,7 @@ class SeenMarker implements DownloadObserver {
   // What is seen but not stored yet. It stays here when storing fails, for the next attempt.
   private unstoredResources: SavedResource[] = []
   private savedCount = 0
+  private unstoredFoundRevisions: FoundRevision[] = []
   private unstoredActivityHrefs: string[]
   // A page that does not compare dates announces no update, so the revision that the request
   // of a file found is stored only together with the saved file
@@ -67,8 +65,13 @@ class SeenMarker implements DownloadObserver {
         await storeFoundRevision(this.pageLink, href, lastModified)
       } catch (err) {
         logger.error(err)
+        // Stored with the next change, unless another revision is found until then
+        const unseenRevisionBefore =
+          err instanceof FoundRevisionNotStoredError ? err.unseenRevisionBefore : null
+        this.unstoredFoundRevisions.push({ href, lastModified, unseenRevisionBefore })
       }
     })
+    this.storeUnstored()
   }
 
   onResourceSaved(resource: Resource) {
@@ -110,21 +113,27 @@ class SeenMarker implements DownloadObserver {
     this.storing = this.storing.then(async () => {
       const saved = this.unstoredResources.filter(({ order }) => order <= savedUntilNow)
       const seenActivityHrefs = this.unstoredActivityHrefs
-      if (saved.length === 0 && seenActivityHrefs.length === 0) {
+      const foundRevisions = [...this.unstoredFoundRevisions, ...getFoundRevisions(saved)]
+      const isNothingToStore =
+        saved.length === 0 && seenActivityHrefs.length === 0 && foundRevisions.length === 0
+      if (isNothingToStore) {
         return
       }
 
+      const foundRevisionsOfEarlierChange = this.unstoredFoundRevisions
       this.unstoredResources = this.unstoredResources.filter((r) => !saved.includes(r))
       this.unstoredActivityHrefs = []
+      this.unstoredFoundRevisions = []
       try {
         await storeSeenMarking(this.pageLink, {
           items: this.seenAfterDownload.items,
           seenResources: saved.flatMap(({ seenResources }) => seenResources),
           seenActivityHrefs,
-          foundRevisions: getFoundRevisions(saved),
+          foundRevisions,
         })
       } catch (err) {
         logger.error(err)
+        this.unstoredFoundRevisions.unshift(...foundRevisionsOfEarlierChange)
         this.unstoredResources.unshift(...saved)
         this.unstoredActivityHrefs.unshift(...seenActivityHrefs)
       }

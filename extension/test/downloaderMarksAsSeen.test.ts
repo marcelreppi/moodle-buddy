@@ -813,6 +813,70 @@ describe("the revisions of a file that scans and downloads find on Moodle", () =
     expect(updateCount()).toBe(0)
   })
 
+  describe("of a file whose found revision could not be stored at first", () => {
+    /** A scan on a site that tells the date of a file only with the file itself. */
+    function scanWithoutAnswerAboutDate() {
+      return storeScan(COURSE_LINK, {
+        items: { resources: [notes], activities: [] },
+        hrefsWithUnknownDate: [notes.href],
+        detectFileUpdates: true,
+      })
+    }
+
+    async function failToSaveTuesdayAfterMonday() {
+      await startBackground({ [COURSE_LINK]: seenOn(MONDAY) }, counted)
+      await scanWithoutAnswerAboutDate()
+      moodleHas(TUESDAY)
+      await startDownloadOf(MONDAY, "first attempt", 1)
+      await browser.interruptDownload(1)
+      await settle()
+      expect(updateCount()).toBe(1)
+    }
+
+    it("has seen the saved revision and nothing of the one that failed before", async () => {
+      await failToSaveTuesdayAfterMonday()
+      moodleHas(WEDNESDAY)
+      failNextWriteOfTrackingData()
+      await startDownloadOf(TUESDAY, "second attempt", 2)
+
+      await finish(2)
+
+      expect(storedCourse().lastModifiedHeaders).toEqual({ [notes.href]: WEDNESDAY })
+      expect(storedCourse().unseenRevisions).toEqual({})
+      expect((await scanWithoutAnswerAboutDate()).resources[0].isUpdated).toBe(false)
+      expect(updateCount()).toBe(0)
+    })
+
+    it("keeps a revision to be seen that a scan found after it", async () => {
+      const thursday = "Thu, 04 Jun 2026 08:00:00 GMT"
+      await failToSaveTuesdayAfterMonday()
+      moodleHas(WEDNESDAY)
+      failNextWriteOfTrackingData()
+      await startDownloadOf(TUESDAY, "second attempt", 2)
+      await scanFinds(thursday)
+
+      await finish(2)
+
+      expect(storedCourse().lastModifiedHeaders).toEqual({ [notes.href]: WEDNESDAY })
+      expect(storedCourse().unseenRevisions).toEqual({ [notes.href]: thursday })
+      expect(updateCount()).toBe(1)
+    })
+
+    it("announces it when the download fails afterwards", async () => {
+      await startBackground({ [COURSE_LINK]: seenOn(MONDAY) }, counted)
+      await scanWithoutAnswerAboutDate()
+      moodleHas(TUESDAY)
+      failNextWriteOfTrackingData()
+      await startDownloadOf(MONDAY, "first attempt", 1)
+
+      await browser.interruptDownload(1)
+      await settle()
+
+      expect(storedCourse().unseenRevisions).toEqual({ [notes.href]: TUESDAY })
+      expect(updateCount()).toBe(1)
+    })
+  })
+
   describe("of two files that are saved while a change of the stored data is still pending", () => {
     const slides = fileResource({ href: `${MOODLE}/mod/resource/view.php?id=22`, name: "Slides" })
     const bothSeenOnMonday: CourseData = {

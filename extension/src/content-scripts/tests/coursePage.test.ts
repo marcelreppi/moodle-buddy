@@ -172,7 +172,11 @@ describe("the page of a course", () => {
 
       expect(storedCourse().unseenRevisions).toEqual({})
       expect(storedCourse().lastModifiedHeaders).toEqual({ [NEW_FILE]: DATE_OF_CHANGED_FILE })
+      const resultsBefore = sentWith(COMMANDS.SCAN_RESULT).length
+      void browser.sendFromPopup({ command: COMMANDS.INIT_SCAN })
+      await letPendingWorkHappen()
       const scanResults = sentWith<PageScanResultMessage>(COMMANDS.SCAN_RESULT)
+      expect(scanResults).toHaveLength(resultsBefore + 1)
       const afterMarking = scanResults[scanResults.length - 1]
       expect(afterMarking.resources.map((r) => r.isUpdated)).toEqual([false])
     }

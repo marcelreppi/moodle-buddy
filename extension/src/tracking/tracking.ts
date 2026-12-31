@@ -270,11 +270,32 @@ export interface SeenMarking {
   seenResources?: Resource[]
   /** Missing when every new and reappeared activity was seen. */
   seenActivityHrefs?: string[]
+  /** The revisions that the downloader found and that are not stored yet, in their order. */
+  foundRevisions?: FoundRevision[]
+}
+
+/** A revision of a file that the downloader found on Moodle and that is stored later. */
+export interface FoundRevision {
+  href: string
+  lastModified: string
   /**
-   * The revisions that the downloader found of saved files, on a page that does not compare
-   * the dates of its files and therefore did not store them when they were found.
+   * What was stored as the revision to be seen when it was found, and null for none. Given for
+   * a revision that could not be stored at that moment: it is left out when another revision
+   * was found since then. Missing for a revision that is stored whatever was found.
    */
-  foundRevisions?: Record<string, string>
+  unseenRevisionBefore?: string | null
+}
+
+function trackFoundRevisions(stored: CourseData, foundRevisions: FoundRevision[]): CourseData {
+  let data = stored
+  for (const { href, lastModified, unseenRevisionBefore } of foundRevisions) {
+    const unseenRevision = data.unseenRevisions?.[href] ?? null
+    const isLatest = unseenRevisionBefore === undefined || unseenRevisionBefore === unseenRevision
+    if (isLatest) {
+      data = trackFoundRevision(data, href, lastModified)
+    }
+  }
+  return data
 }
 
 /** Applies a marking to the data that is stored at this moment. */
@@ -284,10 +305,7 @@ export function trackSeenMarking(stored: CourseData, marking: SeenMarking): Cour
   const listedHrefs = new Set(items.resources.map((resource) => resource.href))
   const unlistedResources = seenResources?.filter(({ href }) => !listedHrefs.has(href)) ?? []
 
-  let data = stored
-  for (const [href, lastModified] of Object.entries(marking.foundRevisions ?? {})) {
-    data = trackFoundRevision(data, href, lastModified)
-  }
+  let data = trackFoundRevisions(stored, marking.foundRevisions ?? [])
   // Nothing to do, and the list of a download can be older than the stored one
   const marksResources = seenResources === undefined || seenResources.length > 0
   if (marksResources) {
