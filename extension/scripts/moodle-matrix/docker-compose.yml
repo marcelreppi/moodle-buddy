@@ -32,4 +32,4 @@ services:
       - ${MATRIX_SRC:?}:/var/www/html:ro
       - ./seed:/opt/moodle-matrix:ro
     tmpfs:
-      - /var/www/moodledata:uid=33,gid=33,mode=0777
+      - /var/www/moodledata:mode=0777
