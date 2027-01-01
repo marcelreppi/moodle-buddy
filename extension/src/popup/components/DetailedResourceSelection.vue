@@ -78,9 +78,11 @@
         </label>
       </div>
     </div>
-    <div v-else-if="showEmptyState" class="flex flex-col items-center w-full py-6 px-2 text-center">
-      <p class="text-sm text-gray-600">{{ emptyState.message }}</p>
-      <p v-if="emptyState.hint" class="mt-1 text-xs text-gray-500">{{ emptyState.hint }}</p>
+    <div role="status" aria-live="polite" class="w-full">
+      <div v-if="showEmptyState" class="flex flex-col items-center w-full py-6 px-2 text-center">
+        <p class="text-sm text-gray-600">{{ emptyState.message }}</p>
+        <p v-if="emptyState.hint" class="mt-1 text-xs text-gray-500">{{ emptyState.hint }}</p>
+      </div>
     </div>
   </div>
 </template>
@@ -113,7 +115,7 @@ const EMPTY_NEW_RESOURCES_SEARCH_STATE: EmptyStateCopy = {
 }
 const UNKNOWN_TYPE_SEARCH_STATE: EmptyStateCopy = {
   message: "No files match this search.",
-  hint: "Unknown file type — click ? to see supported types.",
+  hint: "Unknown file type - click ? to see supported types.",
 }
 
 const props = defineProps<{ resources: Resource[] }>()
@@ -136,7 +138,8 @@ const filteredResources = computed(() =>
 )
 
 const hasFilteredResources = computed(() => filteredResources.value.length > 0)
-const showEmptyState = computed(() => props.resources.length > 0 && !hasFilteredResources.value)
+const hasResources = computed(() => props.resources.length > 0)
+const showEmptyState = computed(() => hasResources.value && !hasFilteredResources.value)
 const emptyState = computed<EmptyStateCopy>(() => {
   if (hasUnknownTypeSearch.value) {
     return UNKNOWN_TYPE_SEARCH_STATE

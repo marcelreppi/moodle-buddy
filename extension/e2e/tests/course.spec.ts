@@ -262,25 +262,27 @@ test.describe("course page", () => {
     await popup.waitForScan()
     await popup.openDetailedSelection()
 
+    const statusRegion = popup.page.getByRole("status")
     await expect(popup.clearSearchButton).toBeHidden()
 
     await popup.searchField.fill("nonexistent")
     await expect(popup.clearSearchButton).toBeVisible()
-    await expect(popup.page.getByText("No matching files")).toBeVisible()
-    await expect(
-      popup.page.getByText("Unknown file type — click ? to see supported types.")
-    ).toBeHidden()
+    await expect(statusRegion).toContainText("No matching files")
+    await expect(statusRegion).not.toContainText("Unknown file type")
+
+    await popup.searchField.fill("type:pdf,xyz")
+    expect(await popup.listedFiles()).toHaveLength(5)
+    await expect(statusRegion).not.toContainText("Unknown file type")
 
     await popup.searchField.fill("type:xyz")
-    await expect(popup.page.getByText("No files match this search.")).toBeVisible()
-    await expect(
-      popup.page.getByText("Unknown file type — click ? to see supported types.")
-    ).toBeVisible()
+    await expect(statusRegion).toContainText("No files match this search.")
+    await expect(statusRegion).toContainText("Unknown file type - click ? to see supported types.")
 
     await popup.clearSearchButton.click()
     await expect(popup.searchField).toHaveValue("")
+    await expect(popup.searchField).toBeFocused()
     await expect(popup.clearSearchButton).toBeHidden()
-    await expect(popup.page.getByText("No files match this search.")).toBeHidden()
+    await expect(statusRegion).not.toContainText("No files match this search.")
     expect(await popup.listedFiles()).toHaveLength(7)
     expect(await popup.listedFolders()).toHaveLength(1)
   })
