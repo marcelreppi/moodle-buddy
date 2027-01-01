@@ -191,7 +191,11 @@ export class FakeMoodle {
   private async handle(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
     const host = (req.headers.host ?? "").replace(/:\d+$/, "")
     const url = new URL(req.url ?? "/", `http://${host}`)
-    const request: RecordedRequest = { method: req.method ?? "GET", host, path: req.url ?? "/" }
+    const request: RecordedRequest = {
+      method: req.method ?? "GET",
+      host,
+      path: `${url.pathname}${url.search}`,
+    }
     this.requests.push(request)
 
     if (!KNOWN_HOSTS.includes(host)) {
