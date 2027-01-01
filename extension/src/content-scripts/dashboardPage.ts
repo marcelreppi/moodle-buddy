@@ -218,7 +218,7 @@ function hasDashboardChanged(): boolean {
   )
 }
 
-async function scanOverview(pass = 0) {
+async function scanOverview(pass = 0, scannedCoursesByLink = new Map<string, CoursePage>()) {
   try {
     error = false
     scanInProgress = true
@@ -251,13 +251,31 @@ async function scanOverview(pass = 0) {
       const domParser = new DOMParser()
       const limit = pLimit(MAX_CONCURRENT_COURSE_SCANS)
       const scanOutcomes = await Promise.all(
-        courseLinks.map((link) => limit(() => scanCourseLink(link, options, domParser)))
+        courseLinks.map((link) => {
+          const alreadyScannedCourse = scannedCoursesByLink.get(link)
+          if (alreadyScannedCourse !== undefined) {
+            scanCompleted++
+            sendScanProgress()
+            return Promise.resolve<CourseScanOutcome>({
+              status: "scanned",
+              course: alreadyScannedCourse,
+            })
+          }
+          return limit(() => scanCourseLink(link, options, domParser))
+        })
       )
 
-      const shouldRescanUpdatedDashboard =
-        pass < MAX_RESCAN_PASSES && !isCourseOverviewLoading() && hasDashboardChanged()
-      if (shouldRescanUpdatedDashboard) {
-        await scanOverview(pass + 1)
+      for (const outcome of scanOutcomes) {
+        if (outcome.status === "scanned") {
+          scannedCoursesByLink.set(outcome.course.link, outcome.course)
+        }
+      }
+
+      const needsAnotherPass = () =>
+        pass < MAX_RESCAN_PASSES && (isCourseOverviewLoading() || hasDashboardChanged())
+
+      if (needsAnotherPass()) {
+        await scanOverview(pass + 1, scannedCoursesByLink)
         return
       }
 
@@ -279,6 +297,11 @@ async function scanOverview(pass = 0) {
         } satisfies Partial<ExtensionStorage>)
       } catch (storageError) {
         logger.error(storageError)
+      }
+
+      if (needsAnotherPass()) {
+        await scanOverview(pass + 1, scannedCoursesByLink)
+        return
       }
 
       updateIconFromCourses(courses)

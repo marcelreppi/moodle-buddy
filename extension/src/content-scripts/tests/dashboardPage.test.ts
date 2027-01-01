@@ -304,9 +304,13 @@ function announcedHrefs(update: DashboardUpdateCourseMessage | undefined): strin
     .map((i) => i.href)
 }
 
-function scannedCourseNames(messages: Message[]): string[] | undefined {
+function scannedCourses(messages: Message[]): { name: string; isNew: boolean }[] | undefined {
   const result = messages.find((message) => message.command === COMMANDS.SCAN_RESULT)
-  return (result as { courses?: { name: string }[] } | undefined)?.courses?.map((c) => c.name)
+  return (result as { courses?: { name: string; isNew: boolean }[] } | undefined)?.courses
+}
+
+function scannedCourseNames(messages: Message[]): string[] | undefined {
+  return scannedCourses(messages)?.map((c) => c.name)
 }
 
 describe("dashboard scan", () => {
@@ -763,7 +767,10 @@ describe("dashboard scan", () => {
     releaseFirstFetch()
     await vi.advanceTimersByTimeAsync(0)
 
-    expect(scannedCourseNames(await dashboard.openPopup())).toEqual(["Course 1", "Course 2"])
+    const finalCourses = scannedCourses(await dashboard.openPopup())
+    expect(finalCourses?.map((course) => course.name)).toEqual(["Course 1", "Course 2"])
+    expect(finalCourses?.map((course) => course.isNew)).toEqual([true, true])
+    expect(dashboard.fetchMock).toHaveBeenCalledTimes(2)
     expect(dashboard.storedOverviewCourseLinks()).toEqual(courseLinks)
   })
 })
