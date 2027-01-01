@@ -1,3 +1,4 @@
+import pLimit from "p-limit"
 import { CourseContext, CourseData, ExtensionOptions, ExtensionStorage } from "types"
 import { loadOptions } from "@shared/options"
 import { SectionNumbering, resolveSectionNumbering } from "@shared/sectionNumbering"
@@ -21,6 +22,10 @@ export interface PageStorage {
 const COURSE_CONTEXT_KEY_PREFIX = "courseContext:"
 
 const COURSE_PAGE_TIMEOUT_MS = 10_000
+const COURSE_DATA_WRITE_CONCURRENCY = 1
+
+// Multiple courses can finish scanning concurrently while sharing the single `courseData` key.
+const serializeCourseDataWrite = pLimit(COURSE_DATA_WRITE_CONCURRENCY)
 
 function getCourseContextKey(courseLink: string): string {
   return `${COURSE_CONTEXT_KEY_PREFIX}${courseLink}`
@@ -50,11 +55,13 @@ export const chromePageStorage: PageStorage = {
     return courseData?.[link]
   },
 
-  async setPageData(link, data) {
-    const { courseData } = (await chrome.storage.local.get("courseData")) as ExtensionStorage
-    await chrome.storage.local.set({
-      courseData: { ...courseData, [link]: data },
-    } satisfies Partial<ExtensionStorage>)
+  setPageData(link, data) {
+    return serializeCourseDataWrite(async () => {
+      const { courseData } = (await chrome.storage.local.get("courseData")) as ExtensionStorage
+      await chrome.storage.local.set({
+        courseData: { ...courseData, [link]: data },
+      } satisfies Partial<ExtensionStorage>)
+    })
   },
 
   async getCourseContext(courseLink) {

@@ -1,6 +1,8 @@
 import { DOMParser, parseHTML } from "linkedom"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+vi.unmock("p-limit")
+
 import { COMMANDS } from "@shared/constants"
 import defaultExtensionOptions from "@shared/defaultExtensionOptions"
 import {
@@ -43,6 +45,34 @@ function coursePage(id: number): string {
     </body></html>`
 }
 
+class FakeMutationObserver {
+  static instances: FakeMutationObserver[] = []
+  observedTarget: Node | null = null
+  disconnected = false
+
+  constructor(private readonly callback: MutationCallback) {
+    FakeMutationObserver.instances.push(this)
+  }
+
+  observe(target: Node) {
+    this.observedTarget = target
+  }
+
+  disconnect() {
+    this.disconnected = true
+  }
+
+  takeRecords(): MutationRecord[] {
+    return []
+  }
+
+  trigger() {
+    if (!this.disconnected) {
+      this.callback([], this as unknown as MutationObserver)
+    }
+  }
+}
+
 /**
  * Loads the dashboard content script on a dashboard and lets its scan finish. The dashboard
  * links two courses unless other main content is given.
@@ -55,13 +85,22 @@ async function openDashboard(setup: {
   mainContent?: string
   coursePages?: Record<number, string>
   lastModifiedByHref?: Record<string, string>
+  initialAdvanceMs?: number
+  storageDelayMs?: number
+  fetchHandler?: (link: string) => Promise<{
+    url: string
+    headers: { get: () => string | null }
+    text: () => Promise<string>
+  }>
 }) {
+  FakeMutationObserver.instances = []
   const local: Record<string, unknown> = {
     courseData: setup.courseData ?? {},
     options: setup.storedOptions,
   }
   const sent: Message[] = []
   const listeners: ((message: Message) => unknown)[] = []
+  const storageDelayMs = setup.storageDelayMs ?? 0
 
   vi.stubGlobal("chrome", {
     runtime: {
@@ -72,8 +111,21 @@ async function openDashboard(setup: {
     },
     storage: {
       local: {
-        get: vi.fn(async (key?: string) => (key ? { [key]: local[key] } : local)),
-        set: vi.fn(async (items: Record<string, unknown>) => Object.assign(local, items)),
+        get: vi.fn(async (key?: string | string[]) => {
+          if (storageDelayMs > 0) {
+            await new Promise((resolve) => setTimeout(resolve, storageDelayMs))
+          }
+          if (Array.isArray(key)) {
+            return Object.fromEntries(key.map((entry) => [entry, local[entry]]))
+          }
+          return key ? { [key]: local[key] } : local
+        }),
+        set: vi.fn(async (items: Record<string, unknown>) => {
+          if (storageDelayMs > 0) {
+            await new Promise((resolve) => setTimeout(resolve, storageDelayMs))
+          }
+          Object.assign(local, items)
+        }),
       },
     },
   })
@@ -89,27 +141,32 @@ async function openDashboard(setup: {
   vi.stubGlobal("location", { href: `${origin}/my/` })
   vi.stubGlobal("getComputedStyle", () => ({ display: "block" }))
   vi.stubGlobal("DOMParser", DOMParser)
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async (link: string) => {
-      const id = Number(new URL(link).searchParams.get("id"))
-      if (setup.failingCourses?.includes(id)) throw new TypeError("Failed to fetch")
-      return {
-        url: link,
-        headers: { get: () => setup.lastModifiedByHref?.[link] ?? null },
-        text: async () => setup.coursePages?.[id] ?? coursePage(id),
-      }
-    })
-  )
+  vi.stubGlobal("MutationObserver", FakeMutationObserver)
+  const fetchMock = vi.fn(async (link: string) => {
+    if (setup.fetchHandler) {
+      return setup.fetchHandler(link)
+    }
+    const id = Number(new URL(link).searchParams.get("id"))
+    if (setup.failingCourses?.includes(id)) throw new TypeError("Failed to fetch")
+    return {
+      url: link,
+      headers: { get: () => setup.lastModifiedByHref?.[link] ?? null },
+      text: async () => setup.coursePages?.[id] ?? coursePage(id),
+    }
+  })
+  vi.stubGlobal("fetch", fetchMock)
 
   await import("../dashboardPage")
-  // The scan waits two seconds for the dashboard to finish loading
-  await vi.advanceTimersByTimeAsync(3000)
+  await vi.advanceTimersByTimeAsync(setup.initialAdvanceMs ?? 0)
 
   return {
     sent,
+    fetchMock,
     storedCourseData(link: string): CourseData {
       return (local.courseData as Record<string, CourseData>)[link]
+    },
+    storedOverviewCourseLinks(): string[] | undefined {
+      return local.overviewCourseLinks as string[] | undefined
     },
     async openPopup(): Promise<Message[]> {
       const before = sent.length
@@ -448,5 +505,125 @@ describe("dashboard scan", () => {
       seenActivities: [NEW_ACTIVITY],
       lastModifiedHeaders: { [UPDATED_FILE]: DATE_AT_LAST_VISIT },
     })
+  })
+
+  it("starts scanning immediately without waiting two seconds when course links are already rendered", async () => {
+    const dashboard = await openDashboard({
+      storedOptions: defaultExtensionOptions,
+      initialAdvanceMs: 0,
+    })
+
+    expect(dashboard.fetchMock).toHaveBeenCalledTimes(2)
+    expect(FakeMutationObserver.instances).toHaveLength(0)
+    expect(scannedCourseNames(await dashboard.openPopup())).toEqual(["Course 1", "Course 2"])
+  })
+
+  it("picks up dynamically added course links via DOM mutation before the timeout", async () => {
+    const dashboard = await openDashboard({
+      storedOptions: defaultExtensionOptions,
+      mainContent: '<div data-region="courses-view" data-grouping="all"></div>',
+      initialAdvanceMs: 100,
+    })
+
+    expect(dashboard.fetchMock).not.toHaveBeenCalled()
+    expect(FakeMutationObserver.instances).toHaveLength(1)
+    expect(FakeMutationObserver.instances[0].disconnected).toBe(false)
+
+    const regionMain = document.querySelector("#region-main")!
+    regionMain.innerHTML = linksOfTwoCourses
+    FakeMutationObserver.instances[0].trigger()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(FakeMutationObserver.instances[0].disconnected).toBe(true)
+    expect(dashboard.fetchMock).toHaveBeenCalledTimes(2)
+    expect(scannedCourseNames(await dashboard.openPopup())).toEqual(["Course 1", "Course 2"])
+  })
+
+  it("waits for the course overview loading placeholder to disappear before scanning", async () => {
+    const dashboard = await openDashboard({
+      storedOptions: defaultExtensionOptions,
+      mainContent: `
+        <div data-region="recentlyaccessedcourses-view">
+          <a href="${courseLink(1)}">Course 1</a>
+        </div>
+        <div data-region="courses-view" data-grouping="all">
+          <div data-region="course-view-content">
+            <div data-region="loading-placeholder-content"></div>
+          </div>
+        </div>`,
+      initialAdvanceMs: 100,
+    })
+
+    expect(dashboard.fetchMock).not.toHaveBeenCalled()
+    expect(FakeMutationObserver.instances).toHaveLength(1)
+
+    const courseViewContent = document.querySelector("[data-region='course-view-content']")!
+    courseViewContent.innerHTML = `<a href="${courseLink(2)}">Course 2</a>`
+    FakeMutationObserver.instances[0].trigger()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(FakeMutationObserver.instances[0].disconnected).toBe(true)
+    expect(scannedCourseNames(await dashboard.openPopup())).toEqual(["Course 1", "Course 2"])
+  })
+
+  it("resolves cleanly after the timeout on an empty dashboard", async () => {
+    const dashboard = await openDashboard({
+      storedOptions: defaultExtensionOptions,
+      mainContent: '<div data-region="courses-view" data-grouping="all"></div>',
+      initialAdvanceMs: 5999,
+    })
+
+    expect(scannedCourseNames(await dashboard.openPopup())).toBeUndefined()
+    expect(FakeMutationObserver.instances).toHaveLength(1)
+    expect(FakeMutationObserver.instances[0].disconnected).toBe(false)
+
+    await vi.advanceTimersByTimeAsync(1)
+
+    const messages = await dashboard.openPopup()
+    expect(FakeMutationObserver.instances[0].disconnected).toBe(true)
+    expect(messages.map((message) => message.command)).not.toContain(COMMANDS.ERROR_VIEW)
+    expect(scannedCourseNames(messages)).toEqual([])
+  })
+
+  it("scans courses with bounded concurrency, preserves order, and persists all courseData entries", async () => {
+    const courseIds = [1, 2, 3, 4, 5, 6, 7, 8]
+    const allCourseLinks = courseIds.map(courseLink)
+    let inFlight = 0
+    let maxInFlight = 0
+
+    const dashboard = await openDashboard({
+      storedOptions: defaultExtensionOptions,
+      mainContent: `
+        <div data-region="courses-view" data-grouping="all"></div>
+        ${allCourseLinks.map((link) => `<a href="${link}">Course</a>`).join("")}`,
+      initialAdvanceMs: 0,
+      storageDelayMs: 5,
+      fetchHandler: async (link) => {
+        const id = Number(new URL(link).searchParams.get("id"))
+        inFlight++
+        maxInFlight = Math.max(maxInFlight, inFlight)
+        const responseDelayMs = (courseIds.length + 1 - id) * 10
+        await new Promise((resolve) => setTimeout(resolve, responseDelayMs))
+        inFlight--
+        return {
+          url: link,
+          headers: { get: () => null },
+          text: async () => coursePage(id),
+        }
+      },
+    })
+
+    await vi.advanceTimersByTimeAsync(1000)
+
+    expect(maxInFlight).toBe(4)
+    expect(scannedCourseNames(await dashboard.openPopup())).toEqual(
+      courseIds.map((id) => `Course ${id}`)
+    )
+    expect(dashboard.storedOverviewCourseLinks()).toEqual(allCourseLinks)
+    for (const id of courseIds) {
+      expect(dashboard.storedCourseData(courseLink(id))).toMatchObject({
+        seenResources: [`${origin}/mod/resource/view.php?id=${id}`],
+      })
+    }
   })
 })
