@@ -21,7 +21,7 @@ test("shows the default settings after installation", async ({ extension }) => {
   await expect(options.locator("#disableInteractionTracking")).not.toBeChecked()
   await expect(options.locator("#defaultMoodleURL")).toHaveValue("")
   await expect(options.locator("#invalid-url")).toBeHidden()
-  await expect(options.locator("#save-status")).toBeHidden()
+  await expect(options.locator("#save-status")).toHaveText("")
 })
 
 test("keeps changed settings and uses them for the next download", async ({ extension }) => {
@@ -29,7 +29,6 @@ test("keeps changed settings and uses them for the next download", async ({ exte
   const options = await extension.openOptionsPage()
 
   await options.locator("#saveToMoodleFolder").check()
-  await expect(options.locator("#save-status")).toBeVisible()
   await expect(options.locator("#save-status")).toHaveText("Saved")
   await options.getByLabel("Course name / Section name / File").check()
   await options.locator("#maxConcurrentDownloads").fill("3")
@@ -65,7 +64,12 @@ test("still downloads after the field for the maximum of downloads was emptied",
 }) => {
   const options = await extension.openOptionsPage()
   await options.locator("#maxConcurrentDownloads").fill("3")
+  await expect(options.locator("#save-status")).toHaveText("Saved")
+  await expect(options.locator("#save-status")).toHaveText("", { timeout: 5000 })
+  await options.locator("#maxConcurrentDownloads").fill("0")
+  await expect(options.locator("#save-status")).toHaveText("")
   await options.locator("#maxConcurrentDownloads").fill("")
+  await expect(options.locator("#save-status")).toHaveText("")
   await options.locator("#saveToMoodleFolder").check()
   await expect
     .poll(async () => (await extension.storage()).options)

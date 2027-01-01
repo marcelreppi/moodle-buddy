@@ -7,6 +7,7 @@ import {
   saveUsageDataChoice,
 } from "@shared/firefoxDataConsent"
 import { sendEvent } from "../../background-scripts/tracker"
+import { showSaveStatus } from "./saveStatus"
 
 export const FIREFOX_CHOICE_INPUT_NAME = "firefoxUsageDataChoice"
 
@@ -49,6 +50,9 @@ export async function showFirefoxUsageData(): Promise<void> {
           await reportDisabledTracking()
         }
         const savedChoice = await saveUsageDataChoice(choice, canFirefoxAsk)
+        if (savedChoice === choice) {
+          showSaveStatus()
+        }
         const isTrackingReenabled =
           currentChoice === USAGE_DATA_CHOICE.NOTHING && savedChoice !== USAGE_DATA_CHOICE.NOTHING
         if (isTrackingReenabled) {

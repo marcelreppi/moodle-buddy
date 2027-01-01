@@ -118,3 +118,8 @@ input[type="checkbox"] ~ label {
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.16);
   z-index: 10;
 }
+
+.save-status:empty {
+  opacity: 0;
+  pointer-events: none;
+}
