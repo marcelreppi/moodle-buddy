@@ -192,7 +192,8 @@ watch(
       progressBar.value.setProgress(
         props.downloadState.total,
         props.downloadState.completed,
-        props.downloadState.errors
+        props.downloadState.errors,
+        props.downloadState.isDone
       )
     }
   }

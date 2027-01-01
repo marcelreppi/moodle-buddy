@@ -16,14 +16,13 @@
 
 <script setup lang="ts">
 import { computed, ref } from "vue"
+import { DEFAULT_PROGRESS, MAX_PROGRESS, calculateProgress } from "../progress"
 
 type Actions = "scan" | "download"
 const actionText: Record<Actions, string> = {
   scan: "Scanning",
   download: "Downloading",
 }
-const MAX_PROGRESS = 100
-const DEFAULT_PROGRESS = 5
 const UNKNOWN_TOTAL = -1
 const DONE_TEXT = "Done!"
 const PENDING_TEXT = "Pending..."
@@ -93,19 +92,12 @@ const progressText = computed(() => {
   return countText.value
 })
 
-const setProgress = (newTotal: number, newCompleted = 0, newErrors = 0) => {
+const setProgress = (newTotal: number, newCompleted = 0, newErrors = 0, isCompleted?: boolean) => {
   total.value = newTotal
   completed.value = newCompleted
   errors.value = newErrors
 
-  if (total.value === 0) {
-    // E.g. empty folders
-    progress.value = MAX_PROGRESS
-  } else {
-    // Rounded down, so that the bar is not done before the last of many files
-    const completedPercentage = Math.floor((completed.value / total.value) * MAX_PROGRESS)
-    progress.value = Math.max(completedPercentage, DEFAULT_PROGRESS)
-  }
+  progress.value = calculateProgress(total.value, completed.value, isCompleted)
 
   if (progress.value === MAX_PROGRESS) {
     done.value = true

@@ -427,8 +427,8 @@ function onDownloadProgress(progress: DownloadProgressMessage) {
     return
   }
 
-  const { completed, total, errors, failure } = progress
-  progressBar.value?.setProgress(total, completed, errors)
+  const { completed, total, errors, failure, isDone } = progress
+  progressBar.value?.setProgress(total, completed, errors, isDone)
   if (failure) {
     failures.value.push(failure)
   }
