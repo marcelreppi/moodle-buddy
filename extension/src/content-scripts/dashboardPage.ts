@@ -230,6 +230,7 @@ async function scanOverview(pass = 0, scannedCoursesByLink = new Map<string, Cou
 
     const options = await loadOptions()
     const visibleCourseLinks = await waitForVisibleCourseLinks()
+    const wasOverviewStillLoading = isCourseOverviewLoading()
     lastOverviewSettings = getSerializedOverviewSettings()
     lastVisibleCourseLinks = getSerializedVisibleCourseLinks(visibleCourseLinks)
 
@@ -271,8 +272,10 @@ async function scanOverview(pass = 0, scannedCoursesByLink = new Map<string, Cou
         }
       }
 
-      const needsAnotherPass = () =>
-        pass < MAX_RESCAN_PASSES && (isCourseOverviewLoading() || hasDashboardChanged())
+      const needsAnotherPass = () => {
+        const startedLoadingDuringScan = !wasOverviewStillLoading && isCourseOverviewLoading()
+        return pass < MAX_RESCAN_PASSES && (startedLoadingDuringScan || hasDashboardChanged())
+      }
 
       if (needsAnotherPass()) {
         await scanOverview(pass + 1, scannedCoursesByLink)

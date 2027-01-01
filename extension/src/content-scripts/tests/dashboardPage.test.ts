@@ -773,4 +773,21 @@ describe("dashboard scan", () => {
     expect(dashboard.fetchMock).toHaveBeenCalledTimes(2)
     expect(dashboard.storedOverviewCourseLinks()).toEqual(courseLinks)
   })
+
+  it("does not retry a permanently stuck loading placeholder after the initial timeout", async () => {
+    const dashboard = await openDashboard({
+      storedOptions: defaultExtensionOptions,
+      mainContent: `
+        <div data-region="recentlyaccessedcourses-view">
+          <a href="${courseLink(1)}">Course 1</a>
+        </div>
+        <div data-region="courses-view" data-grouping="all">
+          <div data-region="loading-placeholder-content"></div>
+        </div>`,
+      initialAdvanceMs: 6000,
+    })
+
+    expect(scannedCourseNames(await dashboard.openPopup())).toEqual(["Course 1"])
+    expect(dashboard.fetchMock).toHaveBeenCalledTimes(1)
+  })
 })
