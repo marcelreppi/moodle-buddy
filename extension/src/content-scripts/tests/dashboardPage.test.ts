@@ -10,7 +10,10 @@ import {
   DashboardUpdateCourseMessage,
   DownloadMessage,
   DownloadFinishedMessage,
+  MarkAsSeenMessage,
   Message,
+  SetBadgeMessage,
+  UpdateCountByCourseLink,
 } from "types"
 
 function isDashboardScanResult(
@@ -89,27 +92,37 @@ async function openDashboard(setup: {
   vi.stubGlobal("location", { href: `${origin}/my/` })
   vi.stubGlobal("getComputedStyle", () => ({ display: "block" }))
   vi.stubGlobal("DOMParser", DOMParser)
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async (link: string) => {
-      const id = Number(new URL(link).searchParams.get("id"))
-      if (setup.failingCourses?.includes(id)) throw new TypeError("Failed to fetch")
-      return {
-        url: link,
-        headers: { get: () => setup.lastModifiedByHref?.[link] ?? null },
-        text: async () => setup.coursePages?.[id] ?? coursePage(id),
-      }
-    })
-  )
+  const fetchMock = vi.fn(async (link: string) => {
+    const id = Number(new URL(link).searchParams.get("id"))
+    if (setup.failingCourses?.includes(id)) throw new TypeError("Failed to fetch")
+    return {
+      url: link,
+      headers: { get: () => setup.lastModifiedByHref?.[link] ?? null },
+      text: async () => setup.coursePages?.[id] ?? coursePage(id),
+    }
+  })
+  vi.stubGlobal("fetch", fetchMock)
 
+  const { default: LoadedCoursePage } = await import("../../models/CoursePage")
   await import("../dashboardPage")
   // The scan waits two seconds for the dashboard to finish loading
   await vi.advanceTimersByTimeAsync(3000)
 
   return {
     sent,
+    fetchMock,
+    CoursePage: LoadedCoursePage,
     storedCourseData(link: string): CourseData {
       return (local.courseData as Record<string, CourseData>)[link]
+    },
+    storedUpdateCounts(): {
+      nUpdates: number | undefined
+      nUpdatesByCourseLink: UpdateCountByCourseLink | undefined
+    } {
+      return {
+        nUpdates: local.nUpdates as number | undefined,
+        nUpdatesByCourseLink: local.nUpdatesByCourseLink as UpdateCountByCourseLink | undefined,
+      }
     },
     async openPopup(): Promise<Message[]> {
       const before = sent.length
@@ -194,6 +207,10 @@ function downloadOfFirstCourse(
   return { command, link: courseLinks[0] }
 }
 
+function markAsSeenMessage(link: string): MarkAsSeenMessage {
+  return { command: COMMANDS.MARK_AS_SEEN, link }
+}
+
 async function downloadSuccessfully(
   dashboard: Awaited<ReturnType<typeof openDashboard>>,
   request: DashboardDownloadCourseMessage
@@ -247,9 +264,19 @@ function announcedHrefs(update: DashboardUpdateCourseMessage | undefined): strin
     .map((i) => i.href)
 }
 
+function badgeMessagesOf(messages: Message[]): SetBadgeMessage[] {
+  return messages.filter(
+    (message): message is SetBadgeMessage => message.command === COMMANDS.SET_BADGE
+  )
+}
+
+function scannedCourses(messages: Message[]): DashboardScanResultMessage["courses"] | undefined {
+  const result = messages.find(isDashboardScanResult)
+  return result?.courses
+}
+
 function scannedCourseNames(messages: Message[]): string[] | undefined {
-  const result = messages.find((message) => message.command === COMMANDS.SCAN_RESULT)
-  return (result as { courses?: { name: string }[] } | undefined)?.courses?.map((c) => c.name)
+  return scannedCourses(messages)?.map((c) => c.name)
 }
 
 describe("dashboard scan", () => {
@@ -448,5 +475,92 @@ describe("dashboard scan", () => {
       seenActivities: [NEW_ACTIVITY],
       lastModifiedHeaders: { [UPDATED_FILE]: DATE_AT_LAST_VISIT },
     })
+  })
+
+  it("marks a course as seen without rescanning or sending network requests", async () => {
+    const dashboard = await openDashboardWithEveryKindOfUpdate()
+    const scanSpy = vi.spyOn(dashboard.CoursePage.prototype, "scan")
+    dashboard.fetchMock.mockClear()
+
+    const messages = await dashboard.send(markAsSeenMessage(courseLinks[0]))
+
+    expect(scanSpy).not.toHaveBeenCalled()
+    expect(dashboard.fetchMock).not.toHaveBeenCalled()
+
+    const storedCourseData = dashboard.storedCourseData(courseLinks[0])
+    expect(storedCourseData).toMatchObject({
+      seenResources: [SEEN_FILE, UPDATED_FILE, REAPPEARED_FILE, NEW_FILE],
+      newResources: [],
+      seenActivities: [NEW_ACTIVITY],
+      newActivities: [],
+      lastModifiedHeaders: {
+        [SEEN_FILE]: DATE_AT_LAST_VISIT,
+        [NEW_FILE]: DATE_NOW,
+        [UPDATED_FILE]: DATE_NOW,
+        [REAPPEARED_FILE]: DATE_AT_LAST_VISIT,
+      },
+    })
+    expect(storedCourseData.reappearedResources).toBeUndefined()
+    expect(storedCourseData.reappearedActivities).toBeUndefined()
+
+    expect(dashboard.storedUpdateCounts()).toEqual({
+      nUpdates: 0,
+      nUpdatesByCourseLink: {
+        [courseLinks[0]]: 0,
+        [courseLinks[1]]: 0,
+      },
+    })
+    expect(badgeMessagesOf(messages)).toEqual([
+      { command: COMMANDS.SET_BADGE, text: "", global: false },
+    ])
+
+    const reopenedCourses = scannedCourses(await dashboard.openPopup())
+    expect(reopenedCourses).toBeDefined()
+    const firstCourse = reopenedCourses!.find((course) => course.link === courseLinks[0])
+    expect(firstCourse).toBeDefined()
+    expect(firstCourse!.resources.map((resource) => resource.href)).toEqual(FILES_OF_COURSE)
+    expect(firstCourse!.activities.map((activity) => activity.href)).toEqual([NEW_ACTIVITY])
+
+    const remainingUpdates = [...firstCourse!.resources, ...firstCourse!.activities].filter(
+      (item) => item.isNew || item.isUpdated || item.isReappeared
+    )
+    expect(remainingUpdates).toEqual([])
+  })
+
+  it("preserves other courses updates when marking one course as seen", async () => {
+    const dashboard = await openDashboard({
+      storedOptions: defaultExtensionOptions,
+      courseData: {
+        [courseLinks[0]]: {
+          seenResources: [],
+          newResources: [],
+          seenActivities: [],
+          newActivities: [],
+        },
+        [courseLinks[1]]: {
+          seenResources: [],
+          newResources: [],
+          seenActivities: [],
+          newActivities: [],
+        },
+      },
+    })
+    const scanSpy = vi.spyOn(dashboard.CoursePage.prototype, "scan")
+    dashboard.fetchMock.mockClear()
+
+    const messages = await dashboard.send(markAsSeenMessage(courseLinks[0]))
+
+    expect(scanSpy).not.toHaveBeenCalled()
+    expect(dashboard.fetchMock).not.toHaveBeenCalled()
+    expect(dashboard.storedUpdateCounts()).toEqual({
+      nUpdates: 1,
+      nUpdatesByCourseLink: {
+        [courseLinks[0]]: 0,
+        [courseLinks[1]]: 1,
+      },
+    })
+    expect(badgeMessagesOf(messages)).toEqual([
+      { command: COMMANDS.SET_BADGE, text: "1", global: false },
+    ])
   })
 })

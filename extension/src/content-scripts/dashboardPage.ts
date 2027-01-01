@@ -284,8 +284,9 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
 
     await course.updateStoredResources()
     await course.updateStoredActivities()
-    await course.scan()
-    updateIconFromCourses(courses)
+    clearUpdates(course.resources)
+    clearUpdates(course.activities)
+    await updateIconFromCourses(courses)
   }
 
   if (command === COMMANDS.DOWNLOAD_FINISHED) {

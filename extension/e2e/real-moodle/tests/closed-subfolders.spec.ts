@@ -43,14 +43,26 @@ async function closeSubfolders(page: Page): Promise<void> {
   }, FOLDER_TREE)
 }
 
-async function scanAgain(extension: Extension, page: Page): Promise<void> {
+async function scanAgain(
+  extension: Extension,
+  page: Page,
+  scriptName: "coursePage" | "folderPage"
+): Promise<void> {
   const popup = await extension.openPopup(page)
   await popup.waitForScan()
   const tabId = await extension.getTabId(page)
-  await popup.page.evaluate(({ id, message }) => chrome.tabs.sendMessage(id, message), {
-    id: tabId,
-    message: { command: COMMANDS.MARK_AS_SEEN },
-  })
+  const scanCountBefore = (await extension.messages(COMMANDS.SCAN_RESULT)).length
+  await popup.page.evaluate(
+    ({ id, file }) =>
+      chrome.scripting.executeScript({
+        target: { tabId: id },
+        files: [file],
+      }),
+    { id: tabId, file: `content-scripts/${scriptName}.js` }
+  )
+  await expect
+    .poll(async () => (await extension.messages(COMMANDS.SCAN_RESULT)).length)
+    .toBeGreaterThan(scanCountBefore)
   await popup.page.close()
 }
 
@@ -85,7 +97,8 @@ for (const { key, place } of FOLDERS) {
       : await student.open(`/mod/folder/view.php?id=${module.cmid}`)
     await closeSubfolders(page)
     await expect(page.locator(FILE_IN_FOLDER)).toHaveCount(filesAtTheTop.length)
-    await scanAgain(extension, page)
+    const pageScript = isOnCoursePage ? "coursePage" : "folderPage"
+    await scanAgain(extension, page, pageScript)
 
     const popup = await extension.openPopup(page)
     await popup.waitForScan()
