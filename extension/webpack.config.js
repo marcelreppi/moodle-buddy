@@ -52,6 +52,7 @@ const addExtensionEntry = (pathToFile, customOutputPath) => {
 }
 
 addExtensionEntry("content-scripts/index.ts")
+addExtensionEntry("content-scripts/backgroundScanner.ts")
 addExtensionEntry("content-scripts/coursePage.ts")
 addExtensionEntry("content-scripts/activityPage.ts")
 addExtensionEntry("content-scripts/folderPage.ts")

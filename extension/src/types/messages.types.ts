@@ -46,7 +46,12 @@ export interface LogMessage extends Message {
 }
 
 export type ScriptName =
-  "coursePage" | "activityPage" | "folderPage" | "videoservicePage" | "dashboardPage"
+  | "backgroundScanner"
+  | "coursePage"
+  | "activityPage"
+  | "folderPage"
+  | "videoservicePage"
+  | "dashboardPage"
 
 export interface ExecuteScriptMessage extends Message {
   command: typeof COMMANDS.EXECUTE_SCRIPT
