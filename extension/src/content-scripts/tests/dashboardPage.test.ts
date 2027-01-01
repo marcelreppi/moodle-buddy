@@ -626,4 +626,83 @@ describe("dashboard scan", () => {
       })
     }
   })
+
+  it("rescans when additional course links appear after the initial scan", async () => {
+    const dashboard = await openDashboard({
+      storedOptions: defaultExtensionOptions,
+      mainContent: `
+        <div data-region="courses-view" data-grouping="all"></div>
+        <a href="${courseLink(1)}">Course 1</a>`,
+      initialAdvanceMs: 0,
+    })
+
+    expect(scannedCourseNames(await dashboard.openPopup())).toEqual(["Course 1"])
+
+    const regionMain = document.querySelector("#region-main")!
+    regionMain.innerHTML = linksOfTwoCourses
+
+    const messagesOnReopen = await dashboard.openPopup()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(scannedCourseNames(messagesOnReopen)).toBeUndefined()
+    expect(scannedCourseNames(await dashboard.openPopup())).toEqual(["Course 1", "Course 2"])
+  })
+
+  it("decrements scanTotal and publishes progress when a course redirects", async () => {
+    const dashboard = await openDashboard({
+      storedOptions: defaultExtensionOptions,
+      initialAdvanceMs: 0,
+      fetchHandler: async (link) => {
+        const id = Number(new URL(link).searchParams.get("id"))
+        if (id === 2) {
+          return {
+            url: `${origin}/login/index.php`,
+            headers: { get: () => null },
+            text: async () => "<html></html>",
+          }
+        }
+        return {
+          url: link,
+          headers: { get: () => null },
+          text: async () => coursePage(id),
+        }
+      },
+    })
+
+    const progressUpdates = dashboard.sent.filter(
+      (message) => message.command === COMMANDS.SCAN_IN_PROGRESS
+    )
+    expect(progressUpdates[progressUpdates.length - 1]).toMatchObject({
+      command: COMMANDS.SCAN_IN_PROGRESS,
+      completed: 1,
+      total: 1,
+    })
+    expect(scannedCourseNames(await dashboard.openPopup())).toEqual(["Course 1"])
+  })
+
+  it("still finishes the scan and sends results if saving overviewCourseLinks fails", async () => {
+    const dashboard = await openDashboard({
+      storedOptions: defaultExtensionOptions,
+      initialAdvanceMs: 0,
+    })
+
+    const storageSet = vi.mocked(chrome.storage.local.set)
+    const originalImpl = storageSet.getMockImplementation()
+    storageSet.mockImplementation((async (items: Record<string, unknown>) => {
+      if ("overviewCourseLinks" in items) {
+        throw new Error("Quota exceeded")
+      }
+      return (originalImpl as ((value: Record<string, unknown>) => Promise<void>) | undefined)?.(
+        items
+      )
+    }) as typeof chrome.storage.local.set)
+
+    const coursesView = document.querySelector<HTMLElement>("[data-region='courses-view']")!
+    coursesView.dataset.grouping = "inprogress"
+
+    await dashboard.openPopup()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(scannedCourseNames(await dashboard.openPopup())).toEqual(["Course 1", "Course 2"])
+  })
 })

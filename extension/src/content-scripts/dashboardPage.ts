@@ -49,6 +49,11 @@ let scanTotal = 0
 let scanCompleted = 0
 let courses: CoursePage[] = []
 let lastOverviewSettings = ""
+let lastVisibleCourseLinks = ""
+
+function getSerializedVisibleCourseLinks(links: string[]): string {
+  return JSON.stringify(Array.from(new Set(links)))
+}
 
 function getSerializedOverviewSettings(): string {
   const settingsDiv: HTMLElement | null = document.querySelector(COURSES_VIEW_SELECTOR)
@@ -181,6 +186,8 @@ async function scanCourseLink(
     const wasRedirected = link !== res.url
     if (wasRedirected) {
       // Skipping unexpected resolved link because sometimes there can be a redirect to other Moodle pages
+      scanTotal--
+      sendScanProgress()
       return { status: "skipped" }
     }
 
@@ -214,6 +221,7 @@ async function scanOverview() {
     const options = await loadOptions()
     const visibleCourseLinks = await waitForVisibleCourseLinks()
     lastOverviewSettings = getSerializedOverviewSettings()
+    lastVisibleCourseLinks = getSerializedVisibleCourseLinks(visibleCourseLinks)
 
     const courseLinks = Array.from(new Set(visibleCourseLinks)).slice(
       0,
@@ -248,9 +256,13 @@ async function scanOverview() {
       // One failing course must not hide the courses that could be scanned
       error = failedCourseCount > 0 && courses.length === 0
 
-      await chrome.storage.local.set({
-        overviewCourseLinks: courses.map((c) => c.link),
-      } satisfies Partial<ExtensionStorage>)
+      try {
+        await chrome.storage.local.set({
+          overviewCourseLinks: courses.map((c) => c.link),
+        } satisfies Partial<ExtensionStorage>)
+      } catch (storageError) {
+        logger.error(storageError)
+      }
 
       updateIconFromCourses(courses)
     }
@@ -259,8 +271,12 @@ async function scanOverview() {
     sendScanResults()
   } catch (err) {
     error = true
+    scanInProgress = false
     logger.error(err)
     sendLog({ errorMessage: err.message, url: location.href, page: PAGE_TYPE })
+    chrome.runtime.sendMessage({
+      command: COMMANDS.ERROR_VIEW,
+    } satisfies Message)
   }
 }
 
@@ -340,10 +356,15 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
       sendScanProgress()
     } else {
       const currentOverviewSettings = getSerializedOverviewSettings()
+      const currentVisibleCourseLinks = getSerializedVisibleCourseLinks(findVisibleCourseLinks())
+      const hasDashboardChanged =
+        currentOverviewSettings !== lastOverviewSettings ||
+        currentVisibleCourseLinks !== lastVisibleCourseLinks
 
-      if (currentOverviewSettings !== lastOverviewSettings) {
-        // User has modified the overview -> Repeat the scan
+      if (hasDashboardChanged) {
+        // User modified the overview or more course cards finished rendering -> Repeat the scan
         lastOverviewSettings = currentOverviewSettings
+        lastVisibleCourseLinks = currentVisibleCourseLinks
         scanOverview()
         return
       }
