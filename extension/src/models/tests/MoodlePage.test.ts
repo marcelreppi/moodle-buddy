@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 
+vi.unmock("p-limit")
+
 import defaultExtensionOptions from "@shared/defaultExtensionOptions"
-import MoodlePage from "../MoodlePage"
+import MoodlePage, { MAX_CONCURRENT_HEAD_REQUESTS } from "../MoodlePage"
 import { createMemoryPageStorage } from "../../tracking/tests/memoryPageStorage"
 import { parseDocument } from "@shared/tests/parseDocument"
 
@@ -568,6 +570,289 @@ describe("MoodlePage", () => {
         ["Notes", true, tuesday],
         ["Paper", false, undefined],
       ])
+    })
+  })
+
+  describe("pluginfile deduplication, ordering, and concurrent HEAD batching", () => {
+    const origin = "https://moodle.example.edu"
+    const courseLink = `${origin}/course/view.php?id=42`
+    const HEAD_METHOD = "HEAD"
+    const LAST_MODIFIED_HEADER = "last-modified"
+    const CONCURRENCY_TEST_FILE_COUNT = MAX_CONCURRENT_HEAD_REQUESTS * 2 + 2
+    const EVENT_LOOP_TICK_MS = 0
+
+    afterEach(() => {
+      vi.unstubAllGlobals()
+    })
+
+    function createDeferred<T>() {
+      let resolve!: (value: T) => void
+      const promise = new Promise<T>((res) => {
+        resolve = res
+      })
+      return { promise, resolve }
+    }
+
+    function waitForEventLoopTick(): Promise<void> {
+      return new Promise((resolve) => setTimeout(resolve, EVENT_LOOP_TICK_MS))
+    }
+
+    it.each([false, true])(
+      "deduplicates duplicate pluginfile links when detectFileUpdates is %s",
+      async (detectFileUpdates) => {
+        const firstFile = `${origin}/pluginfile.php/10/mod_label/intro/guide.pdf`
+        const secondFile = `${origin}/pluginfile.php/10/mod_label/intro/slides.pdf`
+        const imageFile = `${origin}/pluginfile.php/10/mod_label/intro/diagram.png`
+        const document = parseDocument(`
+          <html><body><main id="region-main">
+            <li id="module-1" class="activity modtype_label">
+              <a href="${firstFile}">Guide</a>
+              <a href="${firstFile}">Guide again</a>
+              <a href="${secondFile}">Slides</a>
+              <a href="${firstFile}">Guide third time</a>
+              <img src="${imageFile}" alt="" />
+              <img src="${imageFile}" alt="" />
+            </li>
+          </main></body></html>
+        `)
+
+        const requestedUrls: string[] = []
+        const dateHeader = "Mon, 02 Nov 2026 10:00:00 GMT"
+        vi.stubGlobal(
+          "fetch",
+          vi.fn(async (href: string) => {
+            requestedUrls.push(href)
+            return { headers: new Headers({ [LAST_MODIFIED_HEADER]: dateHeader }) }
+          })
+        )
+
+        const options = {
+          ...defaultExtensionOptions,
+          detectFileUpdates,
+          includeImage: true,
+        }
+        const page = new TestPage(courseLink, document, options)
+        await page.scan(createMemoryPageStorage({ options }))
+
+        expect(page.resources.map((resource) => [resource.href, resource.resourceIndex])).toEqual([
+          [firstFile, 1],
+          [secondFile, 2],
+          [imageFile, 3],
+        ])
+        if (detectFileUpdates) {
+          expect(requestedUrls).toEqual([firstFile, secondFile, imageFile])
+          expect(page.resources.map((resource) => resource.lastModified)).toEqual([
+            dateHeader,
+            dateHeader,
+            dateHeader,
+          ])
+        } else {
+          expect(requestedUrls).toEqual([])
+        }
+      }
+    )
+
+    it("assigns sequential resourceIndex in DOM order even when HEAD responses resolve out of order", async () => {
+      const moduleFile = `${origin}/mod/resource/view.php?id=1`
+      const firstPluginFile = `${origin}/pluginfile.php/10/mod_label/intro/a.pdf`
+      const secondPluginFile = `${origin}/pluginfile.php/10/mod_label/intro/b.pdf`
+      const firstImage = `${origin}/pluginfile.php/10/mod_label/intro/c.png`
+      const secondImage = `${origin}/pluginfile.php/10/mod_label/intro/d.png`
+
+      const document = parseDocument(`
+        <html><body><main id="region-main">
+          <li id="module-1" class="activity resource modtype_resource">
+            <a href="${moduleFile}"><span class="instancename">Syllabus</span></a>
+          </li>
+          <li id="module-2" class="activity modtype_label">
+            <a href="${firstPluginFile}">A</a>
+            <a href="${secondPluginFile}">B</a>
+            <img src="${firstImage}" alt="" />
+            <img src="${secondImage}" alt="" />
+          </li>
+        </main></body></html>
+      `)
+
+      const expectedDates: Record<string, string> = {
+        [moduleFile]: "Mon, 02 Nov 2026 08:00:00 GMT",
+        [firstPluginFile]: "Mon, 02 Nov 2026 09:00:00 GMT",
+        [secondPluginFile]: "Mon, 02 Nov 2026 10:00:00 GMT",
+        [firstImage]: "Mon, 02 Nov 2026 11:00:00 GMT",
+        [secondImage]: "Mon, 02 Nov 2026 12:00:00 GMT",
+      }
+      const pendingByUrl = new Map<string, ReturnType<typeof createDeferred<Response>>>()
+      vi.stubGlobal(
+        "fetch",
+        vi.fn((href: string) => {
+          const deferred = createDeferred<Response>()
+          pendingByUrl.set(href, deferred)
+          return deferred.promise
+        })
+      )
+
+      const options = {
+        ...defaultExtensionOptions,
+        detectFileUpdates: true,
+        includeImage: true,
+      }
+      const page = new TestPage(courseLink, document, options)
+      const scanPromise = page.scan(createMemoryPageStorage({ options }))
+
+      const orderedUrls = [moduleFile, firstPluginFile, secondPluginFile, firstImage, secondImage]
+      await vi.waitFor(() => {
+        expect(pendingByUrl.size).toBe(orderedUrls.length)
+      })
+
+      for (const href of [...orderedUrls].reverse()) {
+        pendingByUrl.get(href)?.resolve({
+          headers: new Headers({ [LAST_MODIFIED_HEADER]: expectedDates[href] }),
+        } as Response)
+      }
+
+      await scanPromise
+
+      expect(
+        page.resources.map((resource) => [
+          resource.href,
+          resource.resourceIndex,
+          resource.lastModified,
+        ])
+      ).toEqual(orderedUrls.map((href, index) => [href, index + 1, expectedDates[href]]))
+    })
+
+    it("assigns sequential resourceIndex and deduplicates files in the fallback branch", async () => {
+      const firstFile = `${origin}/mod/resource/view.php?id=10`
+      const secondFile = `${origin}/mod/resource/view.php?id=11`
+      const firstPluginFile = `${origin}/pluginfile.php/20/mod_page/content/1/one.pdf`
+      const secondPluginFile = `${origin}/pluginfile.php/20/mod_page/content/1/two.pdf`
+      const imageFile = `${origin}/pluginfile.php/20/mod_page/content/1/photo.png`
+      const folderLink = `${origin}/mod/folder/view.php?id=30`
+
+      const document = parseDocument(`
+        <html><body><main id="region-main">
+          <a href="${firstFile}"><span class="instancename">First</span></a>
+          <a href="${secondFile}"><span class="instancename">Second</span></a>
+          <a href="${firstPluginFile}">One</a>
+          <a href="${firstPluginFile}">One duplicate</a>
+          <a href="${secondPluginFile}">Two</a>
+          <img src="${imageFile}" alt="" />
+          <a href="${folderLink}"><span class="instancename">Folder</span></a>
+        </main></body></html>
+      `)
+
+      const pendingResolvers: Array<() => void> = []
+      const dateHeader = "Tue, 03 Nov 2026 10:00:00 GMT"
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(
+          () =>
+            new Promise((resolve) => {
+              pendingResolvers.push(() =>
+                resolve({ headers: new Headers({ [LAST_MODIFIED_HEADER]: dateHeader }) })
+              )
+            })
+        )
+      )
+
+      const options = {
+        ...defaultExtensionOptions,
+        detectFileUpdates: true,
+        includeImage: true,
+      }
+      const page = new TestPage(courseLink, document, options)
+      const scanPromise = page.scan(createMemoryPageStorage({ options }))
+
+      const expectedUrls = [
+        firstFile,
+        secondFile,
+        firstPluginFile,
+        secondPluginFile,
+        imageFile,
+        folderLink,
+      ]
+      await vi.waitFor(() => {
+        expect(pendingResolvers).toHaveLength(expectedUrls.length)
+      })
+      for (const resolve of [...pendingResolvers].reverse()) {
+        resolve()
+      }
+
+      await scanPromise
+
+      expect(
+        page.resources.map((resource) => [
+          resource.href,
+          resource.resourceIndex,
+          resource.lastModified,
+        ])
+      ).toEqual(expectedUrls.map((href, index) => [href, index + 1, dateHeader]))
+    })
+
+    it("batches HEAD requests concurrently up to MAX_CONCURRENT_HEAD_REQUESTS", async () => {
+      const modulesMarkup = Array.from({ length: CONCURRENCY_TEST_FILE_COUNT }, (_, index) => {
+        const id = index + 1
+        return `
+          <li id="module-${id}" class="activity resource modtype_resource">
+            <a href="${origin}/mod/resource/view.php?id=${id}">
+              <span class="instancename">File ${id}</span>
+            </a>
+          </li>`
+      }).join("")
+      const document = parseDocument(
+        `<html><body><main id="region-main">${modulesMarkup}</main></body></html>`
+      )
+
+      let inFlight = 0
+      let maxInFlight = 0
+      let totalRequests = 0
+      const pendingResolvers: Array<() => void> = []
+      const dateHeader = "Wed, 04 Nov 2026 10:00:00 GMT"
+
+      vi.stubGlobal(
+        "fetch",
+        vi.fn((_href: string, init?: RequestInit) => {
+          expect(init?.method).toBe(HEAD_METHOD)
+          inFlight += 1
+          totalRequests += 1
+          maxInFlight = Math.max(maxInFlight, inFlight)
+          return new Promise((resolve) => {
+            pendingResolvers.push(() => {
+              inFlight -= 1
+              resolve({ headers: new Headers({ [LAST_MODIFIED_HEADER]: dateHeader }) })
+            })
+          })
+        })
+      )
+
+      const options = { ...defaultExtensionOptions, detectFileUpdates: true }
+      const page = new TestPage(courseLink, document, options)
+      const scanPromise = page.scan(createMemoryPageStorage({ options }))
+
+      await vi.waitFor(() => {
+        expect(pendingResolvers).toHaveLength(MAX_CONCURRENT_HEAD_REQUESTS)
+      })
+      await waitForEventLoopTick()
+      expect(inFlight).toBe(MAX_CONCURRENT_HEAD_REQUESTS)
+      expect(maxInFlight).toBe(MAX_CONCURRENT_HEAD_REQUESTS)
+
+      while (totalRequests < CONCURRENCY_TEST_FILE_COUNT || pendingResolvers.length > 0) {
+        const nextResolve = pendingResolvers.shift()
+        if (nextResolve) {
+          nextResolve()
+        }
+        await waitForEventLoopTick()
+        expect(inFlight).toBeLessThanOrEqual(MAX_CONCURRENT_HEAD_REQUESTS)
+      }
+
+      await scanPromise
+
+      expect(totalRequests).toBe(CONCURRENCY_TEST_FILE_COUNT)
+      expect(maxInFlight).toBe(MAX_CONCURRENT_HEAD_REQUESTS)
+      expect(page.resources).toHaveLength(CONCURRENCY_TEST_FILE_COUNT)
+      expect(page.resources.map((resource) => resource.resourceIndex)).toEqual(
+        Array.from({ length: CONCURRENCY_TEST_FILE_COUNT }, (_, index) => index + 1)
+      )
+      expect(page.resources.every((resource) => resource.lastModified === dateHeader)).toBe(true)
     })
   })
 })
