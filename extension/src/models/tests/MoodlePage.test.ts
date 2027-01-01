@@ -854,5 +854,83 @@ describe("MoodlePage", () => {
       )
       expect(page.resources.every((resource) => resource.lastModified === dateHeader)).toBe(true)
     })
+
+    it("deduplicates HEAD requests for ordinary resources sharing the same href", async () => {
+      const sharedHref = `${origin}/mod/resource/view.php?id=99`
+      const dateHeader = "Thu, 05 Nov 2026 10:00:00 GMT"
+      const networkError = new TypeError("Failed to fetch")
+      const options = { ...defaultExtensionOptions, detectFileUpdates: true }
+
+      const createSharedHrefPage = () => {
+        const document = parseDocument(`
+          <html><body><main id="region-main">
+            <li id="module-1" class="activity resource modtype_resource">
+              <a href="${sharedHref}"><span class="instancename">Handout A</span></a>
+            </li>
+            <li id="module-2" class="activity resource modtype_resource">
+              <a href="${sharedHref}"><span class="instancename">Handout B</span></a>
+            </li>
+          </main></body></html>
+        `)
+        return new TestPage(courseLink, document, options)
+      }
+
+      const succeedingFetch = vi.fn(async () => ({
+        headers: new Headers({ [LAST_MODIFIED_HEADER]: dateHeader }),
+      }))
+      vi.stubGlobal("fetch", succeedingFetch)
+
+      const storage = createMemoryPageStorage({ options })
+      const firstPage = createSharedHrefPage()
+      await firstPage.scan(storage)
+
+      expect(succeedingFetch).toHaveBeenCalledTimes(1)
+      expect(succeedingFetch).toHaveBeenCalledWith(sharedHref, { method: HEAD_METHOD })
+      expect(
+        firstPage.resources.map((resource) => [resource.name, resource.href, resource.lastModified])
+      ).toEqual([
+        ["Handout A", sharedHref, dateHeader],
+        ["Handout B", sharedHref, dateHeader],
+      ])
+
+      const failingFetch = vi.fn(async () => {
+        throw networkError
+      })
+      vi.stubGlobal("fetch", failingFetch)
+
+      const freshPage = createSharedHrefPage()
+      await freshPage.scan(createMemoryPageStorage({ options }))
+
+      expect(failingFetch).toHaveBeenCalledTimes(1)
+      expect(failingFetch).toHaveBeenCalledWith(sharedHref, { method: HEAD_METHOD })
+      expect(
+        freshPage.resources.map((resource) => [
+          resource.name,
+          resource.lastModified,
+          resource.isUpdated,
+        ])
+      ).toEqual([
+        ["Handout A", undefined, false],
+        ["Handout B", undefined, false],
+      ])
+
+      failingFetch.mockClear()
+
+      const rescanPage = createSharedHrefPage()
+      await rescanPage.scan(storage)
+
+      expect(failingFetch).toHaveBeenCalledTimes(1)
+      expect(failingFetch).toHaveBeenCalledWith(sharedHref, { method: HEAD_METHOD })
+      expect(
+        rescanPage.resources.map((resource) => [
+          resource.name,
+          resource.lastModified,
+          resource.isUpdated,
+        ])
+      ).toEqual([
+        ["Handout A", dateHeader, false],
+        ["Handout B", dateHeader, false],
+      ])
+    })
   })
 })

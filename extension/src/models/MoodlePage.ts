@@ -123,8 +123,6 @@ abstract class MoodlePage {
    * the network drops the request. The scan goes on without the date in that case.
    */
   private async getLastModifiedHeader(href: string): Promise<string | undefined> {
-    if (!this.options.detectFileUpdates) return undefined
-
     try {
       const headResponse = await fetch(href, {
         method: HEAD_REQUEST_METHOD,
