@@ -251,4 +251,42 @@ describe("backgroundScanner", () => {
 
     expect(harness.connect).not.toHaveBeenCalled()
   })
+
+  it("releases the active scan on abort so a subsequent scan starts before a stuck injection settles", async () => {
+    const stuckInjection = new Promise<unknown[]>(() => {})
+    let injectionAttempts = 0
+
+    const harness = await setupBackgroundScanner({
+      tabs: [{ id: ACTIVE_TAB_ID, active: true }],
+      executeScript: () => {
+        injectionAttempts++
+        if (injectionAttempts === 1) {
+          return stuckInjection
+        }
+        return Promise.resolve([])
+      },
+      onConnect: (_tabId, sendResult) => {
+        sendResult({
+          command: COMMANDS.BG_COURSE_SCAN_RESULT,
+          nUpdates: EXPECTED_UPDATES,
+        })
+      },
+    })
+
+    harness.triggerScan()
+    await vi.waitFor(() => {
+      expect(harness.executeScript).toHaveBeenCalledTimes(1)
+    })
+
+    harness.stopBackgroundScanning()
+    await new Promise((resolve) => setTimeout(resolve))
+
+    harness.triggerScan()
+
+    await vi.waitFor(() => {
+      expect(harness.localStorage.nUpdates).toBe(EXPECTED_UPDATES)
+    })
+    expect(harness.executeScript).toHaveBeenCalledTimes(2)
+    expect(harness.connect).toHaveBeenCalledTimes(1)
+  })
 })

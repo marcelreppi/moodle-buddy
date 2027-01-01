@@ -77,16 +77,33 @@ async function getWebPageTabIds(): Promise<number[]> {
     .filter((tabId) => tabId !== undefined)
 }
 
-async function injectBackgroundScanner(tabId: number): Promise<boolean> {
-  try {
-    await chrome.scripting.executeScript({
-      target: { tabId },
-      files: [BACKGROUND_SCANNER_SCRIPT],
-    })
-    return true
-  } catch {
-    return false
+function injectBackgroundScanner(tabId: number, signal: AbortSignal): Promise<boolean> {
+  if (signal.aborted) {
+    return Promise.resolve(false)
   }
+
+  return new Promise((resolve) => {
+    const finish = (isInjected: boolean) => {
+      signal.removeEventListener("abort", onAbort)
+      resolve(isInjected)
+    }
+    const onAbort = () => finish(false)
+    signal.addEventListener("abort", onAbort, { once: true })
+
+    try {
+      chrome.scripting
+        .executeScript({
+          target: { tabId },
+          files: [BACKGROUND_SCANNER_SCRIPT],
+        })
+        .then(
+          () => finish(true),
+          () => finish(false)
+        )
+    } catch {
+      finish(false)
+    }
+  })
 }
 
 function connectAndScanCourseInTab(
@@ -124,7 +141,7 @@ async function scanCourseInTab(
   message: BackgroundCourseScanMessage,
   signal: AbortSignal
 ): Promise<BackgroundCourseScanResultMessage | undefined> {
-  const isInjected = await injectBackgroundScanner(tabId)
+  const isInjected = await injectBackgroundScanner(tabId, signal)
   if (!isInjected || signal.aborted) {
     return undefined
   }
