@@ -196,19 +196,21 @@ const hasUpdates = computed(() => allNewNodes.value.length > 0)
 
 const progressBar = ref<InstanceType<typeof ProgressBar> | null>(null)
 const isDownloadInProgress = computed(() => !!props.downloadState)
-const canCancelDownload = computed(() => props.cancelable && !props.downloadState?.isPending)
-watch(
-  () => props.downloadState,
-  () => {
-    if (props.downloadState && progressBar.value) {
-      progressBar.value.setProgress(
-        props.downloadState.total,
-        props.downloadState.completed,
-        props.downloadState.errors
-      )
-    }
-  }
+const canCancelDownload = computed(
+  () => props.cancelable && !props.downloadState?.isPending && !props.downloadState?.isDone
 )
+
+function syncProgressBar() {
+  if (props.downloadState && progressBar.value) {
+    progressBar.value.setProgress(
+      props.downloadState.total,
+      props.downloadState.completed,
+      props.downloadState.errors
+    )
+  }
+}
+
+watch([() => props.downloadState, progressBar], syncProgressBar)
 
 const getResourceLabel = (resource: Resource): string => {
   if (isFile(resource)) return "File"

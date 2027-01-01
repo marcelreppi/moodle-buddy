@@ -65,7 +65,7 @@ const downloadAllInProgress = ref(false)
 const coursesRequiringLogin = reactive(new Set<string>())
 const failuresByCourseLink = ref<Record<string, DownloadFailure[]>>({})
 let downloadState = reactive<Record<string, DownloadProgressMessage | undefined>>({})
-const activeRequestIds = reactive(new Map<string, string>())
+const activeDownloads = reactive(new Map<string, { id: string; requestId: string }>())
 const ignoredRequestIds = new Set<string>()
 const clearStateTimeouts = new Map<string, ReturnType<typeof setTimeout>>()
 
@@ -74,7 +74,7 @@ const hasActiveCourseDownload = computed(() => {
   return displayedCourses.some((course) => {
     const state = downloadState[course.link]
     const isRunningInCard = state !== undefined && !state.isDone
-    return activeRequestIds.has(course.link) || isRunningInCard
+    return activeDownloads.has(course.link) || isRunningInCard
   })
 })
 const disableDownloadAll = computed(
@@ -101,8 +101,14 @@ function onCourseDownloadStart({
   courseLink: string
 }) {
   clearScheduledStateReset(courseLink)
+  const course = courses.value?.find((c) => c.link === courseLink)
   const requestId = createDownloadRequestId()
-  activeRequestIds.set(courseLink, requestId)
+  if (course !== undefined) {
+    activeDownloads.set(courseLink, {
+      id: getCourseDownloadId(command, course),
+      requestId,
+    })
+  }
   sendToActiveTab({
     command,
     link: courseLink,
@@ -112,15 +118,15 @@ function onCourseDownloadStart({
 
 function onCourseDownloadCancel(courseLink: string) {
   clearScheduledStateReset(courseLink)
-  const activeRequestId = activeRequestIds.get(courseLink)
-  if (activeRequestId !== undefined) {
-    ignoredRequestIds.add(activeRequestId)
+  const activeDownload = activeDownloads.get(courseLink)
+  if (activeDownload !== undefined) {
+    ignoredRequestIds.add(activeDownload.requestId)
   }
   const currentStateRequestId = downloadState[courseLink]?.requestId
   if (currentStateRequestId !== undefined) {
     ignoredRequestIds.add(currentStateRequestId)
   }
-  activeRequestIds.delete(courseLink)
+  activeDownloads.delete(courseLink)
   downloadState[courseLink] = undefined
 }
 
@@ -129,6 +135,10 @@ function shouldIgnoreDownloadProgress(progress: DownloadProgressMessage): boolea
     return true
   }
   if (progress.requestId !== undefined && ignoredRequestIds.has(progress.requestId)) {
+    return true
+  }
+  const activeDownload = activeDownloads.get(progress.courseLink)
+  if (activeDownload !== undefined && progress.id !== activeDownload.id) {
     return true
   }
   return Boolean(downloadState[progress.courseLink]?.isPending)
@@ -209,11 +219,12 @@ function resetDownloadState(coursesToDownload: DashboardCourseData[]) {
     Object.assign(downloadState, { [key]: undefined })
   })
   coursesToDownload.forEach((course) => {
+    const id = getCourseDownloadId(COMMANDS.DASHBOARD_DOWNLOAD_COURSE, course)
     const requestId = createDownloadRequestId()
-    activeRequestIds.set(course.link, requestId)
+    activeDownloads.set(course.link, { id, requestId })
     const initialDownloadState: DownloadProgressMessage = {
       command: COMMANDS.DOWNLOAD_PROGRESS,
-      id: getCourseDownloadId(COMMANDS.DASHBOARD_DOWNLOAD_COURSE, course),
+      id,
       requestId,
       courseLink: course.link,
       courseName: course.name,
@@ -287,7 +298,7 @@ chrome.runtime.onMessage.addListener(async (message: Message, sender) => {
     downloadState[courseLink] = downloadProgressMessage
 
     if (downloadProgressMessage.isDone) {
-      activeRequestIds.delete(courseLink)
+      activeDownloads.delete(courseLink)
       const timeout = setTimeout(() => {
         clearStateTimeouts.delete(courseLink)
         Object.assign(downloadState, {
