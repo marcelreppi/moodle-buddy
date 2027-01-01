@@ -318,7 +318,59 @@ test("cancels an individual course download from its dashboard card", async ({
     .toBe(true)
   releaseFile()
 
+  // Card stays in its normal controls state even after terminal progress settles
+  await expect(statisticsCard.getByRole("button").first()).toBeVisible()
+  await expect(statisticsCard.getByRole("button", { name: "Cancel" })).toBeHidden()
   expect(extension.downloadedFiles()).toEqual([])
+
+  // Retrying the cancelled course immediately downloads its files cleanly
+  moodle.override(slowFile, { body: "ready", contentType: "application/pdf" })
+  moodle.override(secondFile, {
+    body: "ready",
+    contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  })
+  await statisticsCard.getByRole("button").first().click()
+  await extension.expectDownloads([
+    "Statistics Basics/Dataset description.xlsx",
+    "Statistics Basics/Formula sheet.pdf",
+  ])
+})
+
+test("downloads all courses cleanly after cancelling an individual course download", async ({
+  extension,
+  moodle,
+}) => {
+  let releaseFile!: () => void
+  const waitForFile = new Promise<void>((resolve) => {
+    releaseFile = resolve
+  })
+  const slowFile = "/pluginfile.php/6021/mod_resource/content/1/formula-sheet.pdf"
+  moodle.override(slowFile, { waitFor: waitForFile, body: "late", contentType: "application/pdf" })
+
+  const page = await extension.openMoodlePage(DASHBOARD)
+  const popup = await extension.openPopup(page)
+  await popup.waitForCourses()
+
+  const statisticsCard = popup.courseCard("Statistics Basics")
+  await statisticsCard.getByRole("button").first().click()
+  const cancelButton = statisticsCard.getByRole("button", { name: "Cancel" })
+  await expect(cancelButton).toBeVisible()
+  await expect.poll(() => moodle.requestsTo(slowFile)).toHaveLength(1)
+
+  await cancelButton.click()
+  await expect(cancelButton).toBeHidden()
+
+  moodle.override(slowFile, { body: "ready", contentType: "application/pdf" })
+  releaseFile()
+
+  await popup.page.getByRole("button", { name: "Download all" }).click()
+  await expect(statisticsCard.getByRole("button", { name: "Cancel" })).toBeHidden()
+  await extension.expectDownloads([
+    ...MARINE_BIOLOGY_DOWNLOADS,
+    "Statistics Basics/Dataset description.xlsx",
+    "Statistics Basics/Formula sheet.pdf",
+  ])
+  await expect(popup.page.getByRole("button", { name: "Download all" })).toBeEnabled()
 })
 
 test("respects the maximum number of courses to scan", async ({ extension, moodle }) => {

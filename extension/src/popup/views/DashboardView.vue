@@ -55,6 +55,13 @@ import { isFromOtherTab } from "../messageSender"
 import { countUpdates } from "../../tracking/tracking"
 
 const COMPLETED_DOWNLOAD_DISPLAY_MS = 2000
+const CANCELLATION_SETTLE_TIMEOUT_MS = 5000
+
+interface PendingCancellation {
+  promise: Promise<void>
+  resolve: () => void
+  timeout: ReturnType<typeof setTimeout>
+}
 
 const courses = ref<DashboardCourseData[]>()
 
@@ -66,6 +73,7 @@ const coursesRequiringLogin = reactive(new Set<string>())
 const failuresByCourseLink = ref<Record<string, DownloadFailure[]>>({})
 let downloadState = reactive<Record<string, DownloadProgressMessage | undefined>>({})
 const cancelledCourseLinks = new Set<string>()
+const pendingCancellations = new Map<string, PendingCancellation>()
 const clearStateTimeouts = new Map<string, ReturnType<typeof setTimeout>>()
 
 function clearScheduledStateReset(courseLink: string) {
@@ -76,14 +84,52 @@ function clearScheduledStateReset(courseLink: string) {
   }
 }
 
-function onCourseDownloadStart(courseLink: string) {
+function resolvePendingCancellation(courseLink: string) {
+  const pending = pendingCancellations.get(courseLink)
+  if (pending === undefined) return
+
+  clearTimeout(pending.timeout)
+  pendingCancellations.delete(courseLink)
+  pending.resolve()
+}
+
+async function waitForCancellationToFinish(courseLink: string) {
+  const pending = pendingCancellations.get(courseLink)
+  if (pending !== undefined) {
+    await pending.promise
+  }
+}
+
+async function onCourseDownloadStart({
+  command,
+  courseLink,
+}: {
+  command: DashboardDownloadCourseMessage["command"]
+  courseLink: string
+}) {
   clearScheduledStateReset(courseLink)
+  await waitForCancellationToFinish(courseLink)
   cancelledCourseLinks.delete(courseLink)
+  sendToActiveTab({
+    command,
+    link: courseLink,
+  } satisfies DashboardDownloadCourseMessage)
 }
 
 function onCourseDownloadCancel(courseLink: string) {
   clearScheduledStateReset(courseLink)
   cancelledCourseLinks.add(courseLink)
+  if (!pendingCancellations.has(courseLink)) {
+    let resolve!: () => void
+    const promise = new Promise<void>((res) => {
+      resolve = res
+    })
+    const timeout = setTimeout(
+      () => resolvePendingCancellation(courseLink),
+      CANCELLATION_SETTLE_TIMEOUT_MS
+    )
+    pendingCancellations.set(courseLink, { promise, resolve, timeout })
+  }
   downloadState[courseLink] = undefined
 }
 
@@ -140,6 +186,8 @@ async function onDownloadAll() {
 
   sendEvent("dashboard-download-all")
 
+  downloadAllInProgress.value = true
+  await Promise.all(courses.value.map((course) => waitForCancellationToFinish(course.link)))
   resetDownloadState(courses.value)
   await downloadCoursesOneByOne(activeTab.value.id, courses.value)
 
@@ -151,7 +199,6 @@ async function onDownloadAll() {
 function resetDownloadState(coursesToDownload: DashboardCourseData[]) {
   downloadAllInProgress.value = true
   coursesRequiringLogin.clear()
-  cancelledCourseLinks.clear()
   clearStateTimeouts.forEach((timeout) => clearTimeout(timeout))
   clearStateTimeouts.clear()
   failuresByCourseLink.value = {}
@@ -183,6 +230,7 @@ async function downloadCoursesOneByOne(tabId: number, coursesToDownload: Dashboa
     }
 
     courseDownloadState.isPending = false
+    cancelledCourseLinks.delete(course.link)
     Object.assign(downloadState, { [course.link]: courseDownloadState })
 
     chrome.tabs.sendMessage(tabId, {
@@ -226,8 +274,11 @@ chrome.runtime.onMessage.addListener(async (message: Message, sender) => {
     const { courseLink } = downloadProgressMessage
     if (cancelledCourseLinks.has(courseLink)) {
       if (downloadProgressMessage.isDone) {
-        cancelledCourseLinks.delete(courseLink)
+        resolvePendingCancellation(courseLink)
       }
+      return
+    }
+    if (downloadState[courseLink]?.isPending) {
       return
     }
 

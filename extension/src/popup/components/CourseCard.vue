@@ -147,7 +147,10 @@ const props = withDefaults(
 
 const emit = defineEmits<{
   (e: "mark-as-seen"): void
-  (e: "start-download", courseLink: string): void
+  (
+    e: "start-download",
+    payload: { command: DashboardDownloadCourseMessage["command"]; courseLink: string }
+  ): void
   (e: "cancel-download", courseLink: string): void
 }>()
 
@@ -225,22 +228,20 @@ function onDownloadCourse() {
   sendEvent("dashboard-download-course-full", true, {
     numberOfFiles: props.course.resources.length,
   })
-  emit("start-download", props.course.link)
-  sendToActiveTab({
+  emit("start-download", {
     command: COMMANDS.DASHBOARD_DOWNLOAD_COURSE,
-    link: props.course.link,
-  } satisfies DashboardDownloadCourseMessage)
+    courseLink: props.course.link,
+  })
 }
 
 const onDownloadNewClick = (e: Event) => {
   sendEvent("download-dashboard-page", true, { numberOfFiles: downloadCount.value })
   const target = e.target as HTMLButtonElement
   target.disabled = true
-  emit("start-download", props.course.link)
-  sendToActiveTab({
+  emit("start-download", {
     command: COMMANDS.DASHBOARD_DOWNLOAD_NEW,
-    link: props.course.link,
-  } satisfies DashboardDownloadCourseMessage)
+    courseLink: props.course.link,
+  })
 }
 
 function onCancelDownload() {
