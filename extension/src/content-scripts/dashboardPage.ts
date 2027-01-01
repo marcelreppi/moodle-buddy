@@ -38,6 +38,7 @@ const OVERVIEW_LOADING_PLACEHOLDER_SELECTOR =
   "[data-region='courses-view'] [data-region='loading-placeholder-content']"
 const COURSE_LINK_WAIT_TIMEOUT_MS = 6000
 const MAX_CONCURRENT_COURSE_SCANS = 4
+const MAX_RESCAN_PASSES = 3
 const OBSERVED_VISIBILITY_ATTRIBUTES = ["hidden", "style", "class"]
 
 type CourseScanOutcome =
@@ -208,7 +209,16 @@ async function scanCourseLink(
   }
 }
 
-async function scanOverview() {
+function hasDashboardChanged(): boolean {
+  const currentOverviewSettings = getSerializedOverviewSettings()
+  const currentVisibleCourseLinks = getSerializedVisibleCourseLinks(findVisibleCourseLinks())
+  return (
+    currentOverviewSettings !== lastOverviewSettings ||
+    currentVisibleCourseLinks !== lastVisibleCourseLinks
+  )
+}
+
+async function scanOverview(pass = 0) {
   try {
     error = false
     scanInProgress = true
@@ -243,6 +253,13 @@ async function scanOverview() {
       const scanOutcomes = await Promise.all(
         courseLinks.map((link) => limit(() => scanCourseLink(link, options, domParser)))
       )
+
+      const shouldRescanUpdatedDashboard =
+        pass < MAX_RESCAN_PASSES && !isCourseOverviewLoading() && hasDashboardChanged()
+      if (shouldRescanUpdatedDashboard) {
+        await scanOverview(pass + 1)
+        return
+      }
 
       courses = scanOutcomes
         .filter(
@@ -345,6 +362,19 @@ async function downloadCourse(
 chrome.runtime.onMessage.addListener(async (message: Message) => {
   const { command } = message
   if (command === COMMANDS.INIT_SCAN) {
+    if (scanInProgress) {
+      sendScanProgress()
+      return
+    }
+
+    if (hasDashboardChanged()) {
+      // User modified the overview or more course cards finished rendering -> Repeat the scan
+      lastOverviewSettings = getSerializedOverviewSettings()
+      lastVisibleCourseLinks = getSerializedVisibleCourseLinks(findVisibleCourseLinks())
+      scanOverview()
+      return
+    }
+
     if (error) {
       chrome.runtime.sendMessage({
         command: COMMANDS.ERROR_VIEW,
@@ -352,29 +382,11 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
       return
     }
 
-    if (scanInProgress) {
-      sendScanProgress()
-    } else {
-      const currentOverviewSettings = getSerializedOverviewSettings()
-      const currentVisibleCourseLinks = getSerializedVisibleCourseLinks(findVisibleCourseLinks())
-      const hasDashboardChanged =
-        currentOverviewSettings !== lastOverviewSettings ||
-        currentVisibleCourseLinks !== lastVisibleCourseLinks
-
-      if (hasDashboardChanged) {
-        // User modified the overview or more course cards finished rendering -> Repeat the scan
-        lastOverviewSettings = currentOverviewSettings
-        lastVisibleCourseLinks = currentVisibleCourseLinks
-        scanOverview()
-        return
-      }
-
-      if (courses.length === 0) {
-        logger.info("empty dashboard")
-      }
-
-      sendScanResults()
+    if (courses.length === 0) {
+      logger.info("empty dashboard")
     }
+
+    sendScanResults()
     return
   }
 

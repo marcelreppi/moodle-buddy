@@ -705,4 +705,65 @@ describe("dashboard scan", () => {
 
     expect(scannedCourseNames(await dashboard.openPopup())).toEqual(["Course 1", "Course 2"])
   })
+
+  it("recovers from a failed initial scan when new course links appear", async () => {
+    const dashboard = await openDashboard({
+      storedOptions: defaultExtensionOptions,
+      failingCourses: [1],
+      mainContent: `
+        <div data-region="courses-view" data-grouping="all"></div>
+        <a href="${courseLink(1)}">Course 1</a>`,
+      initialAdvanceMs: 0,
+    })
+
+    expect(commandsOf(await dashboard.openPopup())).toEqual([COMMANDS.ERROR_VIEW])
+
+    const regionMain = document.querySelector("#region-main")!
+    regionMain.innerHTML = linksOfTwoCourses
+
+    await dashboard.openPopup()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(scannedCourseNames(await dashboard.openPopup())).toEqual(["Course 2"])
+  })
+
+  it("rescans before publishing when additional course links render during an in-flight scan", async () => {
+    let releaseFirstFetch!: () => void
+    const firstFetchPending = new Promise<void>((resolve) => {
+      releaseFirstFetch = resolve
+    })
+    let isFirstCall = true
+
+    const dashboard = await openDashboard({
+      storedOptions: defaultExtensionOptions,
+      mainContent: `
+        <div data-region="courses-view" data-grouping="all"></div>
+        <a href="${courseLink(1)}">Course 1</a>`,
+      initialAdvanceMs: 0,
+      fetchHandler: async (link) => {
+        const id = Number(new URL(link).searchParams.get("id"))
+        if (id === 1 && isFirstCall) {
+          isFirstCall = false
+          await firstFetchPending
+        }
+        return {
+          url: link,
+          headers: { get: () => null },
+          text: async () => coursePage(id),
+        }
+      },
+    })
+
+    const regionMain = document.querySelector("#region-main")!
+    regionMain.innerHTML = linksOfTwoCourses
+
+    const whileScanning = await dashboard.openPopup()
+    expect(commandsOf(whileScanning)).toEqual([COMMANDS.SCAN_IN_PROGRESS])
+
+    releaseFirstFetch()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(scannedCourseNames(await dashboard.openPopup())).toEqual(["Course 1", "Course 2"])
+    expect(dashboard.storedOverviewCourseLinks()).toEqual(courseLinks)
+  })
 })
