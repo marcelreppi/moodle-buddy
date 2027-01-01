@@ -18,6 +18,24 @@ import {
 import { getMoodleDiagnostics } from "@shared/moodleDiagnostics"
 import logger from "@shared/logger"
 
+const PAGE_MESSAGE_LISTENER_KEY = "__moodleBuddyPageMessageListener"
+
+type PageMessageListener = (message: Message) => Promise<void>
+
+type GlobalWithPageMessageListener = typeof globalThis & {
+  [PAGE_MESSAGE_LISTENER_KEY]?: PageMessageListener
+}
+
+function registerPageMessageListener(listener: PageMessageListener) {
+  const listenerHost = globalThis as GlobalWithPageMessageListener
+  const previousListener = listenerHost[PAGE_MESSAGE_LISTENER_KEY]
+  if (previousListener) {
+    chrome.runtime.onMessage.removeListener?.(previousListener)
+  }
+  listenerHost[PAGE_MESSAGE_LISTENER_KEY] = listener
+  chrome.runtime.onMessage.addListener(listener)
+}
+
 function sendScanResults(page: MoodlePage) {
   chrome.runtime.sendMessage({
     command: COMMANDS.SCAN_RESULT,
@@ -50,7 +68,7 @@ function initMoodlePage(page: MoodlePage) {
       } satisfies Message)
     })
 
-  chrome.runtime.onMessage.addListener(async (message: Message) => {
+  registerPageMessageListener(async (message: Message) => {
     const { command } = message
 
     if (command === COMMANDS.INIT_SCAN) {
@@ -63,8 +81,9 @@ function initMoodlePage(page: MoodlePage) {
     if (command === COMMANDS.MARK_AS_SEEN) {
       await page.updateStoredResources()
       await page.updateStoredActivities()
-      await page.scan()
-      updateIconFromPage(page)
+      clearUpdates(page.resources)
+      clearUpdates(page.activities)
+      await updateIconFromPage(page)
       return
     }
 
