@@ -38,7 +38,7 @@ test("scans a course and saves its files", async ({ extension, moodle }) => {
   })
 
   await test.step("download", async () => {
-    await popup.clickButton("Download")
+    await popup.clickButton("Download (8)")
     const expectedPaths = Object.keys(COURSE_FILES).map((name) => `${COURSE_FOLDER}/${name}`)
     await expect.poll(() => listFiles(extension.downloadsDir)).toEqual(expectedPaths.sort())
     for (const [name, content] of Object.entries(COURSE_FILES)) {
