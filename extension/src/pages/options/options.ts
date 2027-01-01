@@ -11,6 +11,7 @@ import defaultExtensionOptions from "@shared/defaultExtensionOptions"
 const OPTION_INPUTS_SELECTOR = `input:not([name="${FIREFOX_CHOICE_INPUT_NAME}"])`
 const REPORT_DELAY_MILLIS = 500
 const CLEARED_BUTTON_TEXT = "Cleared"
+const CLEARED_STATUS_TEXT = "Course data cleared"
 
 let lastReportedOptions: ExtensionOptions
 let lastSavedOptions: ExtensionOptions | undefined
@@ -171,6 +172,7 @@ async function clearCourseData(e: Event) {
   const target = e.target as HTMLButtonElement
   target.disabled = true
   target.textContent = CLEARED_BUTTON_TEXT
+  showSaveStatus(CLEARED_STATUS_TEXT)
 }
 
 document.addEventListener("DOMContentLoaded", restore)

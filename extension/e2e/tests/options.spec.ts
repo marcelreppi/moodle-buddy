@@ -147,6 +147,7 @@ test("clears the remembered courses on request", async ({ extension, moodle }) =
   await options.getByRole("button", { name: "Clear stored course data" }).click()
   await expect(options.locator("#clear-button")).toBeDisabled()
   await expect(options.locator("#clear-button")).toHaveText("Cleared")
+  await expect(options.locator("#save-status")).toHaveText("Course data cleared")
   await expect.poll(async () => (await extension.storage()).courseData).toEqual({})
   await options.close()
 

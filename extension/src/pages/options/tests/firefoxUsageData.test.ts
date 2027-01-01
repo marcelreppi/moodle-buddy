@@ -4,12 +4,10 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { USAGE_DATA_CHOICE, UsageDataChoice } from "@shared/firefoxDataConsent"
 import { sendEvent } from "../../../background-scripts/tracker"
 import { FIREFOX_CHOICE_INPUT_NAME, showFirefoxUsageData } from "../firefoxUsageData"
-import { resetSaveStatusTimer } from "../saveStatus"
 
 const originalChrome = chrome
 
 afterEach(() => {
-  resetSaveStatusTimer()
   vi.unstubAllGlobals()
   vi.stubGlobal("chrome", originalChrome)
   vi.mocked(sendEvent).mockReset()

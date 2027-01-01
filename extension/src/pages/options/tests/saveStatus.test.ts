@@ -1,6 +1,6 @@
 import { parseHTML } from "linkedom"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { resetSaveStatusTimer, showSaveStatus } from "../saveStatus"
+import { showSaveStatus } from "../saveStatus"
 
 const SAVE_STATUS_DISPLAY_MILLIS = 2000
 
@@ -14,7 +14,7 @@ describe("showSaveStatus", () => {
   })
 
   afterEach(() => {
-    resetSaveStatusTimer()
+    vi.clearAllTimers()
     vi.useRealTimers()
     vi.unstubAllGlobals()
   })
@@ -30,6 +30,16 @@ describe("showSaveStatus", () => {
     expect(status.textContent).toBe("Saved")
 
     vi.advanceTimersByTime(1)
+    expect(status.textContent).toBe("")
+  })
+
+  it("announces a custom status message and clears it after the display timeout", () => {
+    const status = document.querySelector<HTMLElement>("#save-status")!
+
+    showSaveStatus("Course data cleared")
+    expect(status.textContent).toBe("Course data cleared")
+
+    vi.advanceTimersByTime(SAVE_STATUS_DISPLAY_MILLIS)
     expect(status.textContent).toBe("")
   })
 
