@@ -138,6 +138,13 @@ interface RunningDownload {
   name: string
 }
 
+interface PendingDownload {
+  href: string
+  filePath: string
+  name: string
+  resource: FileResource | FolderResource
+}
+
 const HTTP_REASON_PREFIX = "HTTP "
 const HTTP_STATUS = {
   UNAUTHORIZED: 401,
@@ -176,7 +183,6 @@ function getDisplayName(fileName: string, resource: Resource): string {
 }
 
 const LAST_MODIFIED_HEADER = "last-modified"
-const START_RETRY_INTERVAL_MS = 1000
 const SECTION_INDEX_WIDTH = 2
 const RELOAD_UPDATED_FILE: RequestInit = { cache: "reload" }
 
@@ -273,13 +279,14 @@ export class Downloader {
   private interruptReasons: Record<string, number>
   // The running downloads of the browser, each with the address it was started with
   private inProgress: Map<number, RunningDownload>
+  private readonly pendingDownloads: PendingDownload[] = []
+  private startingCount: number
   private finished: Resource[]
   private readonly remainingInFolder = new Map<Resource, number>()
   // Moodle answered a request for a file with its login page
   private loginRequired: boolean
 
   private prepLimit: LimitFunction
-  private downloadLimit: LimitFunction
 
   constructor(private readonly request: DownloadRequest) {
     this.id = request.id
@@ -296,17 +303,18 @@ export class Downloader {
     this.interruptCount = 0
     this.interruptReasons = {}
     this.inProgress = new Map()
+    this.startingCount = 0
     this.finished = []
     this.loginRequired = false
 
     this.prepLimit = pLimit(this.options.maxConcurrentDownloads)
-    this.downloadLimit = pLimit(this.options.maxConcurrentDownloads)
 
     this.start()
   }
 
   async cancel() {
     this.isCancelled = true
+    this.pendingDownloads.length = 0
 
     for (const id of this.inProgress.keys()) {
       await this.cancelBrowserDownload(id)
@@ -349,20 +357,24 @@ export class Downloader {
     const details = await this.getDownloadDetails(id)
     // Not earlier, or cancelling in the meantime would write the file off as never started
     this.inProgress.delete(id)
-    const wrongContent = getWrongContentReason(file.url, details)
-    if (wrongContent !== undefined) {
-      await this.onWrongContent(id, file, wrongContent)
-      return
-    }
+    try {
+      const wrongContent = getWrongContentReason(file.url, details)
+      if (wrongContent !== undefined) {
+        await this.onWrongContent(id, file, wrongContent)
+        return
+      }
 
-    this.byteCount += details.fileSize ?? 0
-    this.finished.push(file.resource)
-    const remaining = this.remainingInFolder.get(file.resource)
-    if (remaining !== undefined) {
-      this.remainingInFolder.set(file.resource, remaining - 1)
-    }
+      this.byteCount += details.fileSize ?? 0
+      this.finished.push(file.resource)
+      const remaining = this.remainingInFolder.get(file.resource)
+      if (remaining !== undefined) {
+        this.remainingInFolder.set(file.resource, remaining - 1)
+      }
 
-    await this.onUpdate()
+      await this.onUpdate()
+    } finally {
+      this.startNextDownloads()
+    }
   }
 
   // Without the details a download counts as the file that was asked for
@@ -410,11 +422,15 @@ export class Downloader {
     this.fileCount--
     this.inProgress.delete(id)
 
-    if (this.isCancelled) {
-      await this.onUpdate()
-      return
+    try {
+      if (this.isCancelled) {
+        await this.onUpdate()
+        return
+      }
+      await this.onUpdate({ name: file.name, reason: getInterruptionFailureReason(reason) })
+    } finally {
+      this.startNextDownloads()
     }
-    await this.onUpdate({ name: file.name, reason: getInterruptionFailureReason(reason) })
   }
 
   private async onError(failure: DownloadFailure) {
@@ -509,12 +525,6 @@ export class Downloader {
   private async removeFiles(n: number) {
     this.removeCount += n
     this.fileCount -= n
-
-    await this.onUpdate()
-  }
-
-  private async onDownloadStart(id: number, file: RunningDownload) {
-    this.inProgress.set(id, file)
 
     await this.onUpdate()
   }
@@ -621,32 +631,52 @@ export class Downloader {
       return
     }
 
-    const startDownload = async () => {
-      if (this.isCancelled) {
+    this.pendingDownloads.push({ href, filePath, name, resource })
+    this.startNextDownloads()
+  }
+
+  private hasFreeDownloadSlot(): boolean {
+    const activeDownloads = this.inProgress.size + this.startingCount
+    return activeDownloads < this.options.maxConcurrentDownloads
+  }
+
+  private startNextDownloads() {
+    while (!this.isCancelled && this.hasFreeDownloadSlot()) {
+      const next = this.pendingDownloads.shift()
+      if (next === undefined) {
         return
       }
+      this.startingCount++
+      void this.startQueuedDownload(next)
+    }
+  }
 
-      if (this.inProgress.size < this.options.maxConcurrentDownloads) {
-        try {
-          const id = await this.startBrowserDownload(href, filePath)
-          if (this.isCancelled) {
-            // The browser waited for the answer of the server when the student cancelled
-            await this.cancelBrowserDownload(id)
-            return
-          }
-          logger.debug(`Started download with id ${id} ${filePath}`)
-          await this.onDownloadStart(id, { url: href, name, resource })
-        } catch (err) {
-          await this.onFailure(err, href, name, filePath)
-        }
-      } else {
-        setTimeout(() => {
-          this.downloadLimit(startDownload)
-        }, START_RETRY_INTERVAL_MS)
+  private async startQueuedDownload(pending: PendingDownload) {
+    const { href, filePath, name, resource } = pending
+    let id: number
+    try {
+      id = await this.startBrowserDownload(href, filePath)
+    } catch (err) {
+      this.startingCount--
+      try {
+        await this.onFailure(err, href, name, filePath)
+      } finally {
+        this.startNextDownloads()
       }
+      return
     }
 
-    this.downloadLimit(startDownload)
+    if (this.isCancelled) {
+      this.startingCount--
+      // The browser waited for the answer of the server when the student cancelled
+      await this.cancelBrowserDownload(id)
+      return
+    }
+
+    logger.debug(`Started download with id ${id} ${filePath}`)
+    this.inProgress.set(id, { url: href, name, resource })
+    this.startingCount--
+    await this.onUpdate()
   }
 
   // Hands the download to the browser. A file path that the browser refuses is replaced once
