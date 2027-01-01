@@ -281,6 +281,7 @@ export class Downloader {
   private inProgress: Map<number, RunningDownload>
   private readonly pendingDownloads: PendingDownload[] = []
   private startingCount: number
+  private pendingDiscards: number
   private finished: Resource[]
   private readonly remainingInFolder = new Map<Resource, number>()
   // Moodle answered a request for a file with its login page
@@ -304,6 +305,7 @@ export class Downloader {
     this.interruptReasons = {}
     this.inProgress = new Map()
     this.startingCount = 0
+    this.pendingDiscards = 0
     this.finished = []
     this.loginRequired = false
 
@@ -346,7 +348,7 @@ export class Downloader {
   }
 
   isDone() {
-    return this.finished.length === this.fileCount
+    return this.finished.length === this.fileCount && this.pendingDiscards === 0
   }
 
   async onCompleted(id: number) {
@@ -392,17 +394,23 @@ export class Downloader {
       name: file.name,
       reason: getResolutionFailureReason(reason),
     }
-    // Account for the failure and drain the queue before async cleanup so cancelling or queued
-    // downloads neither double-count this file nor wait on file removal.
+    // Account for the failure, drain the queue, and publish the failure before async cleanup so
+    // queued downloads start immediately and failure details always arrive before completion.
     this.recordFailure(failure.reason)
+    this.pendingDiscards++
     this.startNextDownloads()
 
     const errorMessage = `Got a web page instead of the file: ${reason}`
     logger.error(errorMessage)
     sendLog({ ...this.request.diagnostics, errorMessage, url: file.url })
 
-    await this.discard(id)
     await this.onUpdate(failure)
+    try {
+      await this.discard(id)
+    } finally {
+      this.pendingDiscards--
+    }
+    await this.onUpdate()
   }
 
   // Deletes what the browser saved for a download and takes it out of the download list

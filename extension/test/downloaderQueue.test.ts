@@ -171,7 +171,7 @@ describe("Downloader event-driven queue", () => {
     expect(lastProgress()).toMatchObject({ isDone: true, completed: 2, total: 2, errors: 1 })
   })
 
-  it("starts the next queued file immediately while wrong-content cleanup is still pending", async () => {
+  it("publishes failure details before completion when the next file finishes during deferred cleanup", async () => {
     vi.useFakeTimers()
     const removeFile = createDeferred<void>()
     vi.mocked(chrome.downloads.removeFile).mockImplementationOnce(() => removeFile.promise)
@@ -197,12 +197,24 @@ describe("Downloader event-driven queue", () => {
     expect(downloadedFileNames()).toEqual(["Physics/file-1.pdf", "Physics/file-2.pdf"])
     expect(vi.getTimerCount()).toBe(0)
 
-    removeFile.resolve()
-    await wrongContentCompletion
     await downloader.onCompleted(SECOND_DOWNLOAD_ID)
     await flushMicrotasks()
 
+    expect(downloader.isDone()).toBe(false)
+
+    removeFile.resolve()
+    await wrongContentCompletion
+    await flushMicrotasks()
+
     expect(downloader.isDone()).toBe(true)
+    const progressMessages = vi
+      .mocked(chrome.runtime.sendMessage)
+      .mock.calls.map(([message]) => message as { isDone?: boolean; failure?: unknown })
+      .filter((message) => "isDone" in message)
+    const failureIndex = progressMessages.findIndex((message) => message.failure !== undefined)
+    const doneIndex = progressMessages.findIndex((message) => message.isDone === true)
+    expect(failureIndex).toBeGreaterThanOrEqual(0)
+    expect(doneIndex).toBeGreaterThan(failureIndex)
     expect(lastProgress()).toMatchObject({ isDone: true, completed: 1, total: 1, errors: 1 })
   })
 
@@ -226,8 +238,7 @@ describe("Downloader event-driven queue", () => {
     await flushMicrotasks()
 
     await downloader.cancel()
-    expect(downloader.isDone()).toBe(true)
-    expect(lastProgress()).toMatchObject({ isDone: true, completed: 0, total: 0, errors: 1 })
+    expect(lastProgress()).toMatchObject({ isDone: false, completed: 0, total: 0, errors: 1 })
 
     removeFile.resolve()
     await wrongContentCompletion
