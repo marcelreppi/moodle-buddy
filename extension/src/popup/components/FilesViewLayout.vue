@@ -419,7 +419,7 @@ chrome.runtime.onMessage.addListener(async (message: Message, sender) => {
 
 function onDownloadProgress(progress: DownloadProgressMessage) {
   // Messages of a download that was cancelled here still arrive for a moment
-  if (!downloadInProgress.value) {
+  if (!downloadInProgress.value || progress.isCancelled) {
     return
   }
   const isDownloadOfOtherCourse = progress.courseLink !== props.courseLink

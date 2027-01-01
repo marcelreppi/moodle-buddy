@@ -25,7 +25,7 @@
       <button
         class="btn btn-xs btn-primary w-1/2 mt-3"
         @click="onDownloadAll"
-        :disabled="downloadAllInProgress"
+        :disabled="disableDownloadAll"
       >
         Download all
       </button>
@@ -34,7 +34,7 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, ref } from "vue"
+import { computed, reactive, ref } from "vue"
 import { getCourseDownloadId, sendEvent } from "@shared/helpers"
 import {
   DashboardCourseData,
@@ -65,14 +65,21 @@ const downloadAllInProgress = ref(false)
 const coursesRequiringLogin = reactive(new Set<string>())
 const failuresByCourseLink = ref<Record<string, DownloadFailure[]>>({})
 let downloadState = reactive<Record<string, DownloadProgressMessage | undefined>>({})
-let nextDownloadRequest = 0
-const activeRequestIds = new Map<string, string>()
+const activeRequestIds = reactive(new Map<string, string>())
 const ignoredRequestIds = new Set<string>()
 const clearStateTimeouts = new Map<string, ReturnType<typeof setTimeout>>()
 
-function createDownloadRequestId(courseLink: string): string {
-  nextDownloadRequest += 1
-  return `${courseLink}#${nextDownloadRequest}`
+const hasActiveCourseDownload = computed(
+  () =>
+    activeRequestIds.size > 0 ||
+    Object.values(downloadState).some((state) => state !== undefined && !state.isDone)
+)
+const disableDownloadAll = computed(
+  () => downloadAllInProgress.value || hasActiveCourseDownload.value
+)
+
+function createDownloadRequestId(): string {
+  return crypto.randomUUID()
 }
 
 function clearScheduledStateReset(courseLink: string) {
@@ -91,7 +98,7 @@ function onCourseDownloadStart({
   courseLink: string
 }) {
   clearScheduledStateReset(courseLink)
-  const requestId = createDownloadRequestId(courseLink)
+  const requestId = createDownloadRequestId()
   activeRequestIds.set(courseLink, requestId)
   sendToActiveTab({
     command,
@@ -165,6 +172,10 @@ function isDownloadDone(course: DashboardCourseData) {
 }
 
 async function onDownloadAll() {
+  if (disableDownloadAll.value) {
+    return
+  }
+
   if (!activeTab.value?.id) {
     logger.debug("Failed to get active tab id")
     return
@@ -195,7 +206,7 @@ function resetDownloadState(coursesToDownload: DashboardCourseData[]) {
     Object.assign(downloadState, { [key]: undefined })
   })
   coursesToDownload.forEach((course) => {
-    const requestId = createDownloadRequestId(course.link)
+    const requestId = createDownloadRequestId()
     activeRequestIds.set(course.link, requestId)
     const initialDownloadState: DownloadProgressMessage = {
       command: COMMANDS.DOWNLOAD_PROGRESS,
@@ -274,12 +285,14 @@ chrome.runtime.onMessage.addListener(async (message: Message, sender) => {
 
     if (downloadProgressMessage.isDone) {
       const completedRequestId = downloadProgressMessage.requestId
+      if (
+        completedRequestId !== undefined &&
+        activeRequestIds.get(courseLink) === completedRequestId
+      ) {
+        activeRequestIds.delete(courseLink)
+      }
       const timeout = setTimeout(() => {
         clearStateTimeouts.delete(courseLink)
-        const isSameAttempt = activeRequestIds.get(courseLink) === completedRequestId
-        if (isSameAttempt) {
-          activeRequestIds.delete(courseLink)
-        }
         Object.assign(downloadState, {
           [courseLink]: undefined,
         })

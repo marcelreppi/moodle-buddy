@@ -1056,14 +1056,11 @@ chrome.downloads.onChanged.addListener(async (downloadDelta) => {
   if (state === undefined) return
 
   const downloader = getAllDownloaders().find((d) => d.isDownloading(id))
-  if (downloader) {
-    logger.debug(`Found downloader with id ${downloader.id}`)
-  }
-
   if (!downloader) {
     // Some other download of the browser, which must not affect the running downloads
     return
   }
+  logger.debug(`Found downloader with id ${downloader.id}`)
   keepAliveDuringDownloads(hasDownloaders, isOwnDownload)
 
   if (state.current === "interrupted") {

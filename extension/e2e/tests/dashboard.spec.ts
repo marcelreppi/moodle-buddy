@@ -367,18 +367,21 @@ test("downloads all courses cleanly after cancelling an individual course downlo
     const statisticsCard = popup.courseCard("Statistics Basics")
     await statisticsCard.getByRole("button").first().click()
     const cancelButton = statisticsCard.getByRole("button", { name: "Cancel" })
+    const downloadAllButton = popup.page.getByRole("button", { name: "Download all" })
     await expect(cancelButton).toBeVisible()
+    await expect(downloadAllButton).toBeDisabled()
     await expect.poll(() => moodle.requestsTo(FORMULA_SHEET)).toHaveLength(1)
 
     await cancelButton.click()
     await expect(cancelButton).toBeHidden()
+    await expect(downloadAllButton).toBeEnabled()
 
     moodle.override(FORMULA_SHEET, { body: "ready", contentType: "application/pdf" })
     moodle.override(DATASET_DESCRIPTION, {
       body: "ready",
       contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     })
-    await popup.page.getByRole("button", { name: "Download all" }).click()
+    await downloadAllButton.click()
     releaseFile()
 
     await expect(statisticsCard.getByRole("button", { name: "Cancel" })).toBeHidden()
@@ -387,7 +390,7 @@ test("downloads all courses cleanly after cancelling an individual course downlo
       "Statistics Basics/Dataset description.xlsx",
       "Statistics Basics/Formula sheet.pdf",
     ])
-    await expect(popup.page.getByRole("button", { name: "Download all" })).toBeEnabled()
+    await expect(downloadAllButton).toBeEnabled()
   } finally {
     releaseFile()
   }
