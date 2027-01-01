@@ -2,11 +2,22 @@
   <div class="flex flex-col items-center pt-1">
     <div class="flex items-start w-full border-b border-gray-300">
       <input
+        ref="searchInputElement"
         v-model="searchInput"
         class="flex-1 min-w-0 px-2 pb-1.5 text-sm"
         type="text"
         placeholder="Search by name, or type:pdf"
       />
+      <button
+        v-if="hasSearchInput"
+        class="mr-1 text-gray-400 hover:text-gray-600 hover:cursor-pointer"
+        type="button"
+        title="Clear search"
+        aria-label="Clear search"
+        @click="clearSearch"
+      >
+        <XMarkIcon class="size-4 mt-0.5" />
+      </button>
       <button
         class="text-gray-400 hover:text-gray-600 hover:cursor-pointer"
         type="button"
@@ -18,10 +29,11 @@
       </button>
     </div>
     <div
+      v-if="hasFilteredResources"
       class="flex flex-col w-full pr-3.5 mt-1 text-sm max-h-56 overflow-y-scroll scrollbar"
       @mousedown="isMousePressedInList = true"
     >
-      <label v-if="filteredResources.length > 0" class="category">
+      <label class="category">
         <span>All</span>
         <div>
           <input
@@ -66,20 +78,43 @@
         </label>
       </div>
     </div>
+    <div v-else-if="showEmptyState" class="flex flex-col items-center w-full py-6 px-2 text-center">
+      <p class="text-sm text-gray-600">{{ emptyState.message }}</p>
+      <p v-if="emptyState.hint" class="mt-1 text-xs text-gray-500">{{ emptyState.hint }}</p>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from "vue"
 import type { Resource } from "types"
-import { getResourceMatcher } from "@shared/resourceSearch"
+import { getResourceMatcher, hasUnknownFileTypeTerm } from "@shared/resourceSearch"
 import { getVisibleResourceGroups } from "../resourceGroups"
 import ResourceTypeIcon from "./ResourceTypeIcon.vue"
 import useNavigation from "../composables/useNavigation"
 import { onlyNewResources } from "../state"
-import { ArrowTopRightOnSquareIcon, QuestionMarkCircleIcon } from "@heroicons/vue/24/outline"
+import {
+  ArrowTopRightOnSquareIcon,
+  QuestionMarkCircleIcon,
+  XMarkIcon,
+} from "@heroicons/vue/24/outline"
+
+interface EmptyStateCopy {
+  message: string
+  hint?: string
+}
 
 const PRIMARY_MOUSE_BUTTON = 1
+const EMPTY_SEARCH_STATE: EmptyStateCopy = {
+  message: "No matching files",
+}
+const EMPTY_NEW_RESOURCES_SEARCH_STATE: EmptyStateCopy = {
+  message: "No new or updated files match this search",
+}
+const UNKNOWN_TYPE_SEARCH_STATE: EmptyStateCopy = {
+  message: "No files match this search.",
+  hint: "Unknown file type — click ? to see supported types.",
+}
 
 const props = defineProps<{ resources: Resource[] }>()
 
@@ -87,7 +122,10 @@ const { openURL, openSearchHelpPage } = useNavigation()
 
 const isMousePressedInList = ref(false)
 const searchInput = ref("")
+const searchInputElement = ref<HTMLInputElement | null>(null)
+const hasSearchInput = computed(() => searchInput.value !== "")
 const matchesSearch = computed(() => getResourceMatcher(searchInput.value))
+const hasUnknownTypeSearch = computed(() => hasUnknownFileTypeTerm(searchInput.value))
 
 const filteredResources = computed(() =>
   props.resources.filter((resource) => {
@@ -97,7 +135,24 @@ const filteredResources = computed(() =>
   })
 )
 
+const hasFilteredResources = computed(() => filteredResources.value.length > 0)
+const showEmptyState = computed(() => props.resources.length > 0 && !hasFilteredResources.value)
+const emptyState = computed<EmptyStateCopy>(() => {
+  if (hasUnknownTypeSearch.value) {
+    return UNKNOWN_TYPE_SEARCH_STATE
+  }
+  if (onlyNewResources.value) {
+    return EMPTY_NEW_RESOURCES_SEARCH_STATE
+  }
+  return EMPTY_SEARCH_STATE
+})
+
 const visibleGroups = computed(() => getVisibleResourceGroups(filteredResources.value))
+
+function clearSearch() {
+  searchInput.value = ""
+  searchInputElement.value?.focus()
+}
 
 function areAllSelected(resources: Resource[]): boolean {
   return resources.every((resource) => resource.selected)

@@ -88,6 +88,10 @@ export class PopupPage {
     return this.page.getByPlaceholder("Search by name, or type:pdf")
   }
 
+  get clearSearchButton(): Locator {
+    return this.page.getByRole("button", { name: "Clear search" })
+  }
+
   async openDetailedSelection(): Promise<void> {
     await this.page.getByText("Detailed", { exact: true }).click()
     await expect(this.searchField).toBeVisible()

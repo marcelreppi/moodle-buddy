@@ -254,6 +254,37 @@ test.describe("course page", () => {
     await expect.poll(namesOfListedFiles).toEqual([])
   })
 
+  test("shows an empty state and clears the search in detailed selection", async ({
+    extension,
+  }) => {
+    const page = await extension.openMoodlePage(MARINE_BIOLOGY_COURSE)
+    const popup = await extension.openPopup(page)
+    await popup.waitForScan()
+    await popup.openDetailedSelection()
+
+    await expect(popup.clearSearchButton).toBeHidden()
+
+    await popup.searchField.fill("nonexistent")
+    await expect(popup.clearSearchButton).toBeVisible()
+    await expect(popup.page.getByText("No matching files")).toBeVisible()
+    await expect(
+      popup.page.getByText("Unknown file type — click ? to see supported types.")
+    ).toBeHidden()
+
+    await popup.searchField.fill("type:xyz")
+    await expect(popup.page.getByText("No files match this search.")).toBeVisible()
+    await expect(
+      popup.page.getByText("Unknown file type — click ? to see supported types.")
+    ).toBeVisible()
+
+    await popup.clearSearchButton.click()
+    await expect(popup.searchField).toHaveValue("")
+    await expect(popup.clearSearchButton).toBeHidden()
+    await expect(popup.page.getByText("No files match this search.")).toBeHidden()
+    expect(await popup.listedFiles()).toHaveLength(7)
+    expect(await popup.listedFolders()).toHaveLength(1)
+  })
+
   test("explains the search by type on the guide page", async ({ extension }) => {
     const page = await extension.openMoodlePage(MARINE_BIOLOGY_COURSE)
     const popup = await extension.openPopup(page)

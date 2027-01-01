@@ -49,6 +49,12 @@ function getNameSearch(searchText: string): string {
   return hasTypeFilter ? textWithoutTypeFilters.trim() : searchText
 }
 
+export function hasUnknownFileTypeTerm(searchText: string): boolean {
+  return getTypedSearchTerms(searchText).some(
+    (typedTerm) => !FILE_TYPE_BY_SEARCH_TERM.has(typedTerm)
+  )
+}
+
 /**
  * Text without the prefix "type:" is a case-insensitive regular expression for the name. Text that
  * is not a valid expression, such as a single "(", is searched in the name as it is.
