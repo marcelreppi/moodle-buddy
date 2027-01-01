@@ -283,6 +283,44 @@ test("downloads a single course from its card", async ({ extension }) => {
   ])
 })
 
+test("cancels an individual course download from its dashboard card", async ({
+  extension,
+  moodle,
+}) => {
+  let releaseFile!: () => void
+  const waitForFile = new Promise<void>((resolve) => {
+    releaseFile = resolve
+  })
+  const slowFile = "/pluginfile.php/6021/mod_resource/content/1/formula-sheet.pdf"
+  const secondFile = "/pluginfile.php/6022/mod_resource/content/1/dataset-description.xlsx"
+  moodle.override(slowFile, { waitFor: waitForFile, body: "late", contentType: "application/pdf" })
+  moodle.override(secondFile, {
+    waitFor: waitForFile,
+    body: "late",
+    contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  })
+
+  const page = await extension.openMoodlePage(DASHBOARD)
+  const popup = await extension.openPopup(page)
+  await popup.waitForCourses()
+
+  const statisticsCard = popup.courseCard("Statistics Basics")
+  await statisticsCard.getByRole("button").first().click()
+
+  const cancelButton = statisticsCard.getByRole("button", { name: "Cancel" })
+  await expect(cancelButton).toBeVisible()
+  await expect.poll(() => moodle.requestsTo(slowFile)).toHaveLength(1)
+
+  await cancelButton.click()
+  await expect(cancelButton).toBeHidden()
+  await expect
+    .poll(async () => (await extension.messages("DOWNLOAD_PROGRESS")).at(-1)?.isDone)
+    .toBe(true)
+  releaseFile()
+
+  expect(extension.downloadedFiles()).toEqual([])
+})
+
 test("respects the maximum number of courses to scan", async ({ extension, moodle }) => {
   await extension.setOptions({ maxCoursesOnDashboardPage: 2 })
   const page = await extension.openMoodlePage(DASHBOARD)

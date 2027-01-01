@@ -35,8 +35,9 @@
       v-if="isDownloadInProgress"
       ref="progressBar"
       action="download"
-      :cancelable="false"
+      :cancelable="canCancelDownload"
       :is-pending="downloadState?.isPending"
+      :on-cancel="onCancelDownload"
     ></progress-bar>
 
     <div v-else-if="hasUpdates">
@@ -107,6 +108,7 @@
 import { computed, onMounted, ref, watch } from "vue"
 import { useTippy } from "vue-tippy"
 import {
+  CancelDownloadMessage,
   DashboardCourseData,
   DashboardDownloadCourseMessage,
   DownloadProgressMessage,
@@ -132,15 +134,21 @@ useTippy(markAsSeenButton, { content: "Mark as seen" })
 const openCourseButton = ref()
 useTippy(openCourseButton, { content: "Open course" })
 
-const props = defineProps<{
-  course: DashboardCourseData
-  downloadState?: DownloadProgressMessage
-  failures: DownloadFailure[]
-  loginRequired: boolean
-}>()
+const props = withDefaults(
+  defineProps<{
+    course: DashboardCourseData
+    downloadState?: DownloadProgressMessage
+    failures: DownloadFailure[]
+    loginRequired: boolean
+    cancelable?: boolean
+  }>(),
+  { cancelable: true }
+)
 
 const emit = defineEmits<{
   (e: "mark-as-seen"): void
+  (e: "start-download", courseLink: string): void
+  (e: "cancel-download", courseLink: string): void
 }>()
 
 const showDetails = ref(false)
@@ -185,6 +193,7 @@ const hasUpdates = computed(() => allNewNodes.value.length > 0)
 
 const progressBar = ref<InstanceType<typeof ProgressBar> | null>(null)
 const isDownloadInProgress = computed(() => !!props.downloadState)
+const canCancelDownload = computed(() => props.cancelable && !props.downloadState?.isPending)
 watch(
   () => props.downloadState,
   () => {
@@ -216,6 +225,7 @@ function onDownloadCourse() {
   sendEvent("dashboard-download-course-full", true, {
     numberOfFiles: props.course.resources.length,
   })
+  emit("start-download", props.course.link)
   sendToActiveTab({
     command: COMMANDS.DASHBOARD_DOWNLOAD_COURSE,
     link: props.course.link,
@@ -226,10 +236,20 @@ const onDownloadNewClick = (e: Event) => {
   sendEvent("download-dashboard-page", true, { numberOfFiles: downloadCount.value })
   const target = e.target as HTMLButtonElement
   target.disabled = true
+  emit("start-download", props.course.link)
   sendToActiveTab({
     command: COMMANDS.DASHBOARD_DOWNLOAD_NEW,
     link: props.course.link,
   } satisfies DashboardDownloadCourseMessage)
+}
+
+function onCancelDownload() {
+  chrome.runtime.sendMessage({
+    command: COMMANDS.CANCEL_DOWNLOAD,
+    courseLink: props.course.link,
+  } satisfies CancelDownloadMessage)
+  sendEvent(COMMANDS.CANCEL_DOWNLOAD, true)
+  emit("cancel-download", props.course.link)
 }
 
 const onMarkAsSeenClick = () => {
