@@ -33,6 +33,7 @@
 
     <progress-bar
       v-if="isDownloadInProgress"
+      :key="downloadBarKey"
       ref="progressBar"
       action="download"
       :cancelable="canCancelDownload"
@@ -196,18 +197,25 @@ const hasUpdates = computed(() => allNewNodes.value.length > 0)
 
 const progressBar = ref<InstanceType<typeof ProgressBar> | null>(null)
 const isDownloadInProgress = computed(() => !!props.downloadState)
+const downloadBarKey = computed(
+  () => `${props.downloadState?.id ?? ""}:${props.downloadState?.requestId ?? ""}`
+)
 const canCancelDownload = computed(
   () => props.cancelable && !props.downloadState?.isPending && !props.downloadState?.isDone
 )
 
 function syncProgressBar() {
-  if (props.downloadState && progressBar.value) {
-    progressBar.value.setProgress(
-      props.downloadState.total,
-      props.downloadState.completed,
-      props.downloadState.errors
-    )
+  if (!props.downloadState || props.downloadState.isPending || !progressBar.value) {
+    return
   }
+  if (!props.downloadState.isDone) {
+    progressBar.value.resetProgress()
+  }
+  progressBar.value.setProgress(
+    props.downloadState.total,
+    props.downloadState.completed,
+    props.downloadState.errors
+  )
 }
 
 watch([() => props.downloadState, progressBar], syncProgressBar)
