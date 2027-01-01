@@ -29,6 +29,7 @@ const NEXT_VERSION = "99.0.0"
 const EXPECTED_NO_UPDATE_COURSE_COUNT = 2
 const EXPECTED_CONSENT_CALL_COUNT = 1
 const EXPECTED_DOWNLOAD_TOTAL_AFTER_COURSE = 16
+const BACKEND_OBSERVATION_WINDOW_MS = 1_000
 
 const SEND_USAGE_DATA_BUTTON = "Send usage data"
 const DO_NOT_SEND_BUTTON = "Do not send"
@@ -54,8 +55,8 @@ const EXPECTED_SECTION_DOWNLOADS = [
   "Marine Biology 101/03_Week 2 Coral reefs/reef-dive.mp4",
 ]
 
-function countOccurrences(text: string, needle: string): number {
-  return text.split(needle).length - 1
+function wait(durationMs: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, durationMs))
 }
 
 const test = base.extend({
@@ -95,18 +96,21 @@ test("keeps settings, seen state, and sends allow-tracking only after consent", 
 
   const dashboardPopup = await extension.openPopupOn(DASHBOARD)
   await expect.poll(() => dashboardPopup.text()).toContain(DASHBOARD_READY_TEXT)
-  const dashboardText = await dashboardPopup.text()
-  expect(dashboardText).toContain(STATISTICS_COURSE_NAME)
-  expect(dashboardText).toContain(NEW_RESOURCE_TEXT)
-  expect(countOccurrences(dashboardText, NO_NEW_UPDATES_TEXT)).toBe(EXPECTED_NO_UPDATE_COURSE_COUNT)
+  const courseCards = await dashboardPopup.courseCards()
+  const statisticsCard = courseCards.find((card) => card.name === STATISTICS_COURSE_NAME)
+  const otherCards = courseCards.filter((card) => card.name !== STATISTICS_COURSE_NAME)
+  expect(statisticsCard?.text).toContain(NEW_RESOURCE_TEXT)
+  expect(otherCards).toHaveLength(EXPECTED_NO_UPDATE_COURSE_COUNT)
+  for (const card of otherCards) {
+    expect(card.text).toContain(NO_NEW_UPDATES_TEXT)
+  }
   await expect.poll(() => extension.badgeText(DASHBOARD)).toBe(EXPECTED_BADGE_COUNT)
 
   expect(moodle.backendCalls).toEqual([])
 
-  const consentTab = await extension.findExtensionTab(CONSENT_PAGE_PATH)
-  expect(consentTab).toBeDefined()
-  await consentTab!.clickButton(SEND_USAGE_DATA_BUTTON)
-  await expect.poll(() => consentTab!.text()).toContain(CONSENT_SAVED_TEXT)
+  const consentTab = await extension.waitForConsentTab()
+  await consentTab.clickButton(SEND_USAGE_DATA_BUTTON)
+  await expect.poll(() => consentTab.text()).toContain(CONSENT_SAVED_TEXT)
 
   await expect.poll(() => moodle.trackedEvents()).toEqual([ALLOW_TRACKING_EVENT])
   expect(moodle.backendCalls).toHaveLength(EXPECTED_CONSENT_CALL_COUNT)
@@ -125,10 +129,9 @@ test("keeps backend calls empty when usage data is declined on update", async ({
 }) => {
   expect(moodle.backendCalls).toEqual([])
 
-  const consentTab = await extension.findExtensionTab(CONSENT_PAGE_PATH)
-  expect(consentTab).toBeDefined()
-  await consentTab!.clickButton(DO_NOT_SEND_BUTTON)
-  await expect.poll(() => consentTab!.text()).toContain(CONSENT_DECLINED_TEXT)
+  const consentTab = await extension.waitForConsentTab()
+  await consentTab.clickButton(DO_NOT_SEND_BUTTON)
+  await expect.poll(() => consentTab.text()).toContain(CONSENT_DECLINED_TEXT)
   await expect
     .poll(async () => (await extension.storage()).firefoxUsageDataChoice)
     .toBe(USAGE_DATA_CHOICE.NOTHING)
@@ -138,11 +141,15 @@ test("keeps backend calls empty when usage data is declined on update", async ({
   await coursePopup.clickButton(DOWNLOAD_BUTTON)
 
   await expect
+    .poll(async () => (await extension.downloadProgressMessages()).at(-1)?.isDone)
+    .toBe(true)
+  await expect
     .poll(() => listFiles(extension.downloadsDir))
     .toEqual([...EXPECTED_SECTION_DOWNLOADS].sort())
   await expect
     .poll(async () => (await extension.storage()).totalDownloadedFiles)
     .toBe(EXPECTED_DOWNLOAD_TOTAL_AFTER_COURSE)
 
+  await wait(BACKEND_OBSERVATION_WINDOW_MS)
   expect(moodle.backendCalls).toEqual([])
 })

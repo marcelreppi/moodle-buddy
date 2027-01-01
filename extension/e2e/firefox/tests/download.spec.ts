@@ -1,4 +1,3 @@
-import { COMMANDS } from "../../../src/shared/constants"
 import { DOWNLOAD_FAILURE_EXPLANATION } from "../../../src/shared/downloadFailure"
 import { listFiles } from "../../support/extension"
 import { MARINE_BIOLOGY_COURSE } from "../../support/moodleFixture"
@@ -64,17 +63,26 @@ test("discards wrong-content downloads and reports login-required and unknown-we
   await coursePopup.clickButton(DOWNLOAD_BUTTON)
 
   await expect
-    .poll(() => listFiles(extension.downloadsDir))
-    .toEqual([...EXPECTED_FILES_WITHOUT_FAILURES].sort())
+    .poll(async () =>
+      (await extension.downloadProgressMessages()).find((message) => message.isDone)
+    )
+    .toMatchObject({
+      isDone: true,
+      completed: EXPECTED_SUCCESSFUL_DOWNLOAD_COUNT,
+      errors: EXPECTED_FAILED_DOWNLOAD_COUNT,
+    })
+
+  expect(listFiles(extension.downloadsDir)).toEqual([...EXPECTED_FILES_WITHOUT_FAILURES].sort())
   await expect.poll(() => coursePopup.text()).toContain(LOGIN_REQUIRED_HEADING)
   await expect.poll(() => coursePopup.text()).toContain(FAILED_DOWNLOAD_SUMMARY)
 
   await coursePopup.clickSelector(FAILURE_SUMMARY_SELECTOR)
-  const popupText = await coursePopup.text()
-  expect(popupText).toContain(DOWNLOAD_FAILURE_EXPLANATION.LOGIN_REQUIRED)
-  expect(popupText).toContain(COURSE_SYLLABUS_NAME)
-  expect(popupText).toContain(DOWNLOAD_FAILURE_EXPLANATION.WEB_PAGE)
-  expect(popupText).toContain(FIELD_GUIDE_NAME)
+  await expect
+    .poll(() => coursePopup.downloadFailureGroups())
+    .toEqual({
+      [DOWNLOAD_FAILURE_EXPLANATION.LOGIN_REQUIRED]: [COURSE_SYLLABUS_NAME],
+      [DOWNLOAD_FAILURE_EXPLANATION.WEB_PAGE]: [FIELD_GUIDE_NAME],
+    })
 
   await expect
     .poll(() => moodle.backendCalls.find((call) => call.path === DOWNLOAD_BACKEND_PATH)?.payload)
@@ -118,7 +126,7 @@ test("cancels an in-progress download without saving the file", async ({ extensi
     await coursePopup.clickButton(CANCEL_BUTTON)
 
     await expect
-      .poll(async () => (await extension.messages(COMMANDS.DOWNLOAD_PROGRESS)).at(-1)?.isDone)
+      .poll(async () => (await extension.downloadProgressMessages()).at(-1)?.isDone)
       .toBe(true)
   } finally {
     releaseDownload()

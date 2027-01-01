@@ -3,7 +3,8 @@ import path from "node:path"
 
 import { test as base, expect } from "@playwright/test"
 
-import type { ExtensionStorage, Message } from "../../../src/types"
+import { COMMANDS } from "../../../src/shared/constants"
+import type { DownloadProgressMessage, ExtensionStorage, Message } from "../../../src/types"
 import { FakeMoodle } from "../../support/fakeMoodle"
 import { MOODLE_ORIGIN, loadSite } from "../../support/site"
 import { EXTENSION_ORIGIN, Firefox, type FirefoxTab } from "./firefox"
@@ -18,6 +19,17 @@ const POPUP_PAGE_PATH = "popup/index.html"
 const INSTALL_PAGE = "https://moodlebuddy.com/install"
 const MANIFEST_FILE_NAME = "manifest.json"
 const E2E_PING_COMMAND = "E2E_PING"
+const DOCUMENT_READY_STATE_COMPLETE = "complete"
+const CONSENT_QUESTION_SELECTOR = "#question"
+const CONSENT_CHOICE_BUTTON_SELECTOR = "[data-choice]"
+
+interface ControlWindow extends Window {
+  __mbMessages?: Message[]
+}
+
+function isDownloadProgressMessage(message: Message): message is DownloadProgressMessage {
+  return message.command === COMMANDS.DOWNLOAD_PROGRESS
+}
 
 export function writeManifestVersion(extensionDir: string, version: string): void {
   const manifestPath = path.join(extensionDir, MANIFEST_FILE_NAME)
@@ -28,9 +40,9 @@ export function writeManifestVersion(extensionDir: string, version: string): voi
 async function openControlPage(firefox: Firefox): Promise<FirefoxTab> {
   const controlPage = await firefox.openExtensionPage(CONTROL_PAGE_PATH)
   await controlPage.evaluate(() => {
-    const recordedMessages: unknown[] = []
-    ;(window as unknown as Record<string, unknown>).__mbMessages = recordedMessages
-    chrome.runtime.onMessage.addListener((message) => {
+    const recordedMessages: Message[] = []
+    ;(window as ControlWindow).__mbMessages = recordedMessages
+    chrome.runtime.onMessage.addListener((message: Message) => {
       recordedMessages.push(message)
     })
   })
@@ -63,14 +75,11 @@ export class FirefoxExtension {
     await this.controlPage.evaluate((name) => chrome.storage.local.remove(name), key)
   }
 
-  async messages(command?: Message["command"]): Promise<any[]> {
+  async downloadProgressMessages(): Promise<DownloadProgressMessage[]> {
     const recordedMessages = await this.controlPage.evaluate(
-      () => (window as unknown as Record<string, any[]>).__mbMessages ?? []
+      () => (window as ControlWindow).__mbMessages ?? []
     )
-    if (command === undefined) {
-      return recordedMessages
-    }
-    return recordedMessages.filter((message) => message.command === command)
+    return recordedMessages.filter(isDownloadProgressMessage)
   }
 
   async tabUrls(): Promise<string[]> {
@@ -127,7 +136,63 @@ export class FirefoxExtension {
   }
 
   async openConsentPage(): Promise<FirefoxTab> {
-    return this.firefox.openExtensionPage(CONSENT_PAGE_PATH)
+    const consentTab = await this.firefox.openExtensionPage(CONSENT_PAGE_PATH)
+    await this.waitForConsentPageReady(consentTab)
+    return consentTab
+  }
+
+  async waitForConsentTab(): Promise<FirefoxTab> {
+    let consentTab: FirefoxTab | undefined
+    await expect
+      .poll(
+        async () => {
+          consentTab = await this.findExtensionTab(CONSENT_PAGE_PATH)
+          return consentTab !== undefined
+        },
+        { message: "consent tab" }
+      )
+      .toBe(true)
+    await this.waitForConsentPageReady(consentTab!)
+    return consentTab!
+  }
+
+  private async waitForConsentPageReady(consentTab: FirefoxTab): Promise<void> {
+    const isConsentFormVisible = () =>
+      consentTab
+        .evaluate(
+          ({ readyStateComplete, questionSelector, choiceButtonSelector }) => {
+            if (document.readyState !== readyStateComplete) {
+              return false
+            }
+            const questionSection = document.querySelector<HTMLElement>(questionSelector)
+            if (questionSection === null || questionSection.hidden) {
+              return false
+            }
+            const choiceButtons = [
+              ...questionSection.querySelectorAll<HTMLButtonElement>(choiceButtonSelector),
+            ]
+            const hasVisibleChoices =
+              choiceButtons.length > 0 &&
+              choiceButtons.every((button) => {
+                const { width, height } = button.getBoundingClientRect()
+                return width > 0 && height > 0
+              })
+            return hasVisibleChoices
+          },
+          {
+            readyStateComplete: DOCUMENT_READY_STATE_COMPLETE,
+            questionSelector: CONSENT_QUESTION_SELECTOR,
+            choiceButtonSelector: CONSENT_CHOICE_BUTTON_SELECTOR,
+          }
+        )
+        .catch(() => false)
+    await expect.poll(isConsentFormVisible, { message: "consent form visible" }).toBe(true)
+
+    // consent.ts awaits chrome.permissions.getAll() inside init() before attaching click listeners
+    await consentTab.evaluate(async () => {
+      await chrome.permissions.getAll()
+      await new Promise((resolve) => setTimeout(resolve))
+    })
   }
 
   private async getTabId(url: string): Promise<number> {
