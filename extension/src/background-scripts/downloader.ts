@@ -587,6 +587,10 @@ export class Downloader {
     cancelledDownloaders.delete(this)
   }
 
+  sendCurrentProgress() {
+    this.sendProgress()
+  }
+
   private sendProgress(failure?: DownloadFailure) {
     // Files that the browser failed to save are failed files for the user.
     // Cancelling interrupts the running downloads on purpose.
@@ -1026,6 +1030,7 @@ async function onDownload(message: DownloadMessage, tabId?: number) {
 
   if (downloaders[id]) {
     logger.debug(`Download with id ${id} already exists`)
+    downloaders[id].sendCurrentProgress()
     return
   }
 

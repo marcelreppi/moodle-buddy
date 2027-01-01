@@ -473,4 +473,32 @@ describe("Downloader completion", () => {
       completed: 1,
     })
   })
+
+  it("rebroadcasts current progress when a duplicate download request arrives for an active course", async () => {
+    await sendDownloadMessage([pluginFile()], {
+      id: "duplicate-course",
+      requestId: "original-request",
+    })
+    await waitForDownloads(1)
+    await settle()
+
+    vi.mocked(chrome.runtime.sendMessage).mockClear()
+    await sendDownloadMessage([pluginFile()], {
+      id: "duplicate-course",
+      requestId: "reopened-popup-request",
+    })
+
+    expect(chromeDownloadMock).toHaveBeenCalledTimes(1)
+    expect(lastProgress()).toMatchObject({
+      id: "duplicate-course",
+      requestId: "original-request",
+      isDone: false,
+      isCancelled: false,
+      total: 1,
+      completed: 0,
+    })
+
+    await downloadChange(1, "complete")
+    await expectDone({ completed: 1, errors: 0 })
+  })
 })

@@ -69,11 +69,14 @@ const activeRequestIds = reactive(new Map<string, string>())
 const ignoredRequestIds = new Set<string>()
 const clearStateTimeouts = new Map<string, ReturnType<typeof setTimeout>>()
 
-const hasActiveCourseDownload = computed(
-  () =>
-    activeRequestIds.size > 0 ||
-    Object.values(downloadState).some((state) => state !== undefined && !state.isDone)
-)
+const hasActiveCourseDownload = computed(() => {
+  const displayedCourses = courses.value ?? []
+  return displayedCourses.some((course) => {
+    const state = downloadState[course.link]
+    const isRunningInCard = state !== undefined && !state.isDone
+    return activeRequestIds.has(course.link) || isRunningInCard
+  })
+})
 const disableDownloadAll = computed(
   () => downloadAllInProgress.value || hasActiveCourseDownload.value
 )
@@ -109,9 +112,13 @@ function onCourseDownloadStart({
 
 function onCourseDownloadCancel(courseLink: string) {
   clearScheduledStateReset(courseLink)
-  const currentRequestId = activeRequestIds.get(courseLink) ?? downloadState[courseLink]?.requestId
-  if (currentRequestId !== undefined) {
-    ignoredRequestIds.add(currentRequestId)
+  const activeRequestId = activeRequestIds.get(courseLink)
+  if (activeRequestId !== undefined) {
+    ignoredRequestIds.add(activeRequestId)
+  }
+  const currentStateRequestId = downloadState[courseLink]?.requestId
+  if (currentStateRequestId !== undefined) {
+    ignoredRequestIds.add(currentStateRequestId)
   }
   activeRequestIds.delete(courseLink)
   downloadState[courseLink] = undefined
@@ -122,10 +129,6 @@ function shouldIgnoreDownloadProgress(progress: DownloadProgressMessage): boolea
     return true
   }
   if (progress.requestId !== undefined && ignoredRequestIds.has(progress.requestId)) {
-    return true
-  }
-  const activeRequestId = activeRequestIds.get(progress.courseLink)
-  if (activeRequestId !== undefined && progress.requestId !== activeRequestId) {
     return true
   }
   return Boolean(downloadState[progress.courseLink]?.isPending)
@@ -284,13 +287,7 @@ chrome.runtime.onMessage.addListener(async (message: Message, sender) => {
     downloadState[courseLink] = downloadProgressMessage
 
     if (downloadProgressMessage.isDone) {
-      const completedRequestId = downloadProgressMessage.requestId
-      if (
-        completedRequestId !== undefined &&
-        activeRequestIds.get(courseLink) === completedRequestId
-      ) {
-        activeRequestIds.delete(courseLink)
-      }
+      activeRequestIds.delete(courseLink)
       const timeout = setTimeout(() => {
         clearStateTimeouts.delete(courseLink)
         Object.assign(downloadState, {
