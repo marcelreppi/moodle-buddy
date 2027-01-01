@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { COMMANDS } from "@shared/constants"
 import defaultExtensionOptions from "@shared/defaultExtensionOptions"
-import CoursePage from "../../models/CoursePage"
 import {
   CourseData,
   DashboardDownloadCourseMessage,
@@ -104,6 +103,7 @@ async function openDashboard(setup: {
   })
   vi.stubGlobal("fetch", fetchMock)
 
+  const { default: LoadedCoursePage } = await import("../../models/CoursePage")
   await import("../dashboardPage")
   // The scan waits two seconds for the dashboard to finish loading
   await vi.advanceTimersByTimeAsync(3000)
@@ -111,6 +111,7 @@ async function openDashboard(setup: {
   return {
     sent,
     fetchMock,
+    CoursePage: LoadedCoursePage,
     storedCourseData(link: string): CourseData {
       return (local.courseData as Record<string, CourseData>)[link]
     },
@@ -478,7 +479,7 @@ describe("dashboard scan", () => {
 
   it("marks a course as seen without rescanning or sending network requests", async () => {
     const dashboard = await openDashboardWithEveryKindOfUpdate()
-    const scanSpy = vi.spyOn(CoursePage.prototype, "scan")
+    const scanSpy = vi.spyOn(dashboard.CoursePage.prototype, "scan")
     dashboard.fetchMock.mockClear()
 
     const messages = await dashboard.send(markAsSeenMessage(courseLinks[0]))
@@ -514,11 +515,15 @@ describe("dashboard scan", () => {
     ])
 
     const reopenedCourses = scannedCourses(await dashboard.openPopup())
-    const firstCourse = reopenedCourses?.find((course) => course.link === courseLinks[0])
-    const remainingUpdates = [
-      ...(firstCourse?.resources ?? []),
-      ...(firstCourse?.activities ?? []),
-    ].filter((item) => item.isNew || item.isUpdated || item.isReappeared)
+    expect(reopenedCourses).toBeDefined()
+    const firstCourse = reopenedCourses!.find((course) => course.link === courseLinks[0])
+    expect(firstCourse).toBeDefined()
+    expect(firstCourse!.resources.map((resource) => resource.href)).toEqual(FILES_OF_COURSE)
+    expect(firstCourse!.activities.map((activity) => activity.href)).toEqual([NEW_ACTIVITY])
+
+    const remainingUpdates = [...firstCourse!.resources, ...firstCourse!.activities].filter(
+      (item) => item.isNew || item.isUpdated || item.isReappeared
+    )
     expect(remainingUpdates).toEqual([])
   })
 
@@ -540,7 +545,7 @@ describe("dashboard scan", () => {
         },
       },
     })
-    const scanSpy = vi.spyOn(CoursePage.prototype, "scan")
+    const scanSpy = vi.spyOn(dashboard.CoursePage.prototype, "scan")
     dashboard.fetchMock.mockClear()
 
     const messages = await dashboard.send(markAsSeenMessage(courseLinks[0]))
