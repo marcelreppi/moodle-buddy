@@ -13,8 +13,11 @@ updates:
       default-days: 7
     open-pull-requests-limit: 2
     ignore:
-      # ts-loader needs the JavaScript API that TypeScript 7 no longer has
+      # TypeScript 7 and ts-loader 10 belong together; staying on TypeScript 6 for now
       - dependency-name: typescript
+        update-types:
+          - version-update:semver-major
+      - dependency-name: ts-loader
         update-types:
           - version-update:semver-major
       # Tailwind 4 and daisyUI 5 belong together, need a restyle and drop older browsers
