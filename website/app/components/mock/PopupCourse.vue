@@ -33,7 +33,10 @@
       </div>
 
       <div v-if="view === 'detailed'" class="mb-detailed">
-        <div class="mb-search">{{ TYPE_SEARCH }}</div>
+        <div class="mb-search">
+          <span>{{ TYPE_SEARCH }}</span>
+          <MockPopupIcon name="help" class="mb-search-help" />
+        </div>
         <div class="mb-list">
           <div class="mb-row" data-category>
             <span>All</span>
@@ -47,7 +50,6 @@
             v-for="file in PDF_FILES"
             :key="file.name"
             class="mb-row"
-            data-file
             :data-hover="file.hover ? '' : undefined"
           >
             <MockPopupIcon name="pdf" class="mb-type-icon" />
