@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest"
 
 import { sendDownloadData, sendLog } from "../src/background-scripts/tracker"
 import { COMMANDS } from "../src/shared/constants"
-import type { Activity, Resource } from "../src/types"
+import type { Activity, DownloadProgressMessage, Resource } from "../src/types"
 import {
   COURSE_LINK,
   MOODLE,
@@ -417,5 +417,60 @@ describe("Downloader completion", () => {
     await downloadChange(1, "complete")
     await expectDone({ completed: 1, errors: 0 })
     expect(lastProgress()?.courseLink).toBe(COURSE_LINK)
+    await downloadChange(2, "interrupted", "USER_CANCELED")
+  })
+
+  it("allows an immediate retry while cancellation cleanup is still pending and tags cancelled progress", async () => {
+    let finishCancel!: () => void
+    vi.mocked(chrome.downloads.cancel).mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          finishCancel = resolve
+        })
+    )
+
+    await sendDownloadMessage([pluginFile()], {
+      id: "same-course",
+      requestId: `${COURSE_LINK}#1`,
+    })
+    await waitForDownloads(1)
+    await settle()
+
+    const cancelPromise = onMessage({ command: COMMANDS.CANCEL_DOWNLOAD, courseLink: COURSE_LINK })
+
+    // Retry immediately with the same download id while chrome.downloads.cancel is still pending
+    await sendDownloadMessage([pluginFile()], {
+      id: "same-course",
+      requestId: `${COURSE_LINK}#2`,
+    })
+    await waitForDownloads(2)
+    await settle()
+
+    // Both browser events and cancellation settle for the first attempt
+    await downloadChange(1, "interrupted", "USER_CANCELED")
+    finishCancel()
+    await cancelPromise
+
+    await downloadChange(2, "complete")
+
+    const progressMessages = vi
+      .mocked(chrome.runtime.sendMessage)
+      .mock.calls.map(([message]) => message as unknown as DownloadProgressMessage)
+      .filter((message) => message.command === COMMANDS.DOWNLOAD_PROGRESS)
+
+    const firstAttemptTerminal = progressMessages.filter(
+      (message) => message.requestId === `${COURSE_LINK}#1` && message.isDone
+    )
+    expect(firstAttemptTerminal.length).toBeGreaterThanOrEqual(1)
+    expect(firstAttemptTerminal.every((message) => message.isCancelled)).toBe(true)
+
+    const secondAttemptTerminal = progressMessages.filter(
+      (message) => message.requestId === `${COURSE_LINK}#2` && message.isDone
+    )
+    expect(secondAttemptTerminal).toHaveLength(1)
+    expect(secondAttemptTerminal[0]).toMatchObject({
+      isCancelled: false,
+      completed: 1,
+    })
   })
 })

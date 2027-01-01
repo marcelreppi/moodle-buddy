@@ -51,7 +51,8 @@ import { getOrigin, parseURL } from "@shared/url"
 import { COMMANDS } from "@shared/constants"
 import { parseSubfoldersFromFolderFileURL } from "@shared/folderPage"
 
-const downloaders: Record<number, Downloader> = {}
+const downloaders: Record<string, Downloader> = {}
+const cancelledDownloaders = new Set<Downloader>()
 
 const pluginFileURLRegex = /\/pluginfile\.php(\/|\?|$)/i
 // The archive of a folder is also a file that Moodle builds and sends itself
@@ -307,6 +308,10 @@ export class Downloader {
 
   async cancel() {
     this.isCancelled = true
+    if (downloaders[this.id] === this) {
+      delete downloaders[this.id]
+      cancelledDownloaders.add(this)
+    }
 
     for (const id of this.inProgress.keys()) {
       await this.cancelBrowserDownload(id)
@@ -575,10 +580,11 @@ export class Downloader {
   // A download can end before the browser saves anything, e.g. when every link is missing.
   // It has to make room then too, or the same course cannot be downloaded again.
   private unregisterWhenDone() {
-    const isStillRegistered = downloaders[this.id] === this
-    if (this.isDone() && isStillRegistered) {
+    if (!this.isDone()) return
+    if (downloaders[this.id] === this) {
       delete downloaders[this.id]
     }
+    cancelledDownloaders.delete(this)
   }
 
   private sendProgress(failure?: DownloadFailure) {
@@ -590,12 +596,14 @@ export class Downloader {
       const sending: unknown = chrome.runtime.sendMessage({
         command: COMMANDS.DOWNLOAD_PROGRESS,
         id: this.id,
+        requestId: this.request.requestId,
         courseLink: this.courseLink,
         courseName: this.request.courseName,
         completed: this.finished.length,
         total: this.fileCount,
         errors,
         isDone: this.isDone(),
+        isCancelled: this.isCancelled,
         loginRequired: this.loginRequired,
         failure,
       } satisfies DownloadProgressMessage)
@@ -1030,12 +1038,16 @@ async function onDownload(message: DownloadMessage, tabId?: number) {
   keepAliveDuringDownloads(hasDownloaders, isOwnDownload)
 }
 
+function getAllDownloaders(): Downloader[] {
+  return [...Object.values(downloaders), ...cancelledDownloaders]
+}
+
 function hasDownloaders(): boolean {
-  return Object.keys(downloaders).length > 0
+  return Object.keys(downloaders).length > 0 || cancelledDownloaders.size > 0
 }
 
 function isOwnDownload(id: number): boolean {
-  return Object.values(downloaders).some((downloader) => downloader.isDownloading(id))
+  return getAllDownloaders().some((downloader) => downloader.isDownloading(id))
 }
 
 chrome.downloads.onChanged.addListener(async (downloadDelta) => {
@@ -1043,12 +1055,9 @@ chrome.downloads.onChanged.addListener(async (downloadDelta) => {
 
   if (state === undefined) return
 
-  let downloader: Downloader | undefined
-  for (const d of Object.values(downloaders)) {
-    if (d.isDownloading(id)) {
-      logger.debug(`Found downloader with id ${d.id}`)
-      downloader = d
-    }
+  const downloader = getAllDownloaders().find((d) => d.isDownloading(id))
+  if (downloader) {
+    logger.debug(`Found downloader with id ${downloader.id}`)
   }
 
   if (!downloader) {
