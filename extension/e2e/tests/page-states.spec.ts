@@ -2,6 +2,8 @@ import { expect, test } from "../support/fixtures"
 import { EXTERNAL_ORIGIN } from "../support/fakeMoodle"
 import { MOODLE_ORIGIN } from "../support/site"
 import { DASHBOARD, MARINE_BIOLOGY_COURSE, STATISTICS_COURSE } from "../support/moodleFixture"
+import { COMMANDS } from "../../src/shared/constants"
+import type { CourseData } from "../../src/types"
 
 test.describe("pages the extension has nothing to offer on", () => {
   test("a website that is not Moodle", async ({ extension }) => {
@@ -143,5 +145,30 @@ test.describe("Moodle errors", () => {
       timeout: 5000,
     })
     expect(await popup.waitForCourses()).toEqual(["Marine Biology 101", "Empty Seminar"])
+  })
+
+  test("a course whose scan fails before the popup opens shows the error view", async ({
+    extension,
+  }) => {
+    const courseLink = `${MOODLE_ORIGIN}${MARINE_BIOLOGY_COURSE}`
+    const nonIterableSeenResources = 1
+    // Non-iterable stored data makes page.scan() reject during tracking before the popup opens.
+    const corruptedCourseData = {
+      seenResources: nonIterableSeenResources,
+    } as unknown as CourseData
+    await extension.setStorage({
+      courseData: {
+        [courseLink]: corruptedCourseData,
+      },
+    })
+
+    const page = await extension.openMoodlePage(MARINE_BIOLOGY_COURSE)
+    await expect.poll(() => extension.messages(COMMANDS.ERROR_VIEW)).toHaveLength(1)
+
+    const popup = await extension.openPopup(page)
+
+    await expect(popup.errorView).toBeVisible()
+    await expect(popup.loadingSpinner).toBeHidden()
+    await expect(popup.page.getByText("Scanning course...")).toBeHidden()
   })
 })

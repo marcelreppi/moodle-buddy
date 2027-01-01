@@ -27,12 +27,19 @@ function sendScanResults(page: MoodlePage) {
   } satisfies PageScanResultMessage)
 }
 
+function sendErrorView() {
+  chrome.runtime.sendMessage({
+    command: COMMANDS.ERROR_VIEW,
+  } satisfies Message)
+}
+
 /**
  * Scans a Moodle page and answers the popup's commands for it: sending
  * scan results, marking files as seen and downloading selected files.
  */
 function initMoodlePage(page: MoodlePage) {
   let initialScanCompleted = false
+  let hasScanError = false
 
   page
     .scan()
@@ -43,17 +50,20 @@ function initMoodlePage(page: MoodlePage) {
       sendScanResults(page)
     })
     .catch((err) => {
+      hasScanError = true
       logger.error(err)
       sendLog({ errorMessage: err.message, url: location.href, page: page.pageType })
-      chrome.runtime.sendMessage({
-        command: COMMANDS.ERROR_VIEW,
-      } satisfies Message)
+      sendErrorView()
     })
 
   chrome.runtime.onMessage.addListener(async (message: Message) => {
     const { command } = message
 
     if (command === COMMANDS.INIT_SCAN) {
+      if (hasScanError) {
+        sendErrorView()
+        return
+      }
       if (initialScanCompleted) {
         sendScanResults(page)
       }
