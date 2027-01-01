@@ -357,24 +357,21 @@ export class Downloader {
     const details = await this.getDownloadDetails(id)
     // Not earlier, or cancelling in the meantime would write the file off as never started
     this.inProgress.delete(id)
-    try {
-      const wrongContent = getWrongContentReason(file.url, details)
-      if (wrongContent !== undefined) {
-        await this.onWrongContent(id, file, wrongContent)
-        return
-      }
-
-      this.byteCount += details.fileSize ?? 0
-      this.finished.push(file.resource)
-      const remaining = this.remainingInFolder.get(file.resource)
-      if (remaining !== undefined) {
-        this.remainingInFolder.set(file.resource, remaining - 1)
-      }
-
-      await this.onUpdate()
-    } finally {
-      this.startNextDownloads()
+    const wrongContent = getWrongContentReason(file.url, details)
+    if (wrongContent !== undefined) {
+      await this.onWrongContent(id, file, wrongContent)
+      return
     }
+
+    this.byteCount += details.fileSize ?? 0
+    this.finished.push(file.resource)
+    const remaining = this.remainingInFolder.get(file.resource)
+    if (remaining !== undefined) {
+      this.remainingInFolder.set(file.resource, remaining - 1)
+    }
+
+    this.startNextDownloads()
+    await this.onUpdate()
   }
 
   // Without the details a download counts as the file that was asked for
@@ -391,11 +388,21 @@ export class Downloader {
   // The browser saved a web page under the name of a file: nothing is kept, and the file counts
   // as failed. This also holds for a download that finished while the others were cancelled.
   private async onWrongContent(id: number, file: RunningDownload, reason: NoFileReason) {
-    await this.discard(id)
+    const failure: DownloadFailure = {
+      name: file.name,
+      reason: getResolutionFailureReason(reason),
+    }
+    // Account for the failure and drain the queue before async cleanup so cancelling or queued
+    // downloads neither double-count this file nor wait on file removal.
+    this.recordFailure(failure.reason)
+    this.startNextDownloads()
+
     const errorMessage = `Got a web page instead of the file: ${reason}`
     logger.error(errorMessage)
     sendLog({ ...this.request.diagnostics, errorMessage, url: file.url })
-    await this.onError({ name: file.name, reason: getResolutionFailureReason(reason) })
+
+    await this.discard(id)
+    await this.onUpdate(failure)
   }
 
   // Deletes what the browser saved for a download and takes it out of the download list
@@ -421,24 +428,25 @@ export class Downloader {
     this.interruptCount++
     this.fileCount--
     this.inProgress.delete(id)
+    this.startNextDownloads()
 
-    try {
-      if (this.isCancelled) {
-        await this.onUpdate()
-        return
-      }
-      await this.onUpdate({ name: file.name, reason: getInterruptionFailureReason(reason) })
-    } finally {
-      this.startNextDownloads()
+    if (this.isCancelled) {
+      await this.onUpdate()
+      return
     }
+    await this.onUpdate({ name: file.name, reason: getInterruptionFailureReason(reason) })
   }
 
-  private async onError(failure: DownloadFailure) {
-    if (failure.reason === DOWNLOAD_FAILURE.LOGIN_REQUIRED) {
+  private recordFailure(reason: DownloadFailureReason) {
+    if (reason === DOWNLOAD_FAILURE.LOGIN_REQUIRED) {
       this.loginRequired = true
     }
     this.errorCount++
     this.fileCount--
+  }
+
+  private async onError(failure: DownloadFailure) {
+    this.recordFailure(failure.reason)
     await this.onUpdate(failure)
   }
 

@@ -171,8 +171,10 @@ describe("Downloader event-driven queue", () => {
     expect(lastProgress()).toMatchObject({ isDone: true, completed: 2, total: 2, errors: 1 })
   })
 
-  it("starts the next queued file immediately when a completed download has wrong content", async () => {
+  it("starts the next queued file immediately while wrong-content cleanup is still pending", async () => {
     vi.useFakeTimers()
+    const removeFile = createDeferred<void>()
+    vi.mocked(chrome.downloads.removeFile).mockImplementationOnce(() => removeFile.promise)
     vi.mocked(chrome.downloads.search).mockImplementationOnce(async () => [
       {
         mime: "text/html",
@@ -181,30 +183,58 @@ describe("Downloader event-driven queue", () => {
       } as chrome.downloads.DownloadItem,
     ])
 
-    const downloader = startDownload(numberedPluginFiles(THREE_FILES), {
-      maxConcurrentDownloads: MAX_CONCURRENT_TWO,
+    const downloader = startDownload(numberedPluginFiles(2), {
+      maxConcurrentDownloads: 1,
     })
     await flushMicrotasks()
 
-    expect(chromeDownloadMock).toHaveBeenCalledTimes(MAX_CONCURRENT_TWO)
+    expect(chromeDownloadMock).toHaveBeenCalledTimes(1)
 
-    await downloader.onCompleted(FIRST_DOWNLOAD_ID)
+    const wrongContentCompletion = downloader.onCompleted(FIRST_DOWNLOAD_ID)
     await flushMicrotasks()
 
-    expect(chromeDownloadMock).toHaveBeenCalledTimes(THREE_FILES)
-    expect(downloadedFileNames()).toEqual([
-      "Physics/file-1.pdf",
-      "Physics/file-2.pdf",
-      "Physics/file-3.pdf",
-    ])
+    expect(chromeDownloadMock).toHaveBeenCalledTimes(2)
+    expect(downloadedFileNames()).toEqual(["Physics/file-1.pdf", "Physics/file-2.pdf"])
     expect(vi.getTimerCount()).toBe(0)
 
+    removeFile.resolve()
+    await wrongContentCompletion
     await downloader.onCompleted(SECOND_DOWNLOAD_ID)
-    await downloader.onCompleted(THIRD_DOWNLOAD_ID)
     await flushMicrotasks()
 
     expect(downloader.isDone()).toBe(true)
-    expect(lastProgress()).toMatchObject({ isDone: true, completed: 2, total: 2, errors: 1 })
+    expect(lastProgress()).toMatchObject({ isDone: true, completed: 1, total: 1, errors: 1 })
+  })
+
+  it("does not double-count a wrong-content file when cancelled during deferred cleanup", async () => {
+    const removeFile = createDeferred<void>()
+    vi.mocked(chrome.downloads.removeFile).mockImplementationOnce(() => removeFile.promise)
+    vi.mocked(chrome.downloads.search).mockImplementationOnce(async () => [
+      {
+        mime: "text/html",
+        finalUrl: `${MOODLE}/login/index.php`,
+        fileSize: LOGIN_PAGE_SIZE_BYTES,
+      } as chrome.downloads.DownloadItem,
+    ])
+
+    const downloader = startDownload(numberedPluginFiles(1), {
+      maxConcurrentDownloads: 1,
+    })
+    await flushMicrotasks()
+
+    const wrongContentCompletion = downloader.onCompleted(FIRST_DOWNLOAD_ID)
+    await flushMicrotasks()
+
+    await downloader.cancel()
+    expect(downloader.isDone()).toBe(true)
+    expect(lastProgress()).toMatchObject({ isDone: true, completed: 0, total: 0, errors: 1 })
+
+    removeFile.resolve()
+    await wrongContentCompletion
+    await flushMicrotasks()
+
+    expect(downloader.isDone()).toBe(true)
+    expect(lastProgress()).toMatchObject({ isDone: true, completed: 0, total: 0, errors: 1 })
   })
 
   it("frees the starting slot and starts the next queued file when chrome.downloads.download rejects", async () => {
