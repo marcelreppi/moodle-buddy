@@ -7,6 +7,9 @@ import defaultExtensionOptions from "@shared/defaultExtensionOptions"
 
 const OPTION_INPUTS_SELECTOR = `input:not([name="${FIREFOX_CHOICE_INPUT_NAME}"])`
 const REPORT_DELAY_MILLIS = 500
+const SAVE_STATUS_DISPLAY_MILLIS = 2000
+const SAVE_STATUS_SELECTOR = "#save-status"
+const CLEARED_BUTTON_TEXT = "Cleared"
 
 let lastReportedOptions: ExtensionOptions
 
@@ -92,6 +95,18 @@ async function reportChangedOptions(updatedOptions: ExtensionOptions) {
 }
 
 let timeout: ReturnType<typeof setTimeout>
+let saveStatusTimeout: ReturnType<typeof setTimeout>
+
+function showSaveStatus() {
+  const saveStatus = document.querySelector<HTMLElement>(SAVE_STATUS_SELECTOR)
+  if (!saveStatus) return
+
+  saveStatus.hidden = false
+  clearTimeout(saveStatusTimeout)
+  saveStatusTimeout = setTimeout(() => {
+    saveStatus.hidden = true
+  }, SAVE_STATUS_DISPLAY_MILLIS)
+}
 
 async function save(e: Event) {
   e.preventDefault()
@@ -131,6 +146,8 @@ async function save(e: Event) {
   await chrome.storage.local.set({
     options: updatedOptions,
   } satisfies Partial<ExtensionStorage>)
+
+  showSaveStatus()
 }
 
 function checkURL(e: Event) {
@@ -153,6 +170,7 @@ async function clearCourseData(e: Event) {
 
   const target = e.target as HTMLButtonElement
   target.disabled = true
+  target.textContent = CLEARED_BUTTON_TEXT
 }
 
 document.addEventListener("DOMContentLoaded", restore)
