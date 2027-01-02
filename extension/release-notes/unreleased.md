@@ -47,4 +47,4 @@
 - Opening a course no longer replaces the number of updates of all your courses with the number of that one course. ([#155](https://github.com/marcelreppi/moodle-buddy/issues/155))
 - Fixed files that could not be downloaded on Moodle sites that send their pages as a single line. This affected files that Moodle shows on their own page when another link stood before the file on that line.
 - The popup now shows the error message instead of loading forever when scanning a page fails before you open the popup.
-- Files embedded on a page are no longer listed twice when the same file is linked more than once, and numbered file names now count them in order instead of repeating a number. Scanning with "Detect updates for previously scanned files" switched on is also faster.
+- Numbered file names for files embedded on a page now count them in order instead of repeating the same number. Scanning a page with "Detect updates for previously scanned files" switched on is also faster.

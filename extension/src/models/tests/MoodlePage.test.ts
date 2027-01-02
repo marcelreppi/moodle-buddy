@@ -573,7 +573,7 @@ describe("MoodlePage", () => {
     })
   })
 
-  describe("pluginfile deduplication, ordering, and concurrent HEAD batching", () => {
+  describe("pluginfile ordering and concurrent HEAD batching", () => {
     const origin = "https://moodle.example.edu"
     const courseLink = `${origin}/course/view.php?id=42`
     const HEAD_METHOD = "HEAD"
@@ -598,21 +598,26 @@ describe("MoodlePage", () => {
     }
 
     it.each([false, true])(
-      "deduplicates duplicate pluginfile links when detectFileUpdates is %s",
+      "lists every linked pluginfile occurrence while sending one HEAD request per unique href when detectFileUpdates is %s",
       async (detectFileUpdates) => {
         const firstFile = `${origin}/pluginfile.php/10/mod_label/intro/guide.pdf`
         const secondFile = `${origin}/pluginfile.php/10/mod_label/intro/slides.pdf`
         const imageFile = `${origin}/pluginfile.php/10/mod_label/intro/diagram.png`
         const document = parseDocument(`
           <html><body><main id="region-main">
-            <li id="module-1" class="activity modtype_label">
-              <a href="${firstFile}">Guide</a>
-              <a href="${firstFile}">Guide again</a>
-              <a href="${secondFile}">Slides</a>
-              <a href="${firstFile}">Guide third time</a>
-              <img src="${imageFile}" alt="" />
-              <img src="${imageFile}" alt="" />
-            </li>
+            <section id="section-1" aria-label="Week 1">
+              <li id="module-1" class="activity modtype_label">
+                <a href="${firstFile}">Guide</a>
+                <a href="${secondFile}">Slides</a>
+                <img src="${imageFile}" alt="" />
+              </li>
+            </section>
+            <section id="section-2" aria-label="Week 2">
+              <li id="module-2" class="activity modtype_label">
+                <a href="${firstFile}">Guide again</a>
+                <img src="${imageFile}" alt="" />
+              </li>
+            </section>
           </main></body></html>
         `)
 
@@ -634,14 +639,24 @@ describe("MoodlePage", () => {
         const page = new TestPage(courseLink, document, options)
         await page.scan(createMemoryPageStorage({ options }))
 
-        expect(page.resources.map((resource) => [resource.href, resource.resourceIndex])).toEqual([
-          [firstFile, 1],
-          [secondFile, 2],
-          [imageFile, 3],
+        expect(
+          page.resources.map((resource) => [
+            resource.href,
+            resource.section,
+            resource.resourceIndex,
+          ])
+        ).toEqual([
+          [firstFile, "Week 1", 1],
+          [secondFile, "Week 1", 2],
+          [firstFile, "Week 2", 3],
+          [imageFile, "Week 1", 4],
+          [imageFile, "Week 2", 5],
         ])
         if (detectFileUpdates) {
           expect(requestedUrls).toEqual([firstFile, secondFile, imageFile])
           expect(page.resources.map((resource) => resource.lastModified)).toEqual([
+            dateHeader,
+            dateHeader,
             dateHeader,
             dateHeader,
             dateHeader,
@@ -651,6 +666,28 @@ describe("MoodlePage", () => {
         }
       }
     )
+
+    it("lists an embedded video once when the player renders both a source tag and a fallback link", async () => {
+      const videoUrl = `${origin}/pluginfile.php/8556/mod_label/intro/lecture.mp4`
+      const document = parseDocument(`
+        <html><body><main id="region-main">
+          <li id="module-1" class="activity modtype_label">
+            <video controls="true">
+              <source src="${videoUrl}" type="video/mp4" />
+              <a href="${videoUrl}" class="vjs-hidden">${videoUrl}</a>
+            </video>
+          </li>
+        </main></body></html>
+      `)
+
+      const options = { ...defaultExtensionOptions, detectFileUpdates: false }
+      const page = new TestPage(courseLink, document, options)
+      await page.scan(createMemoryPageStorage({ options }))
+
+      expect(page.resources.map((resource) => [resource.href, resource.resourceIndex])).toEqual([
+        [videoUrl, 1],
+      ])
+    })
 
     it("assigns sequential resourceIndex in DOM order even when HEAD responses resolve out of order", async () => {
       const moduleFile = `${origin}/mod/resource/view.php?id=1`
@@ -720,7 +757,7 @@ describe("MoodlePage", () => {
       ).toEqual(orderedUrls.map((href, index) => [href, index + 1, expectedDates[href]]))
     })
 
-    it("assigns sequential resourceIndex and deduplicates files in the fallback branch", async () => {
+    it("assigns sequential resourceIndex in DOM order in the fallback branch", async () => {
       const firstFile = `${origin}/mod/resource/view.php?id=10`
       const secondFile = `${origin}/mod/resource/view.php?id=11`
       const firstPluginFile = `${origin}/pluginfile.php/20/mod_page/content/1/one.pdf`
@@ -733,7 +770,7 @@ describe("MoodlePage", () => {
           <a href="${firstFile}"><span class="instancename">First</span></a>
           <a href="${secondFile}"><span class="instancename">Second</span></a>
           <a href="${firstPluginFile}">One</a>
-          <a href="${firstPluginFile}">One duplicate</a>
+          <a href="${firstPluginFile}">One again</a>
           <a href="${secondPluginFile}">Two</a>
           <img src="${imageFile}" alt="" />
           <a href="${folderLink}"><span class="instancename">Folder</span></a>
@@ -762,7 +799,7 @@ describe("MoodlePage", () => {
       const page = new TestPage(courseLink, document, options)
       const scanPromise = page.scan(createMemoryPageStorage({ options }))
 
-      const expectedUrls = [
+      const uniqueUrls = [
         firstFile,
         secondFile,
         firstPluginFile,
@@ -770,8 +807,17 @@ describe("MoodlePage", () => {
         imageFile,
         folderLink,
       ]
+      const expectedUrls = [
+        firstFile,
+        secondFile,
+        firstPluginFile,
+        firstPluginFile,
+        secondPluginFile,
+        imageFile,
+        folderLink,
+      ]
       await vi.waitFor(() => {
-        expect(pendingResolvers).toHaveLength(expectedUrls.length)
+        expect(pendingResolvers).toHaveLength(uniqueUrls.length)
       })
       for (const resolve of [...pendingResolvers].reverse()) {
         resolve()

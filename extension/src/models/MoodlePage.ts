@@ -28,6 +28,7 @@ import {
 } from "../tracking/tracking"
 
 const MODULE_SELECTOR = "li[id^='module-']"
+const MEDIA_CONTAINER_SELECTOR = "video, audio"
 const HEAD_REQUEST_METHOD = "HEAD"
 const LAST_MODIFIED_HEADER = "last-modified"
 export const MAX_CONCURRENT_HEAD_REQUESTS = 6
@@ -62,7 +63,8 @@ abstract class MoodlePage {
 
   /** Files whose date could not be looked up in this scan. */
   private unknownLastModified = new Set<string>()
-  private seenResourceHrefs = new Set<string>()
+  private scannedPluginFileNodes = new Set<HTMLElement>()
+  private seenHrefsByMediaContainer = new Map<HTMLElement, Set<string>>()
 
   /** The page as Moodle sends it. Only loaded when a script left out files of closed subfolders. */
   private pageBeforeScripts?: Promise<Document | undefined>
@@ -163,11 +165,6 @@ abstract class MoodlePage {
     )
   }
 
-  private appendResource(resource: Resource): void {
-    this.resources.push(resource)
-    this.seenResourceHrefs.add(resource.href)
-  }
-
   private getFileTypeOfModule(node: HTMLElement, name: string): FileType | undefined {
     const iconName = parser.parseFileIconNameFromNode(node)
     const fileTypeOfIcon = iconName === undefined ? undefined : getFileTypeOfMoodleIcon(iconName)
@@ -195,7 +192,7 @@ abstract class MoodlePage {
       lastModified: undefined,
     }
 
-    this.appendResource(resource)
+    this.resources.push(resource)
   }
 
   /** The ZIP file of a folder that contains the file and is to be saved in its place. */
@@ -219,8 +216,12 @@ abstract class MoodlePage {
     const nodes = Array.from(container.querySelectorAll<HTMLElement>(selector))
     const isMissingFiles = hasClosedSubfolder(container)
 
+    const liveCountsByHref = new Map<string, number>()
     for (const node of nodes) {
-      this.addPluginFile(node, folderName, container)
+      const href = this.addPluginFile(node, folderName, container)
+      if (href !== undefined) {
+        liveCountsByHref.set(href, (liveCountsByHref.get(href) ?? 0) + 1)
+      }
     }
     if (!isMissingFiles) {
       return
@@ -230,6 +231,13 @@ abstract class MoodlePage {
     const completeContainer = (await this.pageBeforeScripts)?.getElementById(container.id)
     const completeNodes = completeContainer?.querySelectorAll<HTMLElement>(selector) ?? []
     for (const node of Array.from(completeNodes)) {
+      const href = parser.parseURLFromNode(node, "pluginfile", this.options)
+      const remainingLiveCount = href ? (liveCountsByHref.get(href) ?? 0) : 0
+      if (remainingLiveCount > 0) {
+        liveCountsByHref.set(href, remainingLiveCount - 1)
+        continue
+      }
+
       this.addPluginFile(node, folderName, container)
     }
   }
@@ -238,15 +246,29 @@ abstract class MoodlePage {
     node: HTMLElement,
     folderName?: string,
     placeOnPage: HTMLElement = node
-  ): void {
+  ): string | undefined {
+    if (this.scannedPluginFileNodes.has(node)) {
+      return undefined
+    }
+    this.scannedPluginFileNodes.add(node)
+
     const href = parser.parseURLFromNode(node, "pluginfile", this.options)
     if (!href) {
-      return
+      return undefined
     }
 
-    const isAlreadyListed = this.seenResourceHrefs.has(href)
-    if (isAlreadyListed) {
-      return
+    const mediaContainer = node.closest<HTMLElement>(MEDIA_CONTAINER_SELECTOR)
+    if (mediaContainer !== null) {
+      const seenHrefsInContainer = this.seenHrefsByMediaContainer.get(mediaContainer)
+      if (seenHrefsInContainer?.has(href)) {
+        return undefined
+      }
+
+      if (seenHrefsInContainer) {
+        seenHrefsInContainer.add(href)
+      } else {
+        this.seenHrefsByMediaContainer.set(mediaContainer, new Set([href]))
+      }
     }
 
     const subfolders = folderName === undefined ? [] : parseSubfoldersFromFolderFileURL(href)
@@ -270,7 +292,8 @@ abstract class MoodlePage {
       lastModified: undefined,
     }
 
-    this.appendResource(resource)
+    this.resources.push(resource)
+    return href
   }
 
   /**
@@ -317,7 +340,7 @@ abstract class MoodlePage {
       lastModified: undefined,
     }
 
-    this.appendResource(resource)
+    this.resources.push(resource)
   }
 
   private async addFolder(node: HTMLElement): Promise<void> {
@@ -365,7 +388,8 @@ abstract class MoodlePage {
     this.resources = []
     this.activities = []
     this.sections = new CourseSections()
-    this.seenResourceHrefs.clear()
+    this.scannedPluginFileNodes.clear()
+    this.seenHrefsByMediaContainer.clear()
     this.unknownLastModified = new Set()
     this.folderArchiveURLByModule.clear()
 
