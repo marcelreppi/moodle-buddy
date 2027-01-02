@@ -29,6 +29,8 @@ import {
 
 export const MODULE_SELECTOR = "li[id^='module-']"
 const MEDIA_CONTAINER_SELECTOR = "video, audio"
+const IMAGE_TAG_NAME = "IMG"
+const ANCHOR_SELECTOR = "a"
 const HEAD_REQUEST_METHOD = "HEAD"
 const LAST_MODIFIED_HEADER = "last-modified"
 export const MAX_CONCURRENT_HEAD_REQUESTS = 6
@@ -315,6 +317,19 @@ abstract class MoodlePage {
     return false
   }
 
+  private isImageWrappedBySamePluginFileLink(node: HTMLElement, href: string): boolean {
+    if (node.tagName.toUpperCase() !== IMAGE_TAG_NAME) {
+      return false
+    }
+
+    const enclosingLink = node.closest<HTMLElement>(ANCHOR_SELECTOR)
+    if (enclosingLink === null) {
+      return false
+    }
+
+    return parser.parseURLFromNode(enclosingLink, "pluginfile", this.options) === href
+  }
+
   private addPluginFile(
     node: HTMLElement,
     folderName?: string,
@@ -331,6 +346,10 @@ abstract class MoodlePage {
 
     const href = parser.parseURLFromNode(node, "pluginfile", this.options)
     if (!href) {
+      return undefined
+    }
+
+    if (this.isImageWrappedBySamePluginFileLink(node, href)) {
       return undefined
     }
 

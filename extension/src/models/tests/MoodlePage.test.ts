@@ -1260,5 +1260,30 @@ describe("MoodlePage", () => {
         [sharedUrl, 2],
       ])
     })
+
+    it("lists a linked image once when an anchor wraps an img with the same pluginfile href", async () => {
+      const linkedImage = `${origin}/pluginfile.php/10/mod_label/intro/diagram.png`
+      const thumbnail = `${origin}/pluginfile.php/10/mod_label/intro/thumb.png`
+      const document = parseDocument(`
+        <html><body><main id="region-main">
+          <li id="module-60" class="activity modtype_label">
+            <a href="${linkedImage}"><img src="${linkedImage}" alt="Diagram" /></a>
+            <a href="${linkedImage}"><img src="${linkedImage}" alt="Diagram copy" /></a>
+            <a href="${linkedImage}"><img src="${thumbnail}" alt="Thumbnail" /></a>
+          </li>
+        </main></body></html>
+      `)
+
+      const options = { ...defaultExtensionOptions, includeImage: true }
+      const page = new TestPage(courseLink, document, options)
+      await page.scan(createMemoryPageStorage({ options }))
+
+      expect(page.resources.map((resource) => [resource.href, resource.resourceIndex])).toEqual([
+        [linkedImage, 1],
+        [linkedImage, 2],
+        [linkedImage, 3],
+        [thumbnail, 4],
+      ])
+    })
   })
 })

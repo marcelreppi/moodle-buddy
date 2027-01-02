@@ -696,4 +696,52 @@ describe("CoursePage in the tiles format", () => {
       [fileUrl, 1],
     ])
   })
+
+  it("deduplicates child modules inside a duplicate subsection independently without dropping unique descendants", async () => {
+    const firstHref = `${origin}/mod/resource/view.php?id=801`
+    const secondHref = `${origin}/mod/resource/view.php?id=802`
+    const liveSubsection = `
+      <li id="module-800" class="activity modtype_subsection">
+        <ul>
+          <li id="module-801" class="activity resource modtype_resource">
+            <a href="${firstHref}"><span class="instancename">First file</span></a>
+          </li>
+        </ul>
+      </li>
+    `
+    const fetchedSubsection = `
+      <li id="module-800" class="activity modtype_subsection">
+        <ul>
+          <li id="module-801" class="activity resource modtype_resource">
+            <a href="${firstHref}"><span class="instancename">First file</span></a>
+          </li>
+          <li id="module-802" class="activity resource modtype_resource">
+            <a href="${secondHref}"><span class="instancename">Second file</span></a>
+          </li>
+        </ul>
+      </li>
+    `
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: true, json: async () => [{ data: { html: fetchedSubsection } }] }))
+    )
+
+    const document = createTilesDocument(
+      tile({
+        section: 1,
+        sectionId: 501,
+        title: "Week 1",
+        href: `${origin}/course/section.php?id=501`,
+      })
+    )
+    const liveContainer = document.createElement("ul")
+    liveContainer.innerHTML = liveSubsection
+    document.getElementById("region-main")?.appendChild(liveContainer)
+
+    const course = await scan(document)
+    expect(course.resources.map((resource) => [resource.name, resource.resourceIndex])).toEqual([
+      ["First file", 1],
+      ["Second file", 2],
+    ])
+  })
 })

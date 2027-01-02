@@ -8,6 +8,7 @@ import MoodlePage, { MODULE_SELECTOR } from "./MoodlePage"
 const TILES_CONTAINER_ID = "moodle-buddy-tiles-content"
 const TILES_CONTAINER_SELECTOR = `[id="${TILES_CONTAINER_ID}"]`
 const TILE_SECTION_ID_PREFIX = "section-"
+const SUBSECTION_CLASS = "modtype_subsection"
 
 function parseHTMLNodes(html: string): ChildNode[] {
   const page = `<!DOCTYPE html><html><body>${html}</body></html>`
@@ -207,8 +208,9 @@ class CoursePage extends MoodlePage {
     for (const moduleNode of Array.from(
       this.mainHTML.querySelectorAll<HTMLElement>(MODULE_SELECTOR)
     )) {
+      const isSubsection = moduleNode.classList.contains(SUBSECTION_CLASS)
       const isInsideTilesContainer = moduleNode.closest(TILES_CONTAINER_SELECTOR) !== null
-      if (!isInsideTilesContainer && moduleNode.id) {
+      if (!isSubsection && !isInsideTilesContainer && moduleNode.id) {
         seenModuleIds.add(moduleNode.id)
       }
     }
@@ -226,8 +228,9 @@ class CoursePage extends MoodlePage {
         for (const moduleNode of Array.from(
           sectionWrapper.querySelectorAll<HTMLElement>(MODULE_SELECTOR)
         )) {
+          const isSubsection = moduleNode.classList.contains(SUBSECTION_CLASS)
           const moduleId = moduleNode.id
-          if (!moduleId) {
+          if (isSubsection || !moduleId) {
             continue
           }
           if (seenModuleIds.has(moduleId)) {
