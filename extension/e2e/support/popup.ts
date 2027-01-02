@@ -43,7 +43,7 @@ export class PopupPage {
   }
 
   get downloadButton(): Locator {
-    return this.page.getByRole("button", { name: "Download", exact: true })
+    return this.page.getByRole("button", { name: /^Download(?: \(\d+\))?$/ })
   }
 
   get onlyNewCheckbox(): Locator {

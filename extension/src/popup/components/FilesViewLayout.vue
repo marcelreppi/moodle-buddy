@@ -184,7 +184,7 @@
           :disabled="disableDownload"
           @click="onDownload"
         >
-          Download
+          {{ downloadButtonLabel }}
         </button>
 
         <download-failures
@@ -363,6 +363,8 @@ const onDownloadCancel = () => {
   sendEvent(COMMANDS.CANCEL_DOWNLOAD, true)
 }
 
+const DOWNLOAD_BUTTON_LABEL = "Download"
+
 const disableDownload = computed(() => {
   if (downloadInProgress.value) {
     return true
@@ -373,6 +375,15 @@ const disableDownload = computed(() => {
   }
 
   return resources.value.every((r) => !r.selected)
+})
+
+const downloadButtonLabel = computed(() => {
+  const selectedCount = selectedResources.value.length
+  if (selectedCount === 0) {
+    return DOWNLOAD_BUTTON_LABEL
+  }
+
+  return `${DOWNLOAD_BUTTON_LABEL} (${selectedCount})`
 })
 
 const onDownload = () => {

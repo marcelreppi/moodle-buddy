@@ -287,6 +287,26 @@ test.describe("course page", () => {
     await extension.expectDownloads(["Marine Biology 101/Plankton diagram.png"])
   })
 
+  test("shows the selected count on the Download button", async ({ extension }) => {
+    const page = await extension.openMoodlePage(MARINE_BIOLOGY_COURSE)
+    const popup = await extension.openPopup(page)
+    await popup.waitForScan()
+
+    await expect(popup.downloadButton).toHaveText("Download (8)")
+
+    await popup.foldersCheckbox.uncheck()
+    await expect(popup.downloadButton).toHaveText("Download (7)")
+
+    await popup.openDetailedSelection()
+    await expect(popup.downloadButton).toHaveText("Download")
+    await expect(popup.downloadButton).toBeDisabled()
+
+    await popup.searchField.fill("type:pdf")
+    await popup.selectAllListedResources()
+    await expect(popup.downloadButton).toHaveText("Download (5)")
+    await expect(popup.downloadButton).toBeEnabled()
+  })
+
   test("offers nothing to download in a course without files", async ({ extension }) => {
     const page = await extension.openMoodlePage("/course/view.php?id=103")
     const popup = await extension.openPopup(page)
@@ -295,6 +315,7 @@ test.describe("course page", () => {
     await expect(popup.filesCheckbox).toBeDisabled()
     await expect(popup.foldersCheckbox).toBeDisabled()
     await expect(popup.downloadButton).toBeDisabled()
+    await expect(popup.downloadButton).toHaveText("Download")
     expect((await popup.scanResult()).activities.map((a) => a.name)).toEqual(["News"])
   })
 })
