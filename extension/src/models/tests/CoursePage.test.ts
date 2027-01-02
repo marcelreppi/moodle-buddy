@@ -436,4 +436,466 @@ describe("CoursePage in the tiles format", () => {
     expect(fetchMock.mock.calls[0][0]).toContain("sesskey=xyz789")
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)[0].args.contextid).toBe(88)
   })
+
+  it("preserves repeated pluginfile links and deterministic tile order when AJAX responses resolve out of order", async () => {
+    const repeatedFile = `${origin}/pluginfile.php/10/mod_label/intro/shared.pdf`
+    const uniqueFile = `${origin}/pluginfile.php/10/mod_label/intro/notes.pdf`
+    const resolvers = new Map<number, (html: string) => void>()
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((_url: string, init: { body: string }) => {
+        const [{ args }] = JSON.parse(init.body)
+        const sectionId: number = args.args[0].value
+        return new Promise((resolve) => {
+          resolvers.set(sectionId, (html: string) =>
+            resolve({ ok: true, json: async () => [{ data: { html } }] })
+          )
+        })
+      })
+    )
+
+    const document = createTilesDocument(
+      tile({
+        section: 1,
+        sectionId: 501,
+        title: "Week 1",
+        href: `${origin}/course/section.php?id=501`,
+      }) +
+        tile({
+          section: 2,
+          sectionId: 502,
+          title: "Week 2",
+          href: `${origin}/course/section.php?id=502`,
+        })
+    )
+
+    const scanPromise = scan(document)
+    await vi.waitFor(() => {
+      expect(resolvers.size).toBe(2)
+    })
+
+    // Resolve Week 2 before Week 1
+    resolvers.get(502)?.(`
+      <li id="module-5021" class="activity modtype_label">
+        <a href="${repeatedFile}">Shared again</a>
+        <a href="${uniqueFile}">Notes</a>
+      </li>
+    `)
+    resolvers.get(501)?.(`
+      <li id="module-5011" class="activity modtype_label">
+        <a href="${repeatedFile}">Shared</a>
+      </li>
+    `)
+
+    const course = await scanPromise
+    expect(
+      course.resources.map((resource) => [resource.href, resource.section, resource.resourceIndex])
+    ).toEqual([
+      [repeatedFile, "Week 1", 1],
+      [repeatedFile, "Week 2", 2],
+      [uniqueFile, "Week 2", 3],
+    ])
+  })
+
+  it("preserves previously injected tile content when a later rescan fails for one tile", async () => {
+    const document = createTilesDocument(
+      tile({
+        section: 1,
+        sectionId: 501,
+        title: "Week 1",
+        href: `${origin}/course/section.php?id=501`,
+      }) +
+        tile({
+          section: 2,
+          sectionId: 502,
+          title: "Week 2",
+          href: `${origin}/course/section.php?id=502`,
+        })
+    )
+    const storage = createMemoryPageStorage(createStorage())
+
+    mockTileRequests([])
+    const firstScan = new CoursePage(courseLink, document, { ...defaultExtensionOptions })
+    await firstScan.scan(storage)
+    expect(firstScan.resources.map((resource) => resource.name)).toEqual([
+      "Slides 501",
+      "Slides 502",
+    ])
+
+    // Tile 502 fails on rescan; its previously injected wrapper must stay intact
+    mockTileRequests([502])
+    const rescan = new CoursePage(courseLink, document, { ...defaultExtensionOptions })
+    await rescan.scan(storage)
+    expect(rescan.resources.map((resource) => [resource.name, resource.isReappeared])).toEqual([
+      ["Slides 501", false],
+      ["Slides 502", false],
+    ])
+  })
+
+  it("keeps legitimate modules inside nested section-* elements within a tile fragment", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: true,
+        json: async () => [
+          {
+            data: {
+              html: `
+                <div id="section-nested-box">
+                  <li id="module-901" class="activity resource modtype_resource">
+                    <a href="${origin}/mod/resource/view.php?id=901">
+                      <span class="instancename">Nested Slides</span>
+                    </a>
+                  </li>
+                </div>
+              `,
+            },
+          },
+        ],
+      }))
+    )
+
+    const document = createTilesDocument(
+      tile({
+        section: 1,
+        sectionId: 501,
+        title: "Week 1",
+        href: `${origin}/course/section.php?id=501`,
+      })
+    )
+
+    const course = await scan(document)
+    expect(course.resources.map((resource) => resource.name)).toEqual(["Nested Slides"])
+  })
+
+  it("does not mutate cached tile wrappers when a module is temporarily rendered live", async () => {
+    const document = createTilesDocument(
+      tile({
+        section: 1,
+        sectionId: 501,
+        title: "Week 1",
+        href: `${origin}/course/section.php?id=501`,
+      })
+    )
+    const storage = createMemoryPageStorage(createStorage())
+
+    // 1. Initial scan caches section 501 in the hidden tiles container
+    mockTileRequests([])
+    const firstScan = new CoursePage(courseLink, document, { ...defaultExtensionOptions })
+    await firstScan.scan(storage)
+    expect(firstScan.resources.map((resource) => resource.name)).toEqual(["Slides 501"])
+
+    // 2. User opens tile 501 so module-5011 is also rendered live, while tile fetch fails
+    const liveSection = document.createElement("div")
+    liveSection.id = "live-open-tile"
+    liveSection.innerHTML = sectionContent(501)
+    document.getElementById("region-main")?.appendChild(liveSection)
+
+    mockTileRequests([501])
+    const openTileScan = new CoursePage(courseLink, document, { ...defaultExtensionOptions })
+    await openTileScan.scan(storage)
+    expect(openTileScan.resources.map((resource) => resource.name)).toEqual(["Slides 501"])
+
+    // 3. User closes tile 501 and tile fetch still fails: cached wrapper must still have Slides 501
+    liveSection.remove()
+    const closedTileScan = new CoursePage(courseLink, document, { ...defaultExtensionOptions })
+    await closedTileScan.scan(storage)
+    expect(closedTileScan.resources.map((resource) => resource.name)).toEqual(["Slides 501"])
+  })
+
+  it("drops cached tile wrappers for tiles that are no longer accessible", async () => {
+    const document = createTilesDocument(
+      tile({
+        section: 1,
+        sectionId: 501,
+        title: "Week 1",
+        href: `${origin}/course/section.php?id=501`,
+      }) +
+        tile({
+          section: 2,
+          sectionId: 502,
+          title: "Week 2",
+          href: `${origin}/course/section.php?id=502`,
+        })
+    )
+    const storage = createMemoryPageStorage(createStorage())
+
+    mockTileRequests([])
+    const firstScan = new CoursePage(courseLink, document, { ...defaultExtensionOptions })
+    await firstScan.scan(storage)
+    expect(firstScan.resources.map((resource) => resource.name)).toEqual([
+      "Slides 501",
+      "Slides 502",
+    ])
+
+    // Tile 502 becomes restricted (loses its link)
+    document.querySelector("#tile-2 a.tile-link")?.removeAttribute("href")
+    const rescan = new CoursePage(courseLink, document, { ...defaultExtensionOptions })
+    await rescan.scan(storage)
+    expect(rescan.resources.map((resource) => resource.name)).toEqual(["Slides 501"])
+
+    // Removing all tile anchors entirely also prunes the cached container
+    document.querySelectorAll("a.tile-link").forEach((anchor) => anchor.remove())
+    const emptyRescan = new CoursePage(courseLink, document, { ...defaultExtensionOptions })
+    await emptyRescan.scan(storage)
+    expect(emptyRescan.resources).toEqual([])
+  })
+
+  it("clears cached tile content when a rescan succeeds with empty HTML", async () => {
+    const document = createTilesDocument(
+      tile({
+        section: 1,
+        sectionId: 501,
+        title: "Week 1",
+        href: `${origin}/course/section.php?id=501`,
+      })
+    )
+    const storage = createMemoryPageStorage(createStorage())
+
+    mockTileRequests([])
+    const firstScan = new CoursePage(courseLink, document, { ...defaultExtensionOptions })
+    await firstScan.scan(storage)
+    expect(firstScan.resources.map((resource) => resource.name)).toEqual(["Slides 501"])
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: true, json: async () => [{ data: { html: "" } }] }))
+    )
+    const clearedScan = new CoursePage(courseLink, document, { ...defaultExtensionOptions })
+    await clearedScan.scan(storage)
+    expect(clearedScan.resources).toEqual([])
+  })
+
+  it("deduplicates live and injected tile modules matched by li[id^='module-'] without an activity class", async () => {
+    const fileUrl = `${origin}/pluginfile.php/10/mod_label/intro/notes.pdf`
+    const labelMarkup = `
+      <li id="module-52" class="modtype_label">
+        <a href="${fileUrl}">notes.pdf</a>
+      </li>
+    `
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: true, json: async () => [{ data: { html: labelMarkup } }] }))
+    )
+
+    const document = createTilesDocument(
+      tile({
+        section: 1,
+        sectionId: 501,
+        title: "Week 1",
+        href: `${origin}/course/section.php?id=501`,
+      })
+    )
+    const liveContainer = document.createElement("ul")
+    liveContainer.innerHTML = labelMarkup
+    document.getElementById("region-main")?.appendChild(liveContainer)
+
+    const course = await scan(document)
+    expect(course.resources.map((resource) => [resource.href, resource.resourceIndex])).toEqual([
+      [fileUrl, 1],
+    ])
+  })
+
+  it("deduplicates child modules and summary links inside a duplicate subsection without dropping unique descendants", async () => {
+    const summaryUrl = `${origin}/pluginfile.php/10/mod_subsection/intro/overview.pdf`
+    const firstHref = `${origin}/mod/resource/view.php?id=801`
+    const secondHref = `${origin}/mod/resource/view.php?id=802`
+    const liveSubsection = `
+      <li id="module-800" class="activity modtype_subsection">
+        <div class="summary"><a href="${summaryUrl}">Overview</a></div>
+        <ul>
+          <li id="module-801" class="activity resource modtype_resource">
+            <a href="${firstHref}"><span class="instancename">First file</span></a>
+          </li>
+        </ul>
+      </li>
+    `
+    const fetchedSubsection = `
+      <li id="module-800" class="activity modtype_subsection">
+        <div class="summary"><a href="${summaryUrl}">Overview</a></div>
+        <ul>
+          <li id="module-801" class="activity resource modtype_resource">
+            <a href="${firstHref}"><span class="instancename">First file</span></a>
+          </li>
+          <li id="module-802" class="activity resource modtype_resource">
+            <a href="${secondHref}"><span class="instancename">Second file</span></a>
+          </li>
+        </ul>
+      </li>
+    `
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: true, json: async () => [{ data: { html: fetchedSubsection } }] }))
+    )
+
+    const document = createTilesDocument(
+      tile({
+        section: 1,
+        sectionId: 501,
+        title: "Week 1",
+        href: `${origin}/course/section.php?id=501`,
+      })
+    )
+    const liveContainer = document.createElement("ul")
+    liveContainer.innerHTML = liveSubsection
+    document.getElementById("region-main")?.appendChild(liveContainer)
+
+    const course = await scan(document)
+    expect(course.resources.map((resource) => [resource.name, resource.resourceIndex])).toEqual([
+      ["First file", 1],
+      ["Second file", 2],
+      ["overview.pdf", 3],
+    ])
+  })
+
+  it("keeps deterministic tile order when a later tile is expanded live in the DOM", async () => {
+    const document = createTilesDocument(
+      tile({
+        section: 1,
+        sectionId: 501,
+        title: "Week 1",
+        href: `${origin}/course/section.php?id=501`,
+      }) +
+        tile({
+          section: 2,
+          sectionId: 502,
+          title: "Week 2",
+          href: `${origin}/course/section.php?id=502`,
+        })
+    )
+    const storage = createMemoryPageStorage(createStorage())
+    mockTileRequests([])
+
+    // Closed tiles -> [Week 1, Week 2]
+    const closedScan = new CoursePage(courseLink, document, { ...defaultExtensionOptions })
+    await closedScan.scan(storage)
+    expect(closedScan.resources.map((resource) => [resource.name, resource.resourceIndex])).toEqual(
+      [
+        ["Slides 501", 1],
+        ["Slides 502", 2],
+      ]
+    )
+
+    // Expanding Week 2 in the live DOM must keep [Week 1, Week 2] order and indices
+    const openWeek2 = document.createElement("ul")
+    openWeek2.id = "open-week-2"
+    openWeek2.innerHTML = sectionContent(502)
+    document
+      .getElementById("region-main")
+      ?.insertBefore(openWeek2, document.getElementById("region-main")!.firstChild)
+
+    const expandedScan = new CoursePage(courseLink, document, { ...defaultExtensionOptions })
+    await expandedScan.scan(storage)
+    expect(
+      expandedScan.resources.map((resource) => [resource.name, resource.resourceIndex])
+    ).toEqual([
+      ["Slides 501", 1],
+      ["Slides 502", 2],
+    ])
+  })
+
+  it("uses updated live tile content in deterministic tile order when a rescan fetch fails", async () => {
+    const oldFile = `${origin}/pluginfile.php/10/mod_label/intro/old.pdf`
+    const currentFile = `${origin}/pluginfile.php/10/mod_label/intro/current.pdf`
+    const addedFile = `${origin}/pluginfile.php/10/mod_label/intro/added.pdf`
+
+    const document = createTilesDocument(
+      tile({
+        section: 1,
+        sectionId: 501,
+        title: "Week 1",
+        href: `${origin}/course/section.php?id=501`,
+      }) +
+        tile({
+          section: 2,
+          sectionId: 502,
+          title: "Week 2",
+          href: `${origin}/course/section.php?id=502`,
+        })
+    )
+    const storage = createMemoryPageStorage(createStorage())
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init: { body: string }) => {
+        const [{ args }] = JSON.parse(init.body)
+        const sectionId: number = args.args[0].value
+        const html =
+          sectionId === 501
+            ? sectionContent(501)
+            : `<li id="module-5021" class="activity modtype_label"><a href="${oldFile}">Old</a></li>`
+        return { ok: true, json: async () => [{ data: { html } }] }
+      })
+    )
+
+    const initialScan = new CoursePage(courseLink, document, { ...defaultExtensionOptions })
+    await initialScan.scan(storage)
+    expect(initialScan.resources.map((resource) => resource.name)).toEqual([
+      "Slides 501",
+      "old.pdf",
+    ])
+
+    // Tile 502 is expanded live with updated links while AJAX fetch fails
+    const liveSection = document.createElement("li")
+    liveSection.className = "section main"
+    liveSection.setAttribute("data-sectionid", "502")
+    liveSection.innerHTML = `
+      <li id="module-5021" class="activity modtype_label">
+        <a href="${currentFile}">Current</a>
+        <a href="${addedFile}">Added</a>
+      </li>
+    `
+    document
+      .getElementById("region-main")
+      ?.insertBefore(liveSection, document.getElementById("region-main")!.firstChild)
+
+    mockTileRequests([502])
+    const failedRescan = new CoursePage(courseLink, document, { ...defaultExtensionOptions })
+    await failedRescan.scan(storage)
+    expect(
+      failedRescan.resources.map((resource) => [resource.name, resource.resourceIndex])
+    ).toEqual([
+      ["Slides 501", 1],
+      ["current.pdf", 2],
+      ["added.pdf", 3],
+    ])
+  })
+
+  it("suppresses duplicate live section summaries matched by data-sectionid while preserving intentional repetitions", async () => {
+    const summaryFile = `${origin}/pluginfile.php/10/course/section/501/guide.pdf`
+    const sectionHtml = `
+      <div class="summary">
+        <a href="${summaryFile}">Guide once</a>
+        <a href="${summaryFile}">Guide twice</a>
+      </div>
+      ${sectionContent(501)}
+    `
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: true, json: async () => [{ data: { html: sectionHtml } }] }))
+    )
+
+    const document = createTilesDocument(
+      tile({
+        section: 1,
+        sectionId: 501,
+        title: "Week 1",
+        href: `${origin}/course/section.php?id=501`,
+      })
+    )
+    const liveSection = document.createElement("li")
+    liveSection.className = "section main"
+    liveSection.setAttribute("data-sectionid", "501")
+    liveSection.innerHTML = sectionHtml
+    document.getElementById("region-main")?.appendChild(liveSection)
+
+    const course = await scan(document)
+    expect(course.resources.map((resource) => [resource.name, resource.resourceIndex])).toEqual([
+      ["Slides 501", 1],
+      ["guide.pdf", 2],
+      ["guide.pdf", 3],
+    ])
+  })
 })

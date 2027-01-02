@@ -1,3 +1,4 @@
+import pLimit from "p-limit"
 import {
   Activity,
   CourseData,
@@ -26,7 +27,13 @@ import {
   markResourcesAsSeen,
 } from "../tracking/tracking"
 
-const MODULE_SELECTOR = "li[id^='module-']"
+export const MODULE_SELECTOR = "li[id^='module-']"
+const MEDIA_CONTAINER_SELECTOR = "video, audio"
+const IMAGE_TAG_NAME = "IMG"
+const ANCHOR_SELECTOR = "a"
+const HEAD_REQUEST_METHOD = "HEAD"
+const LAST_MODIFIED_HEADER = "last-modified"
+export const MAX_CONCURRENT_HEAD_REQUESTS = 6
 
 // Until Moodle 5.1 a script redraws the files of a folder. It leaves out the content of every
 // subfolder that is closed. The script is the TreeView of YUI 2, which marks the button that opens
@@ -58,6 +65,9 @@ abstract class MoodlePage {
 
   /** Files whose date could not be looked up in this scan. */
   private unknownLastModified = new Set<string>()
+  private scannedPluginFileNodes = new Set<HTMLElement>()
+  private scannedFolderContainers = new Set<HTMLElement>()
+  private seenHrefsByMediaContainer = new Map<HTMLElement, Set<string>>()
 
   /** The page as Moodle sends it. Only loaded when a script left out files of closed subfolders. */
   private pageBeforeScripts?: Promise<Document | undefined>
@@ -109,6 +119,10 @@ abstract class MoodlePage {
 
   protected async afterDetection(storage: PageStorage): Promise<void> {}
 
+  protected isIgnoredElement(_node: HTMLElement): boolean {
+    return false
+  }
+
   /**
    * Asks Moodle when a file was last changed. Only done when the user wants updated files to
    * be detected.
@@ -118,18 +132,49 @@ abstract class MoodlePage {
    * the network drops the request. The scan goes on without the date in that case.
    */
   private async getLastModifiedHeader(href: string): Promise<string | undefined> {
-    if (!this.options.detectFileUpdates) return undefined
-
     try {
       const headResponse = await fetch(href, {
-        method: "HEAD",
+        method: HEAD_REQUEST_METHOD,
       })
-      return headResponse.headers.get("last-modified") ?? undefined
+      if (!headResponse.ok) {
+        logger.debug(`Could not look up the date of ${href} (status ${headResponse.status})`)
+        this.unknownLastModified.add(href)
+        return undefined
+      }
+      return headResponse.headers.get(LAST_MODIFIED_HEADER) ?? undefined
     } catch (error) {
       logger.debug(error, `Could not look up the date of ${href}`)
       this.unknownLastModified.add(href)
       return undefined
     }
+  }
+
+  private async populateLastModifiedHeaders(): Promise<void> {
+    if (!this.options.detectFileUpdates || this.resources.length === 0) {
+      return
+    }
+
+    const resourcesByHref = new Map<string, Resource[]>()
+    for (const resource of this.resources) {
+      const matchingResources = resourcesByHref.get(resource.href)
+      if (matchingResources) {
+        matchingResources.push(resource)
+      } else {
+        resourcesByHref.set(resource.href, [resource])
+      }
+    }
+
+    const limit = pLimit(MAX_CONCURRENT_HEAD_REQUESTS)
+    await Promise.all(
+      Array.from(resourcesByHref.entries()).map(([href, resources]) =>
+        limit(async () => {
+          const lastModified = await this.getLastModifiedHeader(href)
+          for (const resource of resources) {
+            resource.lastModified = lastModified
+          }
+        })
+      )
+    )
   }
 
   private getFileTypeOfModule(node: HTMLElement, name: string): FileType | undefined {
@@ -139,7 +184,7 @@ abstract class MoodlePage {
     return fileTypeOfIcon ?? getFileTypeOfFileName(name)
   }
 
-  private async addFile(node: HTMLElement, type: "file" | "url") {
+  private addFile(node: HTMLElement, type: "file" | "url"): void {
     const href = parser.parseURLFromNode(node, type, this.options)
     if (href === "") return
 
@@ -156,7 +201,7 @@ abstract class MoodlePage {
       isUpdated: false,
       resourceIndex: this.resources.length + 1,
       sectionIndex,
-      lastModified: await this.getLastModifiedHeader(href),
+      lastModified: undefined,
     }
 
     this.resources.push(resource)
@@ -175,16 +220,25 @@ abstract class MoodlePage {
   protected async addFolderFiles(
     container: HTMLElement,
     folderName: string,
-    type: "pluginfile" | "media" = "pluginfile"
+    types: ReadonlyArray<"pluginfile" | "media"> = ["pluginfile", "media"]
   ): Promise<void> {
-    const selector = parser.getQuerySelector(type, this.options)
+    this.scannedFolderContainers.add(container)
+    const selectors = types.map((type) => parser.getQuerySelector(type, this.options))
 
     // The script can redraw the folder during the scan, so nothing may happen between these two
-    const nodes = Array.from(container.querySelectorAll<HTMLElement>(selector))
+    const liveNodes = selectors.flatMap((selector) =>
+      Array.from(container.querySelectorAll<HTMLElement>(selector))
+    )
     const isMissingFiles = hasClosedSubfolder(container)
 
-    for (const node of nodes) {
-      await this.addPluginFile(node, folderName, container)
+    const liveCountsByHref = new Map<string, number>()
+    const countedLiveNodes = new Set<HTMLElement>()
+    for (const node of liveNodes) {
+      const href = this.addPluginFile(node, folderName, container)
+      if (href !== undefined) {
+        countedLiveNodes.add(node)
+        liveCountsByHref.set(href, (liveCountsByHref.get(href) ?? 0) + 1)
+      }
     }
     if (!isMissingFiles) {
       return
@@ -192,26 +246,122 @@ abstract class MoodlePage {
 
     this.pageBeforeScripts ??= this.loadPageBeforeScripts()
     const completeContainer = (await this.pageBeforeScripts)?.getElementById(container.id)
-    const completeNodes = completeContainer?.querySelectorAll<HTMLElement>(selector) ?? []
-    for (const node of Array.from(completeNodes)) {
-      await this.addPluginFile(node, folderName, container)
+    const reconciliationContainer = completeContainer ?? container
+
+    const completeNodes = selectors.flatMap((selector) =>
+      Array.from(reconciliationContainer.querySelectorAll<HTMLElement>(selector))
+    )
+    const nodesToReconcile: HTMLElement[] = []
+    for (const node of completeNodes) {
+      if (countedLiveNodes.has(node)) {
+        const href = parser.parseURLFromNode(node, "pluginfile", this.options)
+        if (href) {
+          const remainingLiveCount = liveCountsByHref.get(href) ?? 0
+          if (remainingLiveCount > 0) {
+            liveCountsByHref.set(href, remainingLiveCount - 1)
+          }
+        }
+        continue
+      }
+      nodesToReconcile.push(node)
+    }
+
+    for (const node of nodesToReconcile) {
+      const href = parser.parseURLFromNode(node, "pluginfile", this.options)
+      if (!href) {
+        continue
+      }
+
+      if (this.isImageWrappedBySamePluginFileLink(node, href)) {
+        continue
+      }
+
+      const seenHrefsInMediaContainer = this.getSeenHrefsInMediaContainer(node)
+      if (seenHrefsInMediaContainer?.has(href)) {
+        continue
+      }
+
+      const remainingLiveCount = liveCountsByHref.get(href) ?? 0
+      if (remainingLiveCount > 0) {
+        seenHrefsInMediaContainer?.add(href)
+        liveCountsByHref.set(href, remainingLiveCount - 1)
+        continue
+      }
+
+      this.addPluginFile(node, folderName, container)
     }
   }
 
-  private async addPluginFile(
+  private getSeenHrefsInMediaContainer(node: HTMLElement): Set<string> | undefined {
+    const mediaContainer = node.closest<HTMLElement>(MEDIA_CONTAINER_SELECTOR)
+    if (mediaContainer === null) {
+      return undefined
+    }
+
+    let seenHrefs = this.seenHrefsByMediaContainer.get(mediaContainer)
+    if (!seenHrefs) {
+      seenHrefs = new Set<string>()
+      this.seenHrefsByMediaContainer.set(mediaContainer, seenHrefs)
+    }
+    return seenHrefs
+  }
+
+  private isInsideScannedFolderContainer(node: HTMLElement): boolean {
+    if (this.scannedFolderContainers.size === 0) {
+      return false
+    }
+
+    let current: HTMLElement | null = node
+    while (current !== null) {
+      if (this.scannedFolderContainers.has(current)) {
+        return true
+      }
+      current = current.parentElement
+    }
+    return false
+  }
+
+  private isImageWrappedBySamePluginFileLink(node: HTMLElement, href: string): boolean {
+    if (node.tagName.toUpperCase() !== IMAGE_TAG_NAME) {
+      return false
+    }
+
+    const enclosingLink = node.closest<HTMLElement>(ANCHOR_SELECTOR)
+    if (enclosingLink === null) {
+      return false
+    }
+
+    return parser.parseURLFromNode(enclosingLink, "pluginfile", this.options) === href
+  }
+
+  private addPluginFile(
     node: HTMLElement,
     folderName?: string,
     placeOnPage: HTMLElement = node
-  ): Promise<void> {
+  ): string | undefined {
+    const isPageWidePass = folderName === undefined
+    if (isPageWidePass && this.isInsideScannedFolderContainer(node)) {
+      return undefined
+    }
+    if (this.scannedPluginFileNodes.has(node)) {
+      return undefined
+    }
+    this.scannedPluginFileNodes.add(node)
+
     const href = parser.parseURLFromNode(node, "pluginfile", this.options)
     if (!href) {
-      return
+      return undefined
     }
 
-    const isAlreadyListed = this.resources.some((resource) => resource.href === href)
-    if (isAlreadyListed) {
-      return
+    if (this.isImageWrappedBySamePluginFileLink(node, href)) {
+      return undefined
     }
+
+    const seenHrefsInMediaContainer = this.getSeenHrefsInMediaContainer(node)
+    if (seenHrefsInMediaContainer?.has(href)) {
+      return undefined
+    }
+    seenHrefsInMediaContainer?.add(href)
 
     const subfolders = folderName === undefined ? [] : parseSubfoldersFromFolderFileURL(href)
     const folderArchiveURL = this.getFolderArchiveURLOfFile(placeOnPage, href)
@@ -231,10 +381,11 @@ abstract class MoodlePage {
       isUpdated: false,
       resourceIndex: this.resources.length + 1,
       sectionIndex,
-      lastModified: await this.getLastModifiedHeader(href),
+      lastModified: undefined,
     }
 
     this.resources.push(resource)
+    return href
   }
 
   /**
@@ -265,7 +416,7 @@ abstract class MoodlePage {
     return `${baseURL}/mod/folder/download_folder.php?id=${downloadId}`
   }
 
-  private async addLinkedFolder(node: HTMLElement, href: string, name: string): Promise<void> {
+  private addLinkedFolder(node: HTMLElement, href: string, name: string): void {
     const section = this.getSectionName(node)
     const sectionIndex = this.getSectionIndex(section, node, href)
     const resource: FolderResource = {
@@ -278,17 +429,17 @@ abstract class MoodlePage {
       isUpdated: false,
       resourceIndex: this.resources.length + 1,
       sectionIndex,
-      lastModified: await this.getLastModifiedHeader(href),
+      lastModified: undefined,
     }
 
     this.resources.push(resource)
   }
 
-  private async addFolder(node: HTMLElement) {
+  private async addFolder(node: HTMLElement): Promise<void> {
     const name = parser.parseFileNameFromNode(node)
     const href = parser.parseURLFromNode(node, "folder", this.options)
     if (href !== "") {
-      await this.addLinkedFolder(node, href, name)
+      this.addLinkedFolder(node, href, name)
       return
     }
 
@@ -300,7 +451,7 @@ abstract class MoodlePage {
     await this.addFolderFiles(node, name)
   }
 
-  private async addActivityNode(node: HTMLElement) {
+  private addActivityNode(node: HTMLElement): void {
     if (!this.isCoursePage) {
       return
     }
@@ -329,6 +480,9 @@ abstract class MoodlePage {
     this.resources = []
     this.activities = []
     this.sections = new CourseSections()
+    this.scannedPluginFileNodes.clear()
+    this.scannedFolderContainers.clear()
+    this.seenHrefsByMediaContainer.clear()
     this.unknownLastModified = new Set()
     this.folderArchiveURLByModule.clear()
 
@@ -339,6 +493,7 @@ abstract class MoodlePage {
     }
 
     await this.addItemsOfPage(this.mainHTML)
+    await this.populateLastModifiedHeaders()
 
     logger.debug(
       { resourceCount: this.resources.length, activityCount: this.activities.length },
@@ -347,9 +502,11 @@ abstract class MoodlePage {
   }
 
   protected async addItemsOfPage(mainHTML: HTMLElement): Promise<void> {
-    const modules = mainHTML.querySelectorAll<HTMLElement>(MODULE_SELECTOR)
+    const modules = Array.from(mainHTML.querySelectorAll<HTMLElement>(MODULE_SELECTOR)).filter(
+      (node) => !this.isIgnoredElement(node)
+    )
     if (modules.length > 0) {
-      for (const node of Array.from(modules)) {
+      for (const node of modules) {
         const isFile = node.classList.contains("resource")
         const isFolder = node.classList.contains("folder")
         const isURL = node.classList.contains("url")
@@ -361,57 +518,73 @@ abstract class MoodlePage {
         }
 
         if (isFile) {
-          await this.addFile(node, "file")
+          this.addFile(node, "file")
         } else if (isFolder) {
           await this.addFolder(node)
         } else if (isURL) {
           if (this.isLinkToFile(node)) {
-            await this.addFile(node, "url")
+            this.addFile(node, "url")
           } else if (parser.parseURLFromNode(node, "activity", this.options) !== "") {
             // A link to a website is not a file but still something the course offers
-            await this.addActivityNode(node)
+            this.addActivityNode(node)
           }
         } else {
-          await this.addActivityNode(node)
+          this.addActivityNode(node)
         }
       }
 
       // Check for pluginfiles that could be anywhere on the page
       const pluginFileNodes = Array.from(
         mainHTML.querySelectorAll<HTMLElement>(parser.getQuerySelector("pluginfile", this.options))
-      )
+      ).filter((node) => !this.isIgnoredElement(node))
       const mediaFileNodes = Array.from(
         mainHTML.querySelectorAll<HTMLElement>(parser.getQuerySelector("media", this.options))
-      )
-      await Promise.all(pluginFileNodes.map((n) => this.addPluginFile(n)))
-      await Promise.all(mediaFileNodes.map((n) => this.addPluginFile(n)))
+      ).filter((node) => !this.isIgnoredElement(node))
+      for (const node of pluginFileNodes) {
+        this.addPluginFile(node)
+      }
+      for (const node of mediaFileNodes) {
+        this.addPluginFile(node)
+      }
     } else {
       // Backup solution that is a little more brute force
       const fileNodes = Array.from(
         mainHTML.querySelectorAll<HTMLElement>(parser.getQuerySelector("file", this.options))
-      )
+      ).filter((node) => !this.isIgnoredElement(node))
       const pluginFileNodes = Array.from(
         mainHTML.querySelectorAll<HTMLElement>(parser.getQuerySelector("pluginfile", this.options))
-      )
+      ).filter((node) => !this.isIgnoredElement(node))
       const urlFileNodes = Array.from(
         mainHTML.querySelectorAll<HTMLElement>(parser.getQuerySelector("url", this.options))
-      ).filter((n) => this.isLinkToFile(n))
+      ).filter((node) => !this.isIgnoredElement(node) && this.isLinkToFile(node))
       const mediaFileNodes = Array.from(
         mainHTML.querySelectorAll<HTMLElement>(parser.getQuerySelector("media", this.options))
-      )
+      ).filter((node) => !this.isIgnoredElement(node))
       const folderNodes = Array.from(
         mainHTML.querySelectorAll<HTMLElement>(parser.getQuerySelector("folder", this.options))
-      )
+      ).filter((node) => !this.isIgnoredElement(node))
       const activities = Array.from(
         mainHTML.querySelectorAll<HTMLElement>(parser.getQuerySelector("activity", this.options))
-      )
+      ).filter((node) => !this.isIgnoredElement(node))
 
-      await Promise.all(fileNodes.map((n) => this.addFile(n, "file")))
-      await Promise.all(pluginFileNodes.map((n) => this.addPluginFile(n)))
-      await Promise.all(urlFileNodes.map((n) => this.addFile(n, "url")))
-      await Promise.all(mediaFileNodes.map((n) => this.addPluginFile(n)))
-      await Promise.all(folderNodes.map((n) => this.addFolder(n)))
-      await Promise.all(activities.map((n) => this.addActivityNode(n)))
+      for (const node of fileNodes) {
+        this.addFile(node, "file")
+      }
+      for (const node of pluginFileNodes) {
+        this.addPluginFile(node)
+      }
+      for (const node of urlFileNodes) {
+        this.addFile(node, "url")
+      }
+      for (const node of mediaFileNodes) {
+        this.addPluginFile(node)
+      }
+      for (const node of folderNodes) {
+        await this.addFolder(node)
+      }
+      for (const node of activities) {
+        this.addActivityNode(node)
+      }
     }
   }
 

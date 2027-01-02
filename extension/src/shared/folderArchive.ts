@@ -1,5 +1,9 @@
 import type { FolderResource, Resource } from "@types"
 
+function getResourceSelectionKey(resource: Resource): string {
+  return `${resource.href}\0${resource.resourceIndex}\0${resource.folderArchiveURL ?? ""}`
+}
+
 /**
  * The ZIP files that can be saved in place of their files. Moodle's ZIP file always contains the
  * whole folder, so it only replaces the files when every one of them is selected.
@@ -8,17 +12,18 @@ function getFullySelectedFolderArchiveURLs(
   listedResources: Resource[],
   selectedResources: Resource[]
 ): Set<string> {
-  const selectedHrefs = new Set(selectedResources.map((resource) => resource.href))
+  const selectedKeys = new Set(selectedResources.map(getResourceSelectionKey))
   const folderArchiveURLs = new Set<string>()
   const partlySelectedFolderArchiveURLs = new Set<string>()
 
-  for (const { href, folderArchiveURL } of listedResources) {
+  for (const resource of listedResources) {
+    const { folderArchiveURL } = resource
     if (folderArchiveURL === undefined) {
       continue
     }
 
     folderArchiveURLs.add(folderArchiveURL)
-    if (!selectedHrefs.has(href)) {
+    if (!selectedKeys.has(getResourceSelectionKey(resource))) {
       partlySelectedFolderArchiveURLs.add(folderArchiveURL)
     }
   }

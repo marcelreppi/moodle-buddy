@@ -79,4 +79,19 @@ describe("replaceFilesWithFolderArchives", () => {
       replaceFilesWithFolderArchives(LISTED, selectedCopies).map((resource) => resource.href)
     ).toEqual([FOLDER_ARCHIVE])
   })
+
+  it("does not replace a partly selected folder when the unselected file shares an href with a selected file outside the folder", () => {
+    const externalCopy = file("lab-1.pdf", {
+      partOfFolder: "",
+      folderArchiveURL: undefined,
+      resourceIndex: 3,
+    })
+    const listedWithDuplicateHref = [LAB_SHEET, SOLUTION, externalCopy]
+    const selected = [
+      { ...SOLUTION, selected: true },
+      { ...externalCopy, selected: true },
+    ]
+
+    expect(replaceFilesWithFolderArchives(listedWithDuplicateHref, selected)).toEqual(selected)
+  })
 })

@@ -167,10 +167,10 @@ describe("FolderPage", () => {
     expect(folder.getNumberOfUpdates()).toBe(0)
   })
 
-  it("lists a file only once when the page links it twice", async () => {
+  it("lists every link when the page links the same file twice", async () => {
     const { folder } = await scanFolder(fileTree([LAB_SHEET, LAB_SHEET]))
 
-    expect(folder.resources.map((resource) => resource.href)).toEqual([LAB_SHEET])
+    expect(folder.resources.map((resource) => resource.href)).toEqual([LAB_SHEET, LAB_SHEET])
   })
 
   it("finds nothing in an empty folder", async () => {

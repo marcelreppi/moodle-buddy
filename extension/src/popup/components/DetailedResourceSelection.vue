@@ -46,7 +46,7 @@
         </label>
         <label
           v-for="resource in group.resources"
-          :key="resource.href"
+          :key="getResourceRowKey(resource)"
           :data-href="resource.href"
           class="resource"
           @mouseenter="selectWhileDragging($event, resource)"
@@ -98,6 +98,10 @@ const filteredResources = computed(() =>
 )
 
 const visibleGroups = computed(() => getVisibleResourceGroups(filteredResources.value))
+
+function getResourceRowKey(resource: Resource): string {
+  return `${resource.href}-${resource.resourceIndex}`
+}
 
 function areAllSelected(resources: Resource[]): boolean {
   return resources.every((resource) => resource.selected)

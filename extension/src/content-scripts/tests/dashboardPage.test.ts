@@ -95,6 +95,8 @@ async function openDashboard(setup: {
       const id = Number(new URL(link).searchParams.get("id"))
       if (setup.failingCourses?.includes(id)) throw new TypeError("Failed to fetch")
       return {
+        ok: true,
+        status: 200,
         url: link,
         headers: { get: () => setup.lastModifiedByHref?.[link] ?? null },
         text: async () => setup.coursePages?.[id] ?? coursePage(id),
