@@ -8,6 +8,9 @@ import MoodlePage, { MODULE_SELECTOR } from "./MoodlePage"
 const TILES_CONTAINER_ID = "moodle-buddy-tiles-content"
 const TILES_CONTAINER_SELECTOR = `[id="${TILES_CONTAINER_ID}"]`
 const TILE_SECTION_ID_PREFIX = "section-"
+const LIVE_SECTION_SELECTOR = "[data-sectionid]"
+const LIVE_SECTION_ID_ATTRIBUTE = "data-sectionid"
+const LIVE_SECTION_CONTENT_SELECTOR = `${MODULE_SELECTOR}, a[href*="pluginfile.php"], img[src*="pluginfile.php"], source[src*="pluginfile.php"]`
 const SUBSECTION_CLASS = "modtype_subsection"
 
 function parseHTMLNodes(html: string): ChildNode[] {
@@ -157,11 +160,18 @@ class CoursePage extends MoodlePage {
       const nextWrappers: HTMLElement[] = []
       for (const { sectionId } of uniqueTiles) {
         const wrapperId = `${TILE_SECTION_ID_PREFIX}${sectionId}`
-        const wrapper = fetchedBySectionId.has(wrapperId)
-          ? fetchedBySectionId.get(wrapperId)
-          : existingWrappersBySectionId.get(wrapperId)
-        if (wrapper) {
-          nextWrappers.push(wrapper)
+        if (fetchedBySectionId.has(wrapperId)) {
+          const fetchedWrapper = fetchedBySectionId.get(wrapperId)
+          if (fetchedWrapper) {
+            nextWrappers.push(fetchedWrapper)
+          }
+          continue
+        }
+
+        const cachedWrapper = existingWrappersBySectionId.get(wrapperId)
+        if (cachedWrapper) {
+          this.syncStaleTileWrapperWithLiveDOM(cachedWrapper, sectionId)
+          nextWrappers.push(cachedWrapper)
         }
       }
 
@@ -192,6 +202,43 @@ class CoursePage extends MoodlePage {
     )
   }
 
+  private syncStaleTileWrapperWithLiveDOM(wrapper: HTMLElement, sectionId: string): void {
+    if (!this.mainHTML) {
+      return
+    }
+
+    const liveSection = Array.from(
+      this.mainHTML.querySelectorAll<HTMLElement>(`[${LIVE_SECTION_ID_ATTRIBUTE}="${sectionId}"]`)
+    ).find((section) => section.closest(TILES_CONTAINER_SELECTOR) === null)
+
+    if (liveSection && liveSection.querySelector(LIVE_SECTION_CONTENT_SELECTOR) !== null) {
+      wrapper.replaceChildren(
+        ...Array.from(liveSection.childNodes).map((child) => child.cloneNode(true))
+      )
+      return
+    }
+
+    const liveModulesById = new Map<string, HTMLElement>()
+    for (const moduleNode of Array.from(
+      this.mainHTML.querySelectorAll<HTMLElement>(MODULE_SELECTOR)
+    )) {
+      const isInsideTilesContainer = moduleNode.closest(TILES_CONTAINER_SELECTOR) !== null
+      if (!isInsideTilesContainer && moduleNode.id) {
+        liveModulesById.set(moduleNode.id, moduleNode)
+      }
+    }
+
+    for (const cachedModule of Array.from(wrapper.querySelectorAll<HTMLElement>(MODULE_SELECTOR))) {
+      if (cachedModule.classList.contains(SUBSECTION_CLASS)) {
+        continue
+      }
+      const liveModule = liveModulesById.get(cachedModule.id)
+      if (liveModule) {
+        cachedModule.replaceWith(liveModule.cloneNode(true))
+      }
+    }
+  }
+
   private collectIgnoredTileElements(): void {
     if (!this.mainHTML) {
       return
@@ -205,6 +252,7 @@ class CoursePage extends MoodlePage {
     }
 
     const seenSectionIds = new Set<string>()
+    const seenInjectedSectionNumericIds = new Set<string>()
     const seenInjectedModuleIds = new Set<string>()
     const seenInjectedSubsectionIds = new Set<string>()
 
@@ -216,6 +264,7 @@ class CoursePage extends MoodlePage {
           continue
         }
         seenSectionIds.add(sectionId)
+        seenInjectedSectionNumericIds.add(sectionId.slice(TILE_SECTION_ID_PREFIX.length))
 
         for (const moduleNode of Array.from(
           sectionWrapper.querySelectorAll<HTMLElement>(MODULE_SELECTOR)
@@ -227,7 +276,7 @@ class CoursePage extends MoodlePage {
           const isSubsection = moduleNode.classList.contains(SUBSECTION_CLASS)
           if (isSubsection) {
             if (seenInjectedSubsectionIds.has(moduleId)) {
-              this.ignoreDuplicateSubsection(moduleNode, seenInjectedModuleIds)
+              this.ignoreDuplicateContainer(moduleNode, seenInjectedModuleIds)
             } else {
               seenInjectedSubsectionIds.add(moduleId)
             }
@@ -242,20 +291,36 @@ class CoursePage extends MoodlePage {
       }
     }
 
+    // Suppress live expanded tile sections (including summaries) when the injected copy is present
+    for (const liveSection of Array.from(
+      this.mainHTML.querySelectorAll<HTMLElement>(LIVE_SECTION_SELECTOR)
+    )) {
+      const isInsideTilesContainer = liveSection.closest(TILES_CONTAINER_SELECTOR) !== null
+      const liveSectionId = liveSection.getAttribute(LIVE_SECTION_ID_ATTRIBUTE)
+      if (
+        isInsideTilesContainer ||
+        !liveSectionId ||
+        !seenInjectedSectionNumericIds.has(liveSectionId)
+      ) {
+        continue
+      }
+      this.ignoreDuplicateContainer(liveSection, seenInjectedModuleIds)
+    }
+
     // Prefer the deterministically ordered injected tile copies over live duplicates outside the container
     for (const moduleNode of Array.from(
       this.mainHTML.querySelectorAll<HTMLElement>(MODULE_SELECTOR)
     )) {
       const isInsideTilesContainer = moduleNode.closest(TILES_CONTAINER_SELECTOR) !== null
       const moduleId = moduleNode.id
-      if (isInsideTilesContainer || !moduleId) {
+      if (isInsideTilesContainer || !moduleId || this.isIgnoredElement(moduleNode)) {
         continue
       }
 
       const isSubsection = moduleNode.classList.contains(SUBSECTION_CLASS)
       if (isSubsection) {
         if (seenInjectedSubsectionIds.has(moduleId)) {
-          this.ignoreDuplicateSubsection(moduleNode, seenInjectedModuleIds)
+          this.ignoreDuplicateContainer(moduleNode, seenInjectedModuleIds)
         }
         continue
       }
@@ -265,17 +330,14 @@ class CoursePage extends MoodlePage {
     }
   }
 
-  private ignoreDuplicateSubsection(
-    subsectionNode: HTMLElement,
-    knownModuleIds: Set<string>
-  ): void {
+  private ignoreDuplicateContainer(containerNode: HTMLElement, knownModuleIds: Set<string>): void {
     const childModules = Array.from(
-      subsectionNode.querySelectorAll<HTMLElement>(MODULE_SELECTOR)
+      containerNode.querySelectorAll<HTMLElement>(MODULE_SELECTOR)
     ).filter((child) => !child.classList.contains(SUBSECTION_CLASS))
     const uniqueChildModules = childModules.filter((child) => !knownModuleIds.has(child.id))
 
     if (uniqueChildModules.length === 0) {
-      this.ignoredTileElements.add(subsectionNode)
+      this.ignoredTileElements.add(containerNode)
       return
     }
 
@@ -285,7 +347,7 @@ class CoursePage extends MoodlePage {
         this.ignoredTileElements.add(child)
       }
     }
-    for (const element of Array.from(subsectionNode.querySelectorAll<HTMLElement>("*"))) {
+    for (const element of Array.from(containerNode.querySelectorAll<HTMLElement>("*"))) {
       const isWithinUniqueModule = uniqueChildModules.some(
         (uniqueModule) => uniqueModule === element || uniqueModule.contains(element)
       )

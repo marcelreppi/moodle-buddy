@@ -794,4 +794,108 @@ describe("CoursePage in the tiles format", () => {
       ["Slides 502", 2],
     ])
   })
+
+  it("uses updated live tile content in deterministic tile order when a rescan fetch fails", async () => {
+    const oldFile = `${origin}/pluginfile.php/10/mod_label/intro/old.pdf`
+    const currentFile = `${origin}/pluginfile.php/10/mod_label/intro/current.pdf`
+    const addedFile = `${origin}/pluginfile.php/10/mod_label/intro/added.pdf`
+
+    const document = createTilesDocument(
+      tile({
+        section: 1,
+        sectionId: 501,
+        title: "Week 1",
+        href: `${origin}/course/section.php?id=501`,
+      }) +
+        tile({
+          section: 2,
+          sectionId: 502,
+          title: "Week 2",
+          href: `${origin}/course/section.php?id=502`,
+        })
+    )
+    const storage = createMemoryPageStorage(createStorage())
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init: { body: string }) => {
+        const [{ args }] = JSON.parse(init.body)
+        const sectionId: number = args.args[0].value
+        const html =
+          sectionId === 501
+            ? sectionContent(501)
+            : `<li id="module-5021" class="activity modtype_label"><a href="${oldFile}">Old</a></li>`
+        return { ok: true, json: async () => [{ data: { html } }] }
+      })
+    )
+
+    const initialScan = new CoursePage(courseLink, document, { ...defaultExtensionOptions })
+    await initialScan.scan(storage)
+    expect(initialScan.resources.map((resource) => resource.name)).toEqual([
+      "Slides 501",
+      "old.pdf",
+    ])
+
+    // Tile 502 is expanded live with updated links while AJAX fetch fails
+    const liveSection = document.createElement("li")
+    liveSection.className = "section main"
+    liveSection.setAttribute("data-sectionid", "502")
+    liveSection.innerHTML = `
+      <li id="module-5021" class="activity modtype_label">
+        <a href="${currentFile}">Current</a>
+        <a href="${addedFile}">Added</a>
+      </li>
+    `
+    document
+      .getElementById("region-main")
+      ?.insertBefore(liveSection, document.getElementById("region-main")!.firstChild)
+
+    mockTileRequests([502])
+    const failedRescan = new CoursePage(courseLink, document, { ...defaultExtensionOptions })
+    await failedRescan.scan(storage)
+    expect(
+      failedRescan.resources.map((resource) => [resource.name, resource.resourceIndex])
+    ).toEqual([
+      ["Slides 501", 1],
+      ["current.pdf", 2],
+      ["added.pdf", 3],
+    ])
+  })
+
+  it("suppresses duplicate live section summaries matched by data-sectionid while preserving intentional repetitions", async () => {
+    const summaryFile = `${origin}/pluginfile.php/10/course/section/501/guide.pdf`
+    const sectionHtml = `
+      <div class="summary">
+        <a href="${summaryFile}">Guide once</a>
+        <a href="${summaryFile}">Guide twice</a>
+      </div>
+      ${sectionContent(501)}
+    `
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: true, json: async () => [{ data: { html: sectionHtml } }] }))
+    )
+
+    const document = createTilesDocument(
+      tile({
+        section: 1,
+        sectionId: 501,
+        title: "Week 1",
+        href: `${origin}/course/section.php?id=501`,
+      })
+    )
+    const liveSection = document.createElement("li")
+    liveSection.className = "section main"
+    liveSection.setAttribute("data-sectionid", "501")
+    liveSection.innerHTML = sectionHtml
+    document.getElementById("region-main")?.appendChild(liveSection)
+
+    const course = await scan(document)
+    expect(course.resources.map((resource) => [resource.name, resource.resourceIndex])).toEqual([
+      ["Slides 501", 1],
+      ["guide.pdf", 2],
+      ["guide.pdf", 3],
+    ])
+  })
 })
