@@ -142,6 +142,8 @@ async function scanOverview(retry = 0) {
 
           if (link !== res.url) {
             // Skipping unexpected resolved link because sometimes there can be a redirect to other Moodle pages
+            scanTotal--
+            sendScanProgress()
             continue
           }
 

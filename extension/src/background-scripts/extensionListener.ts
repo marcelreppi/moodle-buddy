@@ -268,8 +268,17 @@ chrome.runtime.onMessage.addListener(
   }
 )
 
-chrome.tabs.onHighlighted.addListener(async (tab) => {
-  chrome.tabs.sendMessage(tab.tabIds[0], {
-    command: COMMANDS.ENSURE_CORRECT_BADGE,
-  })
+chrome.tabs.onHighlighted.addListener((highlightInfo) => {
+  const highlightedTabId = highlightInfo.tabIds[0]
+  if (highlightedTabId === undefined) {
+    return
+  }
+
+  void chrome.tabs
+    .sendMessage(highlightedTabId, {
+      command: COMMANDS.ENSURE_CORRECT_BADGE,
+    })
+    .catch((error) => {
+      logger.debug(error)
+    })
 })

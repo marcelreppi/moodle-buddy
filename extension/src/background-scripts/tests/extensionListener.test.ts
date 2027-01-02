@@ -1,13 +1,21 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 
+import { COMMANDS } from "@shared/constants"
 import { USAGE_DATA_CHOICE, saveUsageDataChoice } from "@shared/firefoxDataConsent"
+import logger from "@shared/logger"
+import { settle } from "../../../test/settle"
 
 const CONSENT_PAGE = "/pages/consent/consent.html"
 const UPDATE_PAGE = "/pages/update/update.html"
 const FIREFOX = "moz-extension"
 const CHROME = "chrome-extension"
+const HIGHLIGHTED_TAB_ID = 42
+const MISSING_RECEIVER_ERROR = new Error(
+  "Could not establish connection. Receiving end does not exist."
+)
 
 type InstalledListener = (details: { reason: string; previousVersion?: string }) => Promise<void>
+type HighlightedListener = (highlightInfo: { tabIds: number[] }) => void
 
 const originalChrome = chrome
 
@@ -22,6 +30,8 @@ async function loadExtension(protocol: string, dataPermissions?: string[]) {
   const createTab = vi.fn(async (_tab: { url: string }) => undefined)
   const setUninstallURL = vi.fn((_url: string) => undefined)
   const onInstalled = vi.fn((_listener: InstalledListener) => undefined)
+  const onHighlighted = vi.fn((_listener: HighlightedListener) => undefined)
+  const sendMessage = vi.fn(async (_tabId: number, _message: unknown) => undefined)
   const event = { addListener: vi.fn() }
   vi.stubGlobal("chrome", {
     ...originalChrome,
@@ -41,12 +51,19 @@ async function loadExtension(protocol: string, dataPermissions?: string[]) {
       },
       onChanged: event,
     },
-    tabs: { create: createTab, onHighlighted: event, onUpdated: event },
+    tabs: {
+      create: createTab,
+      onHighlighted: { addListener: onHighlighted },
+      onUpdated: event,
+      sendMessage,
+    },
   })
   await import("../extensionListener")
 
   return {
     install: onInstalled.mock.calls[0][0],
+    highlightTab: onHighlighted.mock.calls[0][0],
+    sendMessage,
     getOpenedUrls: () => createTab.mock.calls.map(([{ url }]) => url),
     setUninstallURL,
   }
@@ -134,5 +151,29 @@ describe("saveUsageDataChoice", () => {
 
     expect(choice).toBe(USAGE_DATA_CHOICE.WITH_BROWSER_ID)
     expect(request).not.toHaveBeenCalled()
+  })
+})
+
+describe("tab highlight badge sync", () => {
+  it("logs a debug message instead of rejecting when the highlighted tab has no receiver", async () => {
+    const { highlightTab, sendMessage } = await loadExtension(CHROME)
+    sendMessage.mockRejectedValueOnce(MISSING_RECEIVER_ERROR)
+
+    highlightTab({ tabIds: [HIGHLIGHTED_TAB_ID] })
+    await settle()
+
+    expect(sendMessage).toHaveBeenCalledWith(HIGHLIGHTED_TAB_ID, {
+      command: COMMANDS.ENSURE_CORRECT_BADGE,
+    })
+    expect(logger.debug).toHaveBeenCalledWith(MISSING_RECEIVER_ERROR)
+  })
+
+  it("does nothing when no tab id is highlighted", async () => {
+    const { highlightTab, sendMessage } = await loadExtension(CHROME)
+
+    highlightTab({ tabIds: [] })
+    await settle()
+
+    expect(sendMessage).not.toHaveBeenCalled()
   })
 })

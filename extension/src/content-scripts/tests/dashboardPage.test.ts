@@ -11,6 +11,7 @@ import {
   DownloadMessage,
   DownloadFinishedMessage,
   Message,
+  ScanInProgressMessage,
 } from "types"
 
 function isDashboardScanResult(
@@ -51,6 +52,7 @@ function coursePage(id: number): string {
 async function openDashboard(setup: {
   storedOptions?: typeof defaultExtensionOptions
   failingCourses?: number[]
+  redirectedCourses?: Record<number, string>
   courseData?: Record<string, unknown>
   mainContent?: string
   coursePages?: Record<number, string>
@@ -95,7 +97,7 @@ async function openDashboard(setup: {
       const id = Number(new URL(link).searchParams.get("id"))
       if (setup.failingCourses?.includes(id)) throw new TypeError("Failed to fetch")
       return {
-        url: link,
+        url: setup.redirectedCourses?.[id] ?? link,
         headers: { get: () => setup.lastModifiedByHref?.[link] ?? null },
         text: async () => setup.coursePages?.[id] ?? coursePage(id),
       }
@@ -313,6 +315,24 @@ describe("dashboard scan", () => {
       expect.objectContaining({ command: COMMANDS.SCAN_IN_PROGRESS })
     )
     expect(scannedCourseNames(messagesAfterRepeatedScan)).toEqual(["Course 1", "Course 2"])
+  })
+
+  it("decrements the scan total when a redirected course is skipped", async () => {
+    const redirectedUrl = `${origin}/enrol/index.php?id=2`
+    const dashboard = await openDashboard({
+      storedOptions: defaultExtensionOptions,
+      redirectedCourses: { 2: redirectedUrl },
+    })
+
+    const progressUpdates = dashboard.sent.filter(
+      (message): message is ScanInProgressMessage => message.command === COMMANDS.SCAN_IN_PROGRESS
+    )
+    expect(progressUpdates).toEqual([
+      { command: COMMANDS.SCAN_IN_PROGRESS, completed: 0, total: 0 },
+      { command: COMMANDS.SCAN_IN_PROGRESS, completed: 1, total: 2 },
+      { command: COMMANDS.SCAN_IN_PROGRESS, completed: 1, total: 1 },
+    ])
+    expect(scannedCourseNames(await dashboard.openPopup())).toEqual(["Course 1"])
   })
 
   it("shows the courses that could be scanned when another course fails", async () => {
