@@ -1141,57 +1141,75 @@ describe("MoodlePage", () => {
       ])
     })
 
-    it("does not double-list inline folder files when Moodle redraws child nodes while loading closed subfolders", async () => {
-      const visibleFileUrl = `${origin}/pluginfile.php/10/mod_folder/content/0/visible.pdf`
-      const closedFileUrl = `${origin}/pluginfile.php/10/mod_folder/content/0/Extra/hidden.pdf`
-      const liveDocument = parseDocument(`
-        <html><body><main id="region-main">
-          <li id="module-52" class="activity folder modtype_folder">
-            <div class="instancename">Redrawn folder</div>
-            <div class="filemanager">
+    it.each([
+      ["succeeds", true],
+      ["fails", false],
+    ])(
+      "reconciles inline folder files without duplicates or loss when Moodle redraws child nodes while loading closed subfolders and fetch %s",
+      async (_label, fetchSucceeds) => {
+        const visibleFileUrl = `${origin}/pluginfile.php/10/mod_folder/content/0/visible.pdf`
+        const closedFileUrl = `${origin}/pluginfile.php/10/mod_folder/content/0/Extra/hidden.pdf`
+        const liveDocument = parseDocument(`
+          <html><body><main id="region-main">
+            <li id="module-52" class="activity folder modtype_folder">
+              <div class="instancename">Redrawn folder</div>
+              <div class="filemanager">
+                <a href="${visibleFileUrl}">visible.pdf</a>
+              </div>
+            </li>
+          </main></body></html>
+        `)
+        const beforeScriptsDocument = parseDocument(`
+          <html><body><main id="region-main">
+            <li id="module-52" class="activity folder modtype_folder">
+              <div class="instancename">Redrawn folder</div>
+              <div class="filemanager">
+                <a href="${visibleFileUrl}">visible.pdf</a>
+                <a href="${closedFileUrl}">hidden.pdf</a>
+              </div>
+            </li>
+          </main></body></html>
+        `)
+
+        const fetchDocument = vi.fn(async () => {
+          // Simulate Moodle opening the subfolder and replacing the folder's child DOM nodes mid-scan
+          const fileManager = liveDocument.querySelector("#module-52 .filemanager")!
+          fileManager.innerHTML = `
+            <a href="${visibleFileUrl}">visible.pdf</a>
+            <a href="${closedFileUrl}">hidden.pdf</a>
+          `
+          if (!fetchSucceeds) {
+            throw new TypeError("Failed to fetch")
+          }
+          return beforeScriptsDocument
+        })
+        const options = { ...defaultExtensionOptions }
+        const memoryStorage = createMemoryPageStorage({ options })
+        const page = new TestPage(courseLink, liveDocument, options)
+        await page.scan({
+          ...memoryStorage,
+          getOptions: async () => {
+            // Introduce the closed subfolder after preloading so addFolderFiles triggers the mid-scan fetch
+            const fileManager = liveDocument.querySelector("#module-52 .filemanager")!
+            fileManager.innerHTML = `
               <table class="ygtvtable ygtvdepth1 ygtv-collapsed"><tbody><tr>
                 <td class="ygtvcell ygtvtp"><a href="#" class="ygtvspacer">&nbsp;</a></td>
                 <td class="ygtvcell ygtvcontent"><span class="fp-filename">Extra</span></td>
               </tr></tbody></table>
               <div class="ygtvchildren" style="display:none;"></div>
               <a href="${visibleFileUrl}">visible.pdf</a>
-            </div>
-          </li>
-        </main></body></html>
-      `)
-      const beforeScriptsDocument = parseDocument(`
-        <html><body><main id="region-main">
-          <li id="module-52" class="activity folder modtype_folder">
-            <div class="instancename">Redrawn folder</div>
-            <div class="filemanager">
-              <a href="${visibleFileUrl}">visible.pdf</a>
-              <a href="${closedFileUrl}">hidden.pdf</a>
-            </div>
-          </li>
-        </main></body></html>
-      `)
+            `
+            return memoryStorage.getOptions()
+          },
+          fetchDocument,
+        })
 
-      const fetchDocument = vi.fn(async () => {
-        // Simulate Moodle opening the subfolder and replacing the folder's child DOM nodes
-        const fileManager = liveDocument.querySelector("#module-52 .filemanager")!
-        fileManager.innerHTML = `
-          <a href="${visibleFileUrl}">visible.pdf</a>
-          <a href="${closedFileUrl}">hidden.pdf</a>
-        `
-        return beforeScriptsDocument
-      })
-      const options = { ...defaultExtensionOptions }
-      const page = new TestPage(courseLink, liveDocument, options)
-      await page.scan({
-        ...createMemoryPageStorage({ options }),
-        fetchDocument,
-      })
-
-      expect(fetchDocument).toHaveBeenCalledOnce()
-      expect(page.resources.map((resource) => [resource.href, resource.resourceIndex])).toEqual([
-        [visibleFileUrl, 1],
-        [closedFileUrl, 2],
-      ])
-    })
+        expect(fetchDocument).toHaveBeenCalledOnce()
+        expect(page.resources.map((resource) => [resource.href, resource.resourceIndex])).toEqual([
+          [visibleFileUrl, 1],
+          [closedFileUrl, 2],
+        ])
+      }
+    )
   })
 })

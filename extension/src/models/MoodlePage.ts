@@ -242,12 +242,10 @@ abstract class MoodlePage {
 
     this.pageBeforeScripts ??= this.loadPageBeforeScripts()
     const completeContainer = (await this.pageBeforeScripts)?.getElementById(container.id)
-    if (!completeContainer) {
-      return
-    }
+    const reconciliationContainer = completeContainer ?? container
 
     const completeNodes = selectors.flatMap((selector) =>
-      Array.from(completeContainer.querySelectorAll<HTMLElement>(selector))
+      Array.from(reconciliationContainer.querySelectorAll<HTMLElement>(selector))
     )
     for (const node of completeNodes) {
       const href = parser.parseURLFromNode(node, "pluginfile", this.options)
