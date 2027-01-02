@@ -436,4 +436,65 @@ describe("CoursePage in the tiles format", () => {
     expect(fetchMock.mock.calls[0][0]).toContain("sesskey=xyz789")
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)[0].args.contextid).toBe(88)
   })
+
+  it("preserves repeated pluginfile links and deterministic tile order when AJAX responses resolve out of order", async () => {
+    const repeatedFile = `${origin}/pluginfile.php/10/mod_label/intro/shared.pdf`
+    const uniqueFile = `${origin}/pluginfile.php/10/mod_label/intro/notes.pdf`
+    const resolvers = new Map<number, (html: string) => void>()
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((_url: string, init: { body: string }) => {
+        const [{ args }] = JSON.parse(init.body)
+        const sectionId: number = args.args[0].value
+        return new Promise((resolve) => {
+          resolvers.set(sectionId, (html: string) =>
+            resolve({ ok: true, json: async () => [{ data: { html } }] })
+          )
+        })
+      })
+    )
+
+    const document = createTilesDocument(
+      tile({
+        section: 1,
+        sectionId: 501,
+        title: "Week 1",
+        href: `${origin}/course/section.php?id=501`,
+      }) +
+        tile({
+          section: 2,
+          sectionId: 502,
+          title: "Week 2",
+          href: `${origin}/course/section.php?id=502`,
+        })
+    )
+
+    const scanPromise = scan(document)
+    await vi.waitFor(() => {
+      expect(resolvers.size).toBe(2)
+    })
+
+    // Resolve Week 2 before Week 1
+    resolvers.get(502)?.(`
+      <li id="module-5021" class="activity modtype_label">
+        <a href="${repeatedFile}">Shared again</a>
+        <a href="${uniqueFile}">Notes</a>
+      </li>
+    `)
+    resolvers.get(501)?.(`
+      <li id="module-5011" class="activity modtype_label">
+        <a href="${repeatedFile}">Shared</a>
+      </li>
+    `)
+
+    const course = await scanPromise
+    expect(
+      course.resources.map((resource) => [resource.href, resource.section, resource.resourceIndex])
+    ).toEqual([
+      [repeatedFile, "Week 1", 1],
+      [repeatedFile, "Week 2", 2],
+      [uniqueFile, "Week 2", 3],
+    ])
+  })
 })

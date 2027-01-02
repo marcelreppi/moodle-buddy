@@ -1,9 +1,14 @@
-import { CourseContext, ExtensionOptions, Resource } from "types"
+import { CourseContext, ExtensionOptions } from "types"
 import * as parser from "@shared/parser"
 import { getMoodleBaseURL } from "@shared/regexHelpers"
 import logger from "@shared/logger"
 import { PageStorage } from "../tracking/pageStorage"
 import MoodlePage from "./MoodlePage"
+
+const TILES_CONTAINER_ID = "moodle-buddy-tiles-content"
+const TILES_CONTAINER_SELECTOR = `[id="${TILES_CONTAINER_ID}"]`
+const TILE_SECTION_SELECTOR = 'div[id^="section-"]'
+const MODULE_WITH_ID_SELECTOR = "li.activity[id]"
 
 function parseHTMLNodes(html: string): ChildNode[] {
   const page = `<!DOCTYPE html><html><body>${html}</body></html>`
@@ -27,18 +32,6 @@ class CoursePage extends MoodlePage {
     }
 
     await super.detectResourcesAndActivities(options)
-
-    if (this.isTilesFormat) {
-      // Deduplicate resources before saving, as injected tile fragments might be matched
-      // multiple times across different fallback queries (e.g file vs pluginfile nodes)
-      const uniqueResourcesMap = new Map<string, Resource>()
-      for (const resource of this.resources) {
-        if (!uniqueResourcesMap.has(resource.href)) {
-          uniqueResourcesMap.set(resource.href, resource)
-        }
-      }
-      this.resources = Array.from(uniqueResourcesMap.values())
-    }
   }
 
   protected async afterDetection(storage: PageStorage): Promise<void> {
@@ -66,7 +59,10 @@ class CoursePage extends MoodlePage {
     }
 
     const tiles = Array.from(this.mainHTML.querySelectorAll<HTMLElement>("a.tile-link"))
-    if (tiles.length === 0) return
+    if (tiles.length === 0) {
+      this.deduplicateInjectedTileSections()
+      return
+    }
 
     logger.debug(`Processing ${tiles.length} tiles for dynamic content via AJAX`)
 
@@ -79,23 +75,29 @@ class CoursePage extends MoodlePage {
         tile.click()
         await this.sleep(500)
       }
+      this.deduplicateInjectedTileSections()
       return
     }
 
-    // Create a hidden container for the fetched content so scanner can find modules
-    const hiddenContainer = this.HTMLDocument.createElement("div")
-    hiddenContainer.id = "moodle-buddy-tiles-content"
-    hiddenContainer.style.display = "none"
-    this.mainHTML.appendChild(hiddenContainer)
+    const uniqueTiles: Array<{ tile: HTMLElement; sectionId: string }> = []
+    const requestedSectionIds = new Set<string>()
+    for (const tile of tiles) {
+      const sectionId = this.getTileSectionId(tile)
+      if (sectionId && !requestedSectionIds.has(sectionId)) {
+        requestedSectionIds.add(sectionId)
+        uniqueTiles.push({ tile, sectionId })
+      }
+    }
 
     // A tile that cannot be read must never fail the scan of the whole course
-    const fetchPromises = tiles.map(async (tile) => {
-      try {
-        const sectionId = this.getTileSectionId(tile)
-        if (!sectionId) return
+    const wrappers = await Promise.all(
+      uniqueTiles.map(async ({ tile, sectionId }) => {
+        try {
+          const content = await this.fetchTileContent(sectionId, sesskey, contextId)
+          if (!content) {
+            return undefined
+          }
 
-        const content = await this.fetchTileContent(sectionId, sesskey, contextId)
-        if (content) {
           const wrapper = this.HTMLDocument.createElement("div")
           wrapper.id = `section-${sectionId}`
           const tileContainer = tile.closest(".tile") || tile
@@ -104,15 +106,89 @@ class CoursePage extends MoodlePage {
             titleElement?.textContent?.trim() || tile.textContent?.trim() || `Section ${sectionId}`
           wrapper.setAttribute("aria-label", title)
           wrapper.append(...parseHTMLNodes(content))
-          hiddenContainer.appendChild(wrapper)
+          return wrapper
+        } catch (error) {
+          logger.error(error, "Failed to fetch tile content")
+          return undefined
         }
-      } catch (error) {
-        logger.error(error, "Failed to fetch tile content")
-      }
-    })
+      })
+    )
 
-    await Promise.all(fetchPromises)
+    const fetchedWrappers = wrappers.filter(
+      (wrapper): wrapper is HTMLDivElement => wrapper !== undefined
+    )
+    if (fetchedWrappers.length > 0) {
+      for (const existingContainer of Array.from(
+        this.mainHTML.querySelectorAll<HTMLElement>(TILES_CONTAINER_SELECTOR)
+      )) {
+        existingContainer.remove()
+      }
+
+      // Create a hidden container for the fetched content so scanner can find modules
+      const hiddenContainer = this.HTMLDocument.createElement("div")
+      hiddenContainer.id = TILES_CONTAINER_ID
+      hiddenContainer.style.display = "none"
+      for (const wrapper of fetchedWrappers) {
+        hiddenContainer.appendChild(wrapper)
+      }
+      this.mainHTML.appendChild(hiddenContainer)
+    }
+
+    this.deduplicateInjectedTileSections()
     logger.debug("All tiles fetched and injected into hidden container")
+  }
+
+  private deduplicateInjectedTileSections(): void {
+    if (!this.mainHTML) {
+      return
+    }
+
+    const containers = Array.from(
+      this.mainHTML.querySelectorAll<HTMLElement>(TILES_CONTAINER_SELECTOR)
+    )
+    if (containers.length === 0) {
+      return
+    }
+
+    const seenModuleIds = new Set<string>()
+    for (const moduleNode of Array.from(
+      this.mainHTML.querySelectorAll<HTMLElement>(MODULE_WITH_ID_SELECTOR)
+    )) {
+      const isInsideTilesContainer = moduleNode.closest(TILES_CONTAINER_SELECTOR) !== null
+      if (!isInsideTilesContainer && moduleNode.id) {
+        seenModuleIds.add(moduleNode.id)
+      }
+    }
+
+    const seenSectionIds = new Set<string>()
+    for (const container of containers) {
+      for (const sectionWrapper of Array.from(
+        container.querySelectorAll<HTMLElement>(TILE_SECTION_SELECTOR)
+      )) {
+        const sectionId = sectionWrapper.id
+        if (sectionId) {
+          if (seenSectionIds.has(sectionId)) {
+            sectionWrapper.remove()
+            continue
+          }
+          seenSectionIds.add(sectionId)
+        }
+
+        for (const moduleNode of Array.from(
+          sectionWrapper.querySelectorAll<HTMLElement>(MODULE_WITH_ID_SELECTOR)
+        )) {
+          const moduleId = moduleNode.id
+          if (!moduleId) {
+            continue
+          }
+          if (seenModuleIds.has(moduleId)) {
+            moduleNode.remove()
+          } else {
+            seenModuleIds.add(moduleId)
+          }
+        }
+      }
+    }
   }
 
   /**

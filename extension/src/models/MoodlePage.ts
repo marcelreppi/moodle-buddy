@@ -129,6 +129,11 @@ abstract class MoodlePage {
       const headResponse = await fetch(href, {
         method: HEAD_REQUEST_METHOD,
       })
+      if (!headResponse.ok) {
+        logger.debug(`Could not look up the date of ${href} (status ${headResponse.status})`)
+        this.unknownLastModified.add(href)
+        return undefined
+      }
       return headResponse.headers.get(LAST_MODIFIED_HEADER) ?? undefined
     } catch (error) {
       logger.debug(error, `Could not look up the date of ${href}`)
@@ -234,12 +239,27 @@ abstract class MoodlePage {
       const href = parser.parseURLFromNode(node, "pluginfile", this.options)
       const remainingLiveCount = href ? (liveCountsByHref.get(href) ?? 0) : 0
       if (remainingLiveCount > 0) {
+        this.getSeenHrefsInMediaContainer(node)?.add(href)
         liveCountsByHref.set(href, remainingLiveCount - 1)
         continue
       }
 
       this.addPluginFile(node, folderName, container)
     }
+  }
+
+  private getSeenHrefsInMediaContainer(node: HTMLElement): Set<string> | undefined {
+    const mediaContainer = node.closest<HTMLElement>(MEDIA_CONTAINER_SELECTOR)
+    if (mediaContainer === null) {
+      return undefined
+    }
+
+    let seenHrefs = this.seenHrefsByMediaContainer.get(mediaContainer)
+    if (!seenHrefs) {
+      seenHrefs = new Set<string>()
+      this.seenHrefsByMediaContainer.set(mediaContainer, seenHrefs)
+    }
+    return seenHrefs
   }
 
   private addPluginFile(
@@ -257,19 +277,11 @@ abstract class MoodlePage {
       return undefined
     }
 
-    const mediaContainer = node.closest<HTMLElement>(MEDIA_CONTAINER_SELECTOR)
-    if (mediaContainer !== null) {
-      const seenHrefsInContainer = this.seenHrefsByMediaContainer.get(mediaContainer)
-      if (seenHrefsInContainer?.has(href)) {
-        return undefined
-      }
-
-      if (seenHrefsInContainer) {
-        seenHrefsInContainer.add(href)
-      } else {
-        this.seenHrefsByMediaContainer.set(mediaContainer, new Set([href]))
-      }
+    const seenHrefsInMediaContainer = this.getSeenHrefsInMediaContainer(node)
+    if (seenHrefsInMediaContainer?.has(href)) {
+      return undefined
     }
+    seenHrefsInMediaContainer?.add(href)
 
     const subfolders = folderName === undefined ? [] : parseSubfoldersFromFolderFileURL(href)
     const folderArchiveURL = this.getFolderArchiveURLOfFile(placeOnPage, href)

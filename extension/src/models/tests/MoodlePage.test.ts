@@ -521,7 +521,7 @@ describe("MoodlePage", () => {
         vi.fn(async (href: string) => {
           const date = dates[href]
           if (date instanceof Error) throw date
-          return { headers: new Headers({ "last-modified": date }) }
+          return { ok: true, status: 200, headers: new Headers({ "last-modified": date }) }
         })
       )
     }
@@ -627,7 +627,11 @@ describe("MoodlePage", () => {
           "fetch",
           vi.fn(async (href: string) => {
             requestedUrls.push(href)
-            return { headers: new Headers({ [LAST_MODIFIED_HEADER]: dateHeader }) }
+            return {
+              ok: true,
+              status: 200,
+              headers: new Headers({ [LAST_MODIFIED_HEADER]: dateHeader }),
+            }
           })
         )
 
@@ -742,6 +746,8 @@ describe("MoodlePage", () => {
 
       for (const href of [...orderedUrls].reverse()) {
         pendingByUrl.get(href)?.resolve({
+          ok: true,
+          status: 200,
           headers: new Headers({ [LAST_MODIFIED_HEADER]: expectedDates[href] }),
         } as Response)
       }
@@ -785,7 +791,11 @@ describe("MoodlePage", () => {
           () =>
             new Promise((resolve) => {
               pendingResolvers.push(() =>
-                resolve({ headers: new Headers({ [LAST_MODIFIED_HEADER]: dateHeader }) })
+                resolve({
+                  ok: true,
+                  status: 200,
+                  headers: new Headers({ [LAST_MODIFIED_HEADER]: dateHeader }),
+                })
               )
             })
         )
@@ -864,7 +874,11 @@ describe("MoodlePage", () => {
           return new Promise((resolve) => {
             pendingResolvers.push(() => {
               inFlight -= 1
-              resolve({ headers: new Headers({ [LAST_MODIFIED_HEADER]: dateHeader }) })
+              resolve({
+                ok: true,
+                status: 200,
+                headers: new Headers({ [LAST_MODIFIED_HEADER]: dateHeader }),
+              })
             })
           })
         })
@@ -922,6 +936,8 @@ describe("MoodlePage", () => {
       }
 
       const succeedingFetch = vi.fn(async () => ({
+        ok: true,
+        status: 200,
         headers: new Headers({ [LAST_MODIFIED_HEADER]: dateHeader }),
       }))
       vi.stubGlobal("fetch", succeedingFetch)
@@ -976,6 +992,102 @@ describe("MoodlePage", () => {
       ).toEqual([
         ["Handout A", dateHeader, false],
         ["Handout B", dateHeader, false],
+      ])
+    })
+
+    it("treats unsuccessful HTTP HEAD responses as unknown dates without flagging false updates", async () => {
+      const sharedHref = `${origin}/mod/resource/view.php?id=100`
+      const storedDate = "Mon, 02 Nov 2026 10:00:00 GMT"
+      const errorPageDate = "Fri, 06 Nov 2026 10:00:00 GMT"
+      const options = { ...defaultExtensionOptions, detectFileUpdates: true }
+      const createPage = () =>
+        new TestPage(
+          courseLink,
+          parseDocument(`
+            <html><body><main id="region-main">
+              <li id="module-1" class="activity resource modtype_resource">
+                <a href="${sharedHref}"><span class="instancename">Syllabus</span></a>
+              </li>
+            </main></body></html>
+          `),
+          options
+        )
+
+      const storage = createMemoryPageStorage({ options })
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => ({
+          ok: true,
+          status: 200,
+          headers: new Headers({ [LAST_MODIFIED_HEADER]: storedDate }),
+        }))
+      )
+      await createPage().scan(storage)
+
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => ({
+          ok: false,
+          status: 503,
+          headers: new Headers({ [LAST_MODIFIED_HEADER]: errorPageDate }),
+        }))
+      )
+      const rescanPage = createPage()
+      await rescanPage.scan(storage)
+
+      expect(rescanPage.resources).toMatchObject([
+        { name: "Syllabus", lastModified: storedDate, isUpdated: false },
+      ])
+    })
+
+    it("does not duplicate embedded media players in closed folders", async () => {
+      const videoUrl = `${origin}/pluginfile.php/10/mod_folder/content/0/lecture.mp4`
+      const closedFileUrl = `${origin}/pluginfile.php/10/mod_folder/content/0/Extra/notes.pdf`
+      const liveDocument = parseDocument(`
+        <html><body><main id="region-main">
+          <li id="module-50" class="activity folder modtype_folder">
+            <div class="instancename">Media folder</div>
+            <div class="filemanager">
+              <table class="ygtvtable ygtvdepth1 ygtv-collapsed"><tbody><tr>
+                <td class="ygtvcell ygtvtp"><a href="#" class="ygtvspacer">&nbsp;</a></td>
+                <td class="ygtvcell ygtvcontent"><span class="fp-filename">Extra</span></td>
+              </tr></tbody></table>
+              <div class="ygtvchildren" style="display:none;"></div>
+              <video>
+                <source src="${videoUrl}" type="video/mp4" />
+                <a href="${videoUrl}">lecture.mp4</a>
+              </video>
+            </div>
+          </li>
+        </main></body></html>
+      `)
+      const beforeScriptsDocument = parseDocument(`
+        <html><body><main id="region-main">
+          <li id="module-50" class="activity folder modtype_folder">
+            <div class="instancename">Media folder</div>
+            <div class="filemanager">
+              <video>
+                <source src="${videoUrl}" type="video/mp4" />
+                <a href="${videoUrl}">lecture.mp4</a>
+              </video>
+              <a href="${closedFileUrl}">notes.pdf</a>
+            </div>
+          </li>
+        </main></body></html>
+      `)
+
+      const fetchDocument = vi.fn(async () => beforeScriptsDocument)
+      const options = { ...defaultExtensionOptions, includeVideo: true }
+      const page = new TestPage(courseLink, liveDocument, options)
+      await page.scan({
+        ...createMemoryPageStorage({ options }),
+        fetchDocument,
+      })
+
+      expect(fetchDocument).toHaveBeenCalledOnce()
+      expect(page.resources.map((resource) => [resource.href, resource.resourceIndex])).toEqual([
+        [videoUrl, 1],
+        [closedFileUrl, 2],
       ])
     })
   })
