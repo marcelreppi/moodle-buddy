@@ -64,6 +64,7 @@ abstract class MoodlePage {
   /** Files whose date could not be looked up in this scan. */
   private unknownLastModified = new Set<string>()
   private scannedPluginFileNodes = new Set<HTMLElement>()
+  private scannedFolderContainers = new Set<HTMLElement>()
   private seenHrefsByMediaContainer = new Map<HTMLElement, Set<string>>()
 
   /** The page as Moodle sends it. Only loaded when a script left out files of closed subfolders. */
@@ -219,6 +220,7 @@ abstract class MoodlePage {
     folderName: string,
     types: ReadonlyArray<"pluginfile" | "media"> = ["pluginfile", "media"]
   ): Promise<void> {
+    this.scannedFolderContainers.add(container)
     const selectors = types.map((type) => parser.getQuerySelector(type, this.options))
 
     // The script can redraw the folder during the scan, so nothing may happen between these two
@@ -283,11 +285,30 @@ abstract class MoodlePage {
     return seenHrefs
   }
 
+  private isInsideScannedFolderContainer(node: HTMLElement): boolean {
+    if (this.scannedFolderContainers.size === 0) {
+      return false
+    }
+
+    let current: HTMLElement | null = node
+    while (current !== null) {
+      if (this.scannedFolderContainers.has(current)) {
+        return true
+      }
+      current = current.parentElement
+    }
+    return false
+  }
+
   private addPluginFile(
     node: HTMLElement,
     folderName?: string,
     placeOnPage: HTMLElement = node
   ): string | undefined {
+    const isPageWidePass = folderName === undefined
+    if (isPageWidePass && this.isInsideScannedFolderContainer(node)) {
+      return undefined
+    }
     if (this.scannedPluginFileNodes.has(node)) {
       return undefined
     }
@@ -422,6 +443,7 @@ abstract class MoodlePage {
     this.activities = []
     this.sections = new CourseSections()
     this.scannedPluginFileNodes.clear()
+    this.scannedFolderContainers.clear()
     this.seenHrefsByMediaContainer.clear()
     this.unknownLastModified = new Set()
     this.folderArchiveURLByModule.clear()

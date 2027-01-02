@@ -634,5 +634,11 @@ describe("CoursePage in the tiles format", () => {
     const rescan = new CoursePage(courseLink, document, { ...defaultExtensionOptions })
     await rescan.scan(storage)
     expect(rescan.resources.map((resource) => resource.name)).toEqual(["Slides 501"])
+
+    // Removing the last tile anchor entirely also prunes the cached container
+    document.querySelector("#tile-1 a.tile-link")?.remove()
+    const emptyRescan = new CoursePage(courseLink, document, { ...defaultExtensionOptions })
+    await emptyRescan.scan(storage)
+    expect(emptyRescan.resources).toEqual([])
   })
 })

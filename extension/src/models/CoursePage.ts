@@ -77,7 +77,11 @@ class CoursePage extends MoodlePage {
 
     const tiles = Array.from(this.mainHTML.querySelectorAll<HTMLElement>("a.tile-link"))
     if (tiles.length === 0) {
-      this.collectIgnoredTileElements()
+      for (const existingContainer of Array.from(
+        this.mainHTML.querySelectorAll<HTMLElement>(TILES_CONTAINER_SELECTOR)
+      )) {
+        existingContainer.remove()
+      }
       return
     }
 
