@@ -204,18 +204,10 @@ class CoursePage extends MoodlePage {
       return
     }
 
-    const seenModuleIds = new Set<string>()
-    for (const moduleNode of Array.from(
-      this.mainHTML.querySelectorAll<HTMLElement>(MODULE_SELECTOR)
-    )) {
-      const isSubsection = moduleNode.classList.contains(SUBSECTION_CLASS)
-      const isInsideTilesContainer = moduleNode.closest(TILES_CONTAINER_SELECTOR) !== null
-      if (!isSubsection && !isInsideTilesContainer && moduleNode.id) {
-        seenModuleIds.add(moduleNode.id)
-      }
-    }
-
     const seenSectionIds = new Set<string>()
+    const seenInjectedModuleIds = new Set<string>()
+    const seenInjectedSubsectionIds = new Set<string>()
+
     for (const container of containers) {
       for (const sectionWrapper of this.getDirectTileSectionWrappers(container)) {
         const sectionId = sectionWrapper.id
@@ -228,17 +220,80 @@ class CoursePage extends MoodlePage {
         for (const moduleNode of Array.from(
           sectionWrapper.querySelectorAll<HTMLElement>(MODULE_SELECTOR)
         )) {
-          const isSubsection = moduleNode.classList.contains(SUBSECTION_CLASS)
           const moduleId = moduleNode.id
-          if (isSubsection || !moduleId) {
+          if (!moduleId) {
             continue
           }
-          if (seenModuleIds.has(moduleId)) {
+          const isSubsection = moduleNode.classList.contains(SUBSECTION_CLASS)
+          if (isSubsection) {
+            if (seenInjectedSubsectionIds.has(moduleId)) {
+              this.ignoreDuplicateSubsection(moduleNode, seenInjectedModuleIds)
+            } else {
+              seenInjectedSubsectionIds.add(moduleId)
+            }
+            continue
+          }
+          if (seenInjectedModuleIds.has(moduleId)) {
             this.ignoredTileElements.add(moduleNode)
           } else {
-            seenModuleIds.add(moduleId)
+            seenInjectedModuleIds.add(moduleId)
           }
         }
+      }
+    }
+
+    // Prefer the deterministically ordered injected tile copies over live duplicates outside the container
+    for (const moduleNode of Array.from(
+      this.mainHTML.querySelectorAll<HTMLElement>(MODULE_SELECTOR)
+    )) {
+      const isInsideTilesContainer = moduleNode.closest(TILES_CONTAINER_SELECTOR) !== null
+      const moduleId = moduleNode.id
+      if (isInsideTilesContainer || !moduleId) {
+        continue
+      }
+
+      const isSubsection = moduleNode.classList.contains(SUBSECTION_CLASS)
+      if (isSubsection) {
+        if (seenInjectedSubsectionIds.has(moduleId)) {
+          this.ignoreDuplicateSubsection(moduleNode, seenInjectedModuleIds)
+        }
+        continue
+      }
+      if (seenInjectedModuleIds.has(moduleId)) {
+        this.ignoredTileElements.add(moduleNode)
+      }
+    }
+  }
+
+  private ignoreDuplicateSubsection(
+    subsectionNode: HTMLElement,
+    knownModuleIds: Set<string>
+  ): void {
+    const childModules = Array.from(
+      subsectionNode.querySelectorAll<HTMLElement>(MODULE_SELECTOR)
+    ).filter((child) => !child.classList.contains(SUBSECTION_CLASS))
+    const uniqueChildModules = childModules.filter((child) => !knownModuleIds.has(child.id))
+
+    if (uniqueChildModules.length === 0) {
+      this.ignoredTileElements.add(subsectionNode)
+      return
+    }
+
+    // Keep unique descendant modules while suppressing duplicate children and duplicate summary content
+    for (const child of childModules) {
+      if (knownModuleIds.has(child.id)) {
+        this.ignoredTileElements.add(child)
+      }
+    }
+    for (const element of Array.from(subsectionNode.querySelectorAll<HTMLElement>("*"))) {
+      const isWithinUniqueModule = uniqueChildModules.some(
+        (uniqueModule) => uniqueModule === element || uniqueModule.contains(element)
+      )
+      const containsUniqueModule = uniqueChildModules.some((uniqueModule) =>
+        element.contains(uniqueModule)
+      )
+      if (!isWithinUniqueModule && !containsUniqueModule) {
+        this.ignoredTileElements.add(element)
       }
     }
   }

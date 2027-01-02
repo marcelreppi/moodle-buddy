@@ -272,6 +272,10 @@ abstract class MoodlePage {
         continue
       }
 
+      if (this.isImageWrappedBySamePluginFileLink(node, href)) {
+        continue
+      }
+
       const seenHrefsInMediaContainer = this.getSeenHrefsInMediaContainer(node)
       if (seenHrefsInMediaContainer?.has(href)) {
         continue

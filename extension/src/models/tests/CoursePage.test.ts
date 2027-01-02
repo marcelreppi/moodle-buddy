@@ -697,11 +697,13 @@ describe("CoursePage in the tiles format", () => {
     ])
   })
 
-  it("deduplicates child modules inside a duplicate subsection independently without dropping unique descendants", async () => {
+  it("deduplicates child modules and summary links inside a duplicate subsection without dropping unique descendants", async () => {
+    const summaryUrl = `${origin}/pluginfile.php/10/mod_subsection/intro/overview.pdf`
     const firstHref = `${origin}/mod/resource/view.php?id=801`
     const secondHref = `${origin}/mod/resource/view.php?id=802`
     const liveSubsection = `
       <li id="module-800" class="activity modtype_subsection">
+        <div class="summary"><a href="${summaryUrl}">Overview</a></div>
         <ul>
           <li id="module-801" class="activity resource modtype_resource">
             <a href="${firstHref}"><span class="instancename">First file</span></a>
@@ -711,6 +713,7 @@ describe("CoursePage in the tiles format", () => {
     `
     const fetchedSubsection = `
       <li id="module-800" class="activity modtype_subsection">
+        <div class="summary"><a href="${summaryUrl}">Overview</a></div>
         <ul>
           <li id="module-801" class="activity resource modtype_resource">
             <a href="${firstHref}"><span class="instancename">First file</span></a>
@@ -742,6 +745,53 @@ describe("CoursePage in the tiles format", () => {
     expect(course.resources.map((resource) => [resource.name, resource.resourceIndex])).toEqual([
       ["First file", 1],
       ["Second file", 2],
+      ["overview.pdf", 3],
+    ])
+  })
+
+  it("keeps deterministic tile order when a later tile is expanded live in the DOM", async () => {
+    const document = createTilesDocument(
+      tile({
+        section: 1,
+        sectionId: 501,
+        title: "Week 1",
+        href: `${origin}/course/section.php?id=501`,
+      }) +
+        tile({
+          section: 2,
+          sectionId: 502,
+          title: "Week 2",
+          href: `${origin}/course/section.php?id=502`,
+        })
+    )
+    const storage = createMemoryPageStorage(createStorage())
+    mockTileRequests([])
+
+    // Closed tiles -> [Week 1, Week 2]
+    const closedScan = new CoursePage(courseLink, document, { ...defaultExtensionOptions })
+    await closedScan.scan(storage)
+    expect(closedScan.resources.map((resource) => [resource.name, resource.resourceIndex])).toEqual(
+      [
+        ["Slides 501", 1],
+        ["Slides 502", 2],
+      ]
+    )
+
+    // Expanding Week 2 in the live DOM must keep [Week 1, Week 2] order and indices
+    const openWeek2 = document.createElement("ul")
+    openWeek2.id = "open-week-2"
+    openWeek2.innerHTML = sectionContent(502)
+    document
+      .getElementById("region-main")
+      ?.insertBefore(openWeek2, document.getElementById("region-main")!.firstChild)
+
+    const expandedScan = new CoursePage(courseLink, document, { ...defaultExtensionOptions })
+    await expandedScan.scan(storage)
+    expect(
+      expandedScan.resources.map((resource) => [resource.name, resource.resourceIndex])
+    ).toEqual([
+      ["Slides 501", 1],
+      ["Slides 502", 2],
     ])
   })
 })

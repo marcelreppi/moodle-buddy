@@ -1285,5 +1285,50 @@ describe("MoodlePage", () => {
         [thumbnail, 4],
       ])
     })
+
+    it("does not consume closed-folder reconciliation counts on anchor-wrapped duplicate images", async () => {
+      const imageUrl = `${origin}/pluginfile.php/10/mod_folder/content/0/diagram.png`
+      const liveDocument = parseDocument(`
+        <html><body><main id="region-main">
+          <li id="module-61" class="activity folder modtype_folder">
+            <div class="instancename">Images folder</div>
+            <div class="filemanager">
+              <table class="ygtvtable ygtvdepth1 ygtv-collapsed"><tbody><tr>
+                <td class="ygtvcell ygtvtp"><a href="#" class="ygtvspacer">&nbsp;</a></td>
+                <td class="ygtvcell ygtvcontent"><span class="fp-filename">Extra</span></td>
+              </tr></tbody></table>
+              <div class="ygtvchildren" style="display:none;"></div>
+              <a href="${imageUrl}"><img src="${imageUrl}" alt="Linked" /></a>
+              <img src="${imageUrl}" alt="Standalone" />
+            </div>
+          </li>
+        </main></body></html>
+      `)
+      const beforeScriptsDocument = parseDocument(`
+        <html><body><main id="region-main">
+          <li id="module-61" class="activity folder modtype_folder">
+            <div class="instancename">Images folder</div>
+            <div class="filemanager">
+              <a href="${imageUrl}"><img src="${imageUrl}" alt="Linked" /></a>
+              <img src="${imageUrl}" alt="Standalone" />
+            </div>
+          </li>
+        </main></body></html>
+      `)
+
+      const fetchDocument = vi.fn(async () => beforeScriptsDocument)
+      const options = { ...defaultExtensionOptions, includeImage: true }
+      const page = new TestPage(courseLink, liveDocument, options)
+      await page.scan({
+        ...createMemoryPageStorage({ options }),
+        fetchDocument,
+      })
+
+      expect(fetchDocument).toHaveBeenCalledOnce()
+      expect(page.resources.map((resource) => [resource.href, resource.resourceIndex])).toEqual([
+        [imageUrl, 1],
+        [imageUrl, 2],
+      ])
+    })
   })
 })
