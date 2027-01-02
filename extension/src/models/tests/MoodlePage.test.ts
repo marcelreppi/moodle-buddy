@@ -1211,5 +1211,54 @@ describe("MoodlePage", () => {
         ])
       }
     )
+
+    it("keeps both links when a failed subfolder fetch prepends a duplicate href ahead of a surviving anchor", async () => {
+      const sharedUrl = `${origin}/pluginfile.php/10/mod_folder/content/0/shared.pdf`
+      const liveDocument = parseDocument(`
+        <html><body><main id="region-main">
+          <li id="module-53" class="activity folder modtype_folder">
+            <div class="instancename">Folder</div>
+            <div class="filemanager">
+              <a href="${sharedUrl}">shared.pdf</a>
+            </div>
+          </li>
+        </main></body></html>
+      `)
+
+      const fetchDocument = vi.fn(async () => {
+        const fileManager = liveDocument.querySelector("#module-53 .filemanager")!
+        const prependedAnchor = liveDocument.createElement("a")
+        prependedAnchor.setAttribute("href", sharedUrl)
+        prependedAnchor.textContent = "shared.pdf"
+        fileManager.insertBefore(prependedAnchor, fileManager.firstChild)
+        throw new TypeError("Failed to fetch")
+      })
+      const options = { ...defaultExtensionOptions }
+      const memoryStorage = createMemoryPageStorage({ options })
+      const page = new TestPage(courseLink, liveDocument, options)
+      await page.scan({
+        ...memoryStorage,
+        getOptions: async () => {
+          const fileManager = liveDocument.querySelector("#module-53 .filemanager")!
+          const closedTree = liveDocument.createElement("div")
+          closedTree.innerHTML = `
+            <table class="ygtvtable ygtvdepth1 ygtv-collapsed"><tbody><tr>
+              <td class="ygtvcell ygtvtp"><a href="#" class="ygtvspacer">&nbsp;</a></td>
+              <td class="ygtvcell ygtvcontent"><span class="fp-filename">Extra</span></td>
+            </tr></tbody></table>
+            <div class="ygtvchildren" style="display:none;"></div>
+          `
+          fileManager.appendChild(closedTree)
+          return memoryStorage.getOptions()
+        },
+        fetchDocument,
+      })
+
+      expect(fetchDocument).toHaveBeenCalledOnce()
+      expect(page.resources.map((resource) => [resource.href, resource.resourceIndex])).toEqual([
+        [sharedUrl, 1],
+        [sharedUrl, 2],
+      ])
+    })
   })
 })

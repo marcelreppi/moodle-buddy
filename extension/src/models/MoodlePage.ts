@@ -27,7 +27,7 @@ import {
   markResourcesAsSeen,
 } from "../tracking/tracking"
 
-const MODULE_SELECTOR = "li[id^='module-']"
+export const MODULE_SELECTOR = "li[id^='module-']"
 const MEDIA_CONTAINER_SELECTOR = "video, audio"
 const HEAD_REQUEST_METHOD = "HEAD"
 const LAST_MODIFIED_HEADER = "last-modified"
@@ -230,9 +230,11 @@ abstract class MoodlePage {
     const isMissingFiles = hasClosedSubfolder(container)
 
     const liveCountsByHref = new Map<string, number>()
+    const countedLiveNodes = new Set<HTMLElement>()
     for (const node of liveNodes) {
       const href = this.addPluginFile(node, folderName, container)
       if (href !== undefined) {
+        countedLiveNodes.add(node)
         liveCountsByHref.set(href, (liveCountsByHref.get(href) ?? 0) + 1)
       }
     }
@@ -247,7 +249,22 @@ abstract class MoodlePage {
     const completeNodes = selectors.flatMap((selector) =>
       Array.from(reconciliationContainer.querySelectorAll<HTMLElement>(selector))
     )
+    const nodesToReconcile: HTMLElement[] = []
     for (const node of completeNodes) {
+      if (countedLiveNodes.has(node)) {
+        const href = parser.parseURLFromNode(node, "pluginfile", this.options)
+        if (href) {
+          const remainingLiveCount = liveCountsByHref.get(href) ?? 0
+          if (remainingLiveCount > 0) {
+            liveCountsByHref.set(href, remainingLiveCount - 1)
+          }
+        }
+        continue
+      }
+      nodesToReconcile.push(node)
+    }
+
+    for (const node of nodesToReconcile) {
       const href = parser.parseURLFromNode(node, "pluginfile", this.options)
       if (!href) {
         continue

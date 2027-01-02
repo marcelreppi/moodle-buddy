@@ -3,12 +3,11 @@ import * as parser from "@shared/parser"
 import { getMoodleBaseURL } from "@shared/regexHelpers"
 import logger from "@shared/logger"
 import { PageStorage } from "../tracking/pageStorage"
-import MoodlePage from "./MoodlePage"
+import MoodlePage, { MODULE_SELECTOR } from "./MoodlePage"
 
 const TILES_CONTAINER_ID = "moodle-buddy-tiles-content"
 const TILES_CONTAINER_SELECTOR = `[id="${TILES_CONTAINER_ID}"]`
 const TILE_SECTION_ID_PREFIX = "section-"
-const MODULE_WITH_ID_SELECTOR = "li.activity[id]"
 
 function parseHTMLNodes(html: string): ChildNode[] {
   const page = `<!DOCTYPE html><html><body>${html}</body></html>`
@@ -111,24 +110,30 @@ class CoursePage extends MoodlePage {
     }
 
     // A tile that cannot be read must never fail the scan of the whole course
-    const fetchedBySectionId = new Map<string, HTMLDivElement>()
+    const fetchedBySectionId = new Map<string, HTMLDivElement | null>()
     await Promise.all(
       uniqueTiles.map(async ({ tile, sectionId }) => {
         try {
           const content = await this.fetchTileContent(sectionId, sesskey, contextId)
-          if (!content) {
+          if (content === undefined) {
+            return
+          }
+
+          const wrapperId = `${TILE_SECTION_ID_PREFIX}${sectionId}`
+          if (content === "") {
+            fetchedBySectionId.set(wrapperId, null)
             return
           }
 
           const wrapper = this.HTMLDocument.createElement("div")
-          wrapper.id = `${TILE_SECTION_ID_PREFIX}${sectionId}`
+          wrapper.id = wrapperId
           const tileContainer = tile.closest(".tile") || tile
           const titleElement = tileContainer.querySelector("h3")
           const title =
             titleElement?.textContent?.trim() || tile.textContent?.trim() || `Section ${sectionId}`
           wrapper.setAttribute("aria-label", title)
           wrapper.append(...parseHTMLNodes(content))
-          fetchedBySectionId.set(wrapper.id, wrapper)
+          fetchedBySectionId.set(wrapperId, wrapper)
         } catch (error) {
           logger.error(error, "Failed to fetch tile content")
         }
@@ -151,8 +156,9 @@ class CoursePage extends MoodlePage {
       const nextWrappers: HTMLElement[] = []
       for (const { sectionId } of uniqueTiles) {
         const wrapperId = `${TILE_SECTION_ID_PREFIX}${sectionId}`
-        const wrapper =
-          fetchedBySectionId.get(wrapperId) ?? existingWrappersBySectionId.get(wrapperId)
+        const wrapper = fetchedBySectionId.has(wrapperId)
+          ? fetchedBySectionId.get(wrapperId)
+          : existingWrappersBySectionId.get(wrapperId)
         if (wrapper) {
           nextWrappers.push(wrapper)
         }
@@ -199,7 +205,7 @@ class CoursePage extends MoodlePage {
 
     const seenModuleIds = new Set<string>()
     for (const moduleNode of Array.from(
-      this.mainHTML.querySelectorAll<HTMLElement>(MODULE_WITH_ID_SELECTOR)
+      this.mainHTML.querySelectorAll<HTMLElement>(MODULE_SELECTOR)
     )) {
       const isInsideTilesContainer = moduleNode.closest(TILES_CONTAINER_SELECTOR) !== null
       if (!isInsideTilesContainer && moduleNode.id) {
@@ -218,7 +224,7 @@ class CoursePage extends MoodlePage {
         seenSectionIds.add(sectionId)
 
         for (const moduleNode of Array.from(
-          sectionWrapper.querySelectorAll<HTMLElement>(MODULE_WITH_ID_SELECTOR)
+          sectionWrapper.querySelectorAll<HTMLElement>(MODULE_SELECTOR)
         )) {
           const moduleId = moduleNode.id
           if (!moduleId) {
@@ -333,7 +339,8 @@ class CoursePage extends MoodlePage {
     if (!response.ok) return undefined
 
     const data = await response.json()
-    return data[0]?.data?.html
+    const html = data[0]?.data?.html
+    return typeof html === "string" ? html : undefined
   }
 
   private sleep(ms: number): Promise<void> {

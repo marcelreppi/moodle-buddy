@@ -641,4 +641,59 @@ describe("CoursePage in the tiles format", () => {
     await emptyRescan.scan(storage)
     expect(emptyRescan.resources).toEqual([])
   })
+
+  it("clears cached tile content when a rescan succeeds with empty HTML", async () => {
+    const document = createTilesDocument(
+      tile({
+        section: 1,
+        sectionId: 501,
+        title: "Week 1",
+        href: `${origin}/course/section.php?id=501`,
+      })
+    )
+    const storage = createMemoryPageStorage(createStorage())
+
+    mockTileRequests([])
+    const firstScan = new CoursePage(courseLink, document, { ...defaultExtensionOptions })
+    await firstScan.scan(storage)
+    expect(firstScan.resources.map((resource) => resource.name)).toEqual(["Slides 501"])
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: true, json: async () => [{ data: { html: "" } }] }))
+    )
+    const clearedScan = new CoursePage(courseLink, document, { ...defaultExtensionOptions })
+    await clearedScan.scan(storage)
+    expect(clearedScan.resources).toEqual([])
+  })
+
+  it("deduplicates live and injected tile modules matched by li[id^='module-'] without an activity class", async () => {
+    const fileUrl = `${origin}/pluginfile.php/10/mod_label/intro/notes.pdf`
+    const labelMarkup = `
+      <li id="module-52" class="modtype_label">
+        <a href="${fileUrl}">notes.pdf</a>
+      </li>
+    `
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: true, json: async () => [{ data: { html: labelMarkup } }] }))
+    )
+
+    const document = createTilesDocument(
+      tile({
+        section: 1,
+        sectionId: 501,
+        title: "Week 1",
+        href: `${origin}/course/section.php?id=501`,
+      })
+    )
+    const liveContainer = document.createElement("ul")
+    liveContainer.innerHTML = labelMarkup
+    document.getElementById("region-main")?.appendChild(liveContainer)
+
+    const course = await scan(document)
+    expect(course.resources.map((resource) => [resource.href, resource.resourceIndex])).toEqual([
+      [fileUrl, 1],
+    ])
+  })
 })
