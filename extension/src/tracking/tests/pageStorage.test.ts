@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 
+vi.unmock("p-limit")
+
 import defaultExtensionOptions from "@shared/defaultExtensionOptions"
 import { SECTION_NUMBERING } from "@shared/sectionNumbering"
 import { CourseData } from "types"
@@ -39,6 +41,40 @@ describe("chromePageStorage", () => {
 
     expect(local.courseData).toEqual({ "other-page": data, page: data })
     expect(await chromePageStorage.getPageData("page")).toEqual(data)
+  })
+
+  it("serializes concurrent setPageData writes so no course entry is lost", async () => {
+    const local: Record<string, unknown> = { courseData: {} }
+    const secondCourseData: CourseData = {
+      seenResources: ["b.pdf"],
+      newResources: [],
+      seenActivities: [],
+      newActivities: [],
+    }
+    vi.stubGlobal("chrome", {
+      storage: {
+        local: {
+          get: vi.fn(async (key: string) => {
+            await new Promise((resolve) => setTimeout(resolve, 10))
+            return { [key]: local[key] }
+          }),
+          set: vi.fn(async (items: Record<string, unknown>) => {
+            await new Promise((resolve) => setTimeout(resolve, 10))
+            Object.assign(local, items)
+          }),
+        },
+      },
+    })
+
+    await Promise.all([
+      chromePageStorage.setPageData("course-a", data),
+      chromePageStorage.setPageData("course-b", secondCourseData),
+    ])
+
+    expect(local.courseData).toEqual({
+      "course-a": data,
+      "course-b": secondCourseData,
+    })
   })
 })
 

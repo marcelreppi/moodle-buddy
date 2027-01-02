@@ -1,3 +1,4 @@
+import pLimit from "p-limit"
 import { clearUpdates } from "@shared/resourceHelpers"
 import {
   DashboardDownloadCourseMessage,
@@ -32,6 +33,16 @@ import { loadOptions } from "@shared/options"
 
 const PAGE_TYPE = "dashboard" satisfies SupportedPage
 const COURSE_LINK_SEARCH_ROOT = "#region-main"
+const COURSES_VIEW_SELECTOR = "[data-region='courses-view']"
+const OVERVIEW_LOADING_PLACEHOLDER_SELECTOR =
+  "[data-region='courses-view'] [data-region='loading-placeholder-content']"
+const COURSE_LINK_WAIT_TIMEOUT_MS = 6000
+const MAX_CONCURRENT_COURSE_SCANS = 4
+const MAX_RESCAN_PASSES = 3
+const OBSERVED_VISIBILITY_ATTRIBUTES = ["hidden", "style", "class"]
+
+type CourseScanOutcome =
+  { status: "scanned"; course: CoursePage } | { status: "skipped" } | { status: "failed" }
 
 let error = false
 let scanInProgress = true
@@ -39,9 +50,14 @@ let scanTotal = 0
 let scanCompleted = 0
 let courses: CoursePage[] = []
 let lastOverviewSettings = ""
+let lastVisibleCourseLinks = ""
+
+function getSerializedVisibleCourseLinks(links: string[]): string {
+  return JSON.stringify(Array.from(new Set(links)))
+}
 
 function getSerializedOverviewSettings(): string {
-  const settingsDiv: HTMLElement | null = document.querySelector("[data-region='courses-view']")
+  const settingsDiv: HTMLElement | null = document.querySelector(COURSES_VIEW_SELECTOR)
   if (settingsDiv) {
     return JSON.stringify(settingsDiv.dataset)
   }
@@ -65,6 +81,74 @@ function findVisibleCourseLinks(): string[] {
   return Array.from(searchRoot.querySelectorAll("a"))
     .filter((n) => n.href.match(coursePageRegex) && !hasHiddenParent(n))
     .map((n) => n.href)
+}
+
+function isCourseOverviewLoading(): boolean {
+  const loadingPlaceholder = document.querySelector<HTMLElement>(
+    OVERVIEW_LOADING_PLACEHOLDER_SELECTOR
+  )
+  if (loadingPlaceholder === null) {
+    return false
+  }
+
+  return !hasHiddenParent(loadingPlaceholder)
+}
+
+function getReadyCourseLinks(): string[] {
+  if (isCourseOverviewLoading()) {
+    return []
+  }
+
+  return findVisibleCourseLinks()
+}
+
+function waitForVisibleCourseLinks(): Promise<string[]> {
+  const readyLinks = getReadyCourseLinks()
+  if (readyLinks.length > 0) {
+    return Promise.resolve(readyLinks)
+  }
+
+  const observeRoot =
+    document.querySelector(COURSE_LINK_SEARCH_ROOT) ?? document.body ?? document.documentElement
+  const canObserveDom = observeRoot !== null && typeof MutationObserver !== "undefined"
+
+  return new Promise((resolve) => {
+    let isSettled = false
+    let observer: MutationObserver | undefined
+
+    const finish = (links: string[]) => {
+      if (isSettled) {
+        return
+      }
+
+      isSettled = true
+      clearTimeout(timeoutId)
+      observer?.disconnect()
+      resolve(links)
+    }
+
+    const timeoutId = setTimeout(() => {
+      finish(findVisibleCourseLinks())
+    }, COURSE_LINK_WAIT_TIMEOUT_MS)
+
+    if (!canObserveDom) {
+      return
+    }
+
+    observer = new MutationObserver(() => {
+      const currentReadyLinks = getReadyCourseLinks()
+      if (currentReadyLinks.length > 0) {
+        finish(currentReadyLinks)
+      }
+    })
+
+    observer.observe(observeRoot, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: OBSERVED_VISIBILITY_ATTRIBUTES,
+    })
+  })
 }
 
 function sendScanProgress() {
@@ -92,40 +176,70 @@ function sendScanResults() {
   } satisfies DashboardScanResultMessage)
 }
 
-async function scanOverview(retry = 0) {
+async function scanCourseLink(
+  link: string,
+  options: ExtensionOptions,
+  domParser: DOMParser
+): Promise<CourseScanOutcome> {
+  let courseDocument = document
   try {
-    const maxRetries = 2
+    const res = await fetch(link)
+    const wasRedirected = link !== res.url
+    if (wasRedirected) {
+      // Skipping unexpected resolved link because sometimes there can be a redirect to other Moodle pages
+      scanTotal--
+      sendScanProgress()
+      return { status: "skipped" }
+    }
+
+    const resBody = await res.text()
+    courseDocument = domParser.parseFromString(resBody, "text/html")
+
+    const course = new CoursePage(link, courseDocument, options)
+    await course.scan()
+    scanCompleted++
+    sendScanProgress()
+    return { status: "scanned", course }
+  } catch (err) {
+    scanTotal--
+    logger.error(err)
+    sendLog({ errorMessage: err.message, url: link, page: PAGE_TYPE }, courseDocument)
+    sendScanProgress()
+    return { status: "failed" }
+  }
+}
+
+function hasDashboardChanged(): boolean {
+  const currentOverviewSettings = getSerializedOverviewSettings()
+  const currentVisibleCourseLinks = getSerializedVisibleCourseLinks(findVisibleCourseLinks())
+  return (
+    currentOverviewSettings !== lastOverviewSettings ||
+    currentVisibleCourseLinks !== lastVisibleCourseLinks
+  )
+}
+
+async function scanOverview(pass = 0, scannedCoursesByLink = new Map<string, CoursePage>()) {
+  try {
     error = false
     scanInProgress = true
     scanTotal = 0
     scanCompleted = 0
     courses = []
 
-    const options = await loadOptions()
-
     sendScanProgress()
 
-    // Sleep some time to wait for full page load
-    await new Promise((resolve) => setTimeout(resolve, 2000))
-
+    const options = await loadOptions()
+    const visibleCourseLinks = await waitForVisibleCourseLinks()
+    const wasOverviewStillLoading = isCourseOverviewLoading()
     lastOverviewSettings = getSerializedOverviewSettings()
+    lastVisibleCourseLinks = getSerializedVisibleCourseLinks(visibleCourseLinks)
 
-    let courseLinks = findVisibleCourseLinks()
+    const courseLinks = Array.from(new Set(visibleCourseLinks)).slice(
+      0,
+      options.maxCoursesOnDashboardPage
+    )
 
-    if (courseLinks.length === 0) {
-      // No courses found
-      if (retry < maxRetries) {
-        // Retry once more because maybe the page was not fully loaded
-        logger.info("No course found in dashboard. Retrying once more...")
-        scanOverview(retry + 1)
-        return
-      }
-    } else {
-      // Remove duplicates
-      courseLinks = Array.from(new Set(courseLinks))
-      // Apply maxCoursesOnDashboardPage option
-      courseLinks = courseLinks.slice(0, options.maxCoursesOnDashboardPage)
-
+    if (courseLinks.length > 0) {
       scanTotal = courseLinks.length
 
       if (isDebug) {
@@ -133,40 +247,65 @@ async function scanOverview(retry = 0) {
         return
       }
 
+      sendScanProgress()
+
       const domParser = new DOMParser()
-      let failedCourses = 0
-      for (const link of courseLinks) {
-        let courseDocument = document
-        try {
-          const res = await fetch(link)
-
-          if (link !== res.url) {
-            // Skipping unexpected resolved link because sometimes there can be a redirect to other Moodle pages
-            continue
+      const limit = pLimit(MAX_CONCURRENT_COURSE_SCANS)
+      const scanOutcomes = await Promise.all(
+        courseLinks.map((link) => {
+          const alreadyScannedCourse = scannedCoursesByLink.get(link)
+          if (alreadyScannedCourse !== undefined) {
+            scanCompleted++
+            sendScanProgress()
+            return Promise.resolve<CourseScanOutcome>({
+              status: "scanned",
+              course: alreadyScannedCourse,
+            })
           }
+          return limit(() => scanCourseLink(link, options, domParser))
+        })
+      )
 
-          const resBody = await res.text()
-          courseDocument = domParser.parseFromString(resBody, "text/html")
-
-          const course = new CoursePage(link, courseDocument, options)
-          await course.scan()
-          courses.push(course)
-          scanCompleted++
-        } catch (err) {
-          scanTotal--
-          failedCourses++
-          logger.error(err)
-          sendLog({ errorMessage: err.message, url: link, page: PAGE_TYPE }, courseDocument)
+      for (const outcome of scanOutcomes) {
+        if (outcome.status === "scanned") {
+          scannedCoursesByLink.set(outcome.course.link, outcome.course)
         }
-        sendScanProgress()
       }
 
-      // One failing course must not hide the courses that could be scanned
-      error = failedCourses > 0 && courses.length === 0
+      const needsAnotherPass = () => {
+        const startedLoadingDuringScan = !wasOverviewStillLoading && isCourseOverviewLoading()
+        return pass < MAX_RESCAN_PASSES && (startedLoadingDuringScan || hasDashboardChanged())
+      }
 
-      chrome.storage.local.set({
-        overviewCourseLinks: courses.map((c) => c.link),
-      } satisfies Partial<ExtensionStorage>)
+      if (needsAnotherPass()) {
+        await scanOverview(pass + 1, scannedCoursesByLink)
+        return
+      }
+
+      courses = scanOutcomes
+        .filter(
+          (outcome): outcome is Extract<CourseScanOutcome, { status: "scanned" }> =>
+            outcome.status === "scanned"
+        )
+        .map((outcome) => outcome.course)
+
+      const failedCourseCount = scanOutcomes.filter((outcome) => outcome.status === "failed").length
+
+      // One failing course must not hide the courses that could be scanned
+      error = failedCourseCount > 0 && courses.length === 0
+
+      try {
+        await chrome.storage.local.set({
+          overviewCourseLinks: courses.map((c) => c.link),
+        } satisfies Partial<ExtensionStorage>)
+      } catch (storageError) {
+        logger.error(storageError)
+      }
+
+      if (needsAnotherPass()) {
+        await scanOverview(pass + 1, scannedCoursesByLink)
+        return
+      }
 
       updateIconFromCourses(courses)
     }
@@ -175,8 +314,12 @@ async function scanOverview(retry = 0) {
     sendScanResults()
   } catch (err) {
     error = true
+    scanInProgress = false
     logger.error(err)
     sendLog({ errorMessage: err.message, url: location.href, page: PAGE_TYPE })
+    chrome.runtime.sendMessage({
+      command: COMMANDS.ERROR_VIEW,
+    } satisfies Message)
   }
 }
 
@@ -245,6 +388,19 @@ async function downloadCourse(
 chrome.runtime.onMessage.addListener(async (message: Message) => {
   const { command } = message
   if (command === COMMANDS.INIT_SCAN) {
+    if (scanInProgress) {
+      sendScanProgress()
+      return
+    }
+
+    if (hasDashboardChanged()) {
+      // User modified the overview or more course cards finished rendering -> Repeat the scan
+      lastOverviewSettings = getSerializedOverviewSettings()
+      lastVisibleCourseLinks = getSerializedVisibleCourseLinks(findVisibleCourseLinks())
+      scanOverview()
+      return
+    }
+
     if (error) {
       chrome.runtime.sendMessage({
         command: COMMANDS.ERROR_VIEW,
@@ -252,24 +408,11 @@ chrome.runtime.onMessage.addListener(async (message: Message) => {
       return
     }
 
-    if (scanInProgress) {
-      sendScanProgress()
-    } else {
-      const currentOverviewSettings = getSerializedOverviewSettings()
-
-      if (currentOverviewSettings !== lastOverviewSettings) {
-        // User has modified the overview -> Repeat the scan
-        lastOverviewSettings = currentOverviewSettings
-        scanOverview()
-        return
-      }
-
-      if (courses.length === 0) {
-        logger.info("empty dashboard")
-      }
-
-      sendScanResults()
+    if (courses.length === 0) {
+      logger.info("empty dashboard")
     }
+
+    sendScanResults()
     return
   }
 

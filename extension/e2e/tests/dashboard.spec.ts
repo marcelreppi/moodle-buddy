@@ -14,10 +14,17 @@ const EXERCISE_SHEET_3 = "/mod/resource/view.php?id=1024"
 const EXERCISE_SHEET_3_FILE = "/pluginfile.php/6024/mod_resource/content/1/exercise-sheet-3.pdf"
 
 test("lists the courses of the dashboard on the first visit", async ({ extension, moodle }) => {
+  let releaseCourse!: () => void
+  const waitForCourse = new Promise<void>((resolve) => {
+    releaseCourse = resolve
+  })
+  moodle.override(MARINE_BIOLOGY_COURSE, { file: "course-101.html", waitFor: waitForCourse })
+
   const page = await extension.openMoodlePage(DASHBOARD)
   const popup = await extension.openPopup(page)
 
   await expect(popup.page.getByText("Scanning courses for updates...")).toBeVisible()
+  releaseCourse()
   expect(await popup.waitForCourses()).toEqual([
     "Marine Biology 101",
     "Statistics Basics",

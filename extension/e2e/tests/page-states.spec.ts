@@ -81,9 +81,10 @@ test.describe("logged out", () => {
     extension,
     moodle,
   }) => {
-    const page = await extension.openMoodlePage(DASHBOARD)
-    // The session ends after the dashboard was loaded: every course redirects to the login page
+    // The dashboard itself loaded, then the session ended before course requests ran
     moodle.loggedOut = true
+    moodle.override(DASHBOARD, { file: "dashboard.html" })
+    const page = await extension.openMoodlePage(DASHBOARD)
     const popup = await extension.openPopup(page)
 
     await expect(popup.page.getByText("No courses found")).toBeVisible()

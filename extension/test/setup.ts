@@ -7,6 +7,8 @@ vi.mock("p-limit", () => ({
 vi.mock("@shared/logger", () => ({
   default: {
     debug: vi.fn(),
+    info: vi.fn(),
+    warn: vi.fn(),
     error: vi.fn(),
   },
 }))
