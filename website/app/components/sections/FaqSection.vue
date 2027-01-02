@@ -58,6 +58,11 @@ const FAQ: FaqItem[] = [
       "In the download folder of your browser, in a folder named after the course. You can change the folders in the options.",
   },
   {
+    question: "Can I download only the PDFs of a Moodle course?",
+    answer:
+      "Yes. Open the Detailed tab, type type:pdf into the search, tick All and click Download. This also works for presentations, spreadsheets, videos and other file types, even when the files have no extension in their name.",
+  },
+  {
     question: "How does it notice new files?",
     answer:
       "It compares a course with what it found on your last visit. The first scan only records the current state, so updates show up from the next visit on.",
