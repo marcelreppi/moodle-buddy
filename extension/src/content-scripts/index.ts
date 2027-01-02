@@ -3,7 +3,6 @@ import { isDev, sendEvent, sendPageSample } from "@shared/helpers"
 import logger from "@shared/logger"
 import { isLoggedOutPage } from "@shared/loginPage"
 import { CheckBackgroundScanMessage, ExtensionStorage, Message, StateMessage } from "@types"
-import "./backgroundScanner"
 import { detectPage, initIconAndBadge } from "./detector"
 
 logger.debug({ env: process.env.NODE_ENV, isDev: isDev })

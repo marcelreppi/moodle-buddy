@@ -4,6 +4,7 @@ import type {
   BackgroundCourseScanResultMessage,
   ExtensionStorage,
   Message,
+  ScriptName,
   UpdateCountByCourseLink,
 } from "types"
 import { addDevLogEntry } from "@shared/devLog"
@@ -18,6 +19,8 @@ import { setBadgeText } from "./helpers"
 const MILLISECONDS_PER_MINUTE = 60_000
 const MAX_WAIT_FOR_SCANS_MS = 100_000
 const WEB_PAGE_URL_PATTERNS = ["http://*/*", "https://*/*"]
+const BACKGROUND_SCANNER_SCRIPT_NAME: ScriptName = "backgroundScanner"
+const BACKGROUND_SCANNER_SCRIPT = `content-scripts/${BACKGROUND_SCANNER_SCRIPT_NAME}.js`
 
 let activeScan: AbortController | undefined
 
@@ -74,29 +77,75 @@ async function getWebPageTabIds(): Promise<number[]> {
     .filter((tabId) => tabId !== undefined)
 }
 
-/**
- * Lets the content script of a tab read a course. The connection ends without an answer when the
- * tab has no running content script, or when it is closed or shows another page in the meantime.
- */
-function scanCourseInTab(
+function injectBackgroundScanner(tabId: number, signal: AbortSignal): Promise<boolean> {
+  if (signal.aborted) {
+    return Promise.resolve(false)
+  }
+
+  return new Promise((resolve) => {
+    const finish = (isInjected: boolean) => {
+      signal.removeEventListener("abort", onAbort)
+      resolve(isInjected)
+    }
+    const onAbort = () => finish(false)
+    signal.addEventListener("abort", onAbort, { once: true })
+
+    try {
+      chrome.scripting
+        .executeScript({
+          target: { tabId },
+          files: [BACKGROUND_SCANNER_SCRIPT],
+        })
+        .then(
+          () => finish(true),
+          () => finish(false)
+        )
+    } catch {
+      finish(false)
+    }
+  })
+}
+
+function connectAndScanCourseInTab(
   tabId: number,
   message: BackgroundCourseScanMessage,
   signal: AbortSignal
 ): Promise<BackgroundCourseScanResultMessage | undefined> {
   return new Promise((resolve) => {
     const port = chrome.tabs.connect(tabId, { name: COMMANDS.BG_COURSE_SCAN })
-    port.onMessage.addListener((result: BackgroundCourseScanResultMessage) => resolve(result))
+    const onAbort = () => {
+      port.disconnect()
+      resolve(undefined)
+    }
+    const finish = (result: BackgroundCourseScanResultMessage | undefined) => {
+      signal.removeEventListener("abort", onAbort)
+      resolve(result)
+    }
+    port.onMessage.addListener((result: BackgroundCourseScanResultMessage) => finish(result))
     port.onDisconnect.addListener(() => {
       // The browser reports an error that nobody has read
       void chrome.runtime.lastError
-      resolve(undefined)
+      finish(undefined)
     })
-    signal.addEventListener("abort", () => {
-      port.disconnect()
-      resolve(undefined)
-    })
+    signal.addEventListener("abort", onAbort, { once: true })
     port.postMessage(message)
   })
+}
+
+/**
+ * Injects the background scanner content script into a tab and lets it read a course.
+ * Returns undefined when injection fails, the scan is aborted, or the connection ends without an answer.
+ */
+async function scanCourseInTab(
+  tabId: number,
+  message: BackgroundCourseScanMessage,
+  signal: AbortSignal
+): Promise<BackgroundCourseScanResultMessage | undefined> {
+  const isInjected = await injectBackgroundScanner(tabId, signal)
+  if (!isInjected || signal.aborted) {
+    return undefined
+  }
+  return connectAndScanCourseInTab(tabId, message, signal)
 }
 
 async function scanCourse(
