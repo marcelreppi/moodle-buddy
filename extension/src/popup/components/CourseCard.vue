@@ -33,10 +33,12 @@
 
     <progress-bar
       v-if="isDownloadInProgress"
+      :key="downloadBarKey"
       ref="progressBar"
       action="download"
-      :cancelable="false"
+      :cancelable="canCancelDownload"
       :is-pending="downloadState?.isPending"
+      :on-cancel="onCancelDownload"
     ></progress-bar>
 
     <div v-else-if="hasUpdates">
@@ -107,6 +109,7 @@
 import { computed, onMounted, ref, watch } from "vue"
 import { useTippy } from "vue-tippy"
 import {
+  CancelDownloadMessage,
   DashboardCourseData,
   DashboardDownloadCourseMessage,
   DownloadProgressMessage,
@@ -132,15 +135,24 @@ useTippy(markAsSeenButton, { content: "Mark as seen" })
 const openCourseButton = ref()
 useTippy(openCourseButton, { content: "Open course" })
 
-const props = defineProps<{
-  course: DashboardCourseData
-  downloadState?: DownloadProgressMessage
-  failures: DownloadFailure[]
-  loginRequired: boolean
-}>()
+const props = withDefaults(
+  defineProps<{
+    course: DashboardCourseData
+    downloadState?: DownloadProgressMessage
+    failures: DownloadFailure[]
+    loginRequired: boolean
+    cancelable?: boolean
+  }>(),
+  { cancelable: true }
+)
 
 const emit = defineEmits<{
   (e: "mark-as-seen"): void
+  (
+    e: "start-download",
+    payload: { command: DashboardDownloadCourseMessage["command"]; courseLink: string }
+  ): void
+  (e: "cancel-download", courseLink: string): void
 }>()
 
 const showDetails = ref(false)
@@ -185,18 +197,28 @@ const hasUpdates = computed(() => allNewNodes.value.length > 0)
 
 const progressBar = ref<InstanceType<typeof ProgressBar> | null>(null)
 const isDownloadInProgress = computed(() => !!props.downloadState)
-watch(
-  () => props.downloadState,
-  () => {
-    if (props.downloadState && progressBar.value) {
-      progressBar.value.setProgress(
-        props.downloadState.total,
-        props.downloadState.completed,
-        props.downloadState.errors
-      )
-    }
-  }
+const downloadBarKey = computed(
+  () => `${props.downloadState?.id ?? ""}:${props.downloadState?.requestId ?? ""}`
 )
+const canCancelDownload = computed(
+  () => props.cancelable && !props.downloadState?.isPending && !props.downloadState?.isDone
+)
+
+function syncProgressBar() {
+  if (!props.downloadState || props.downloadState.isPending || !progressBar.value) {
+    return
+  }
+  if (!props.downloadState.isDone) {
+    progressBar.value.resetProgress()
+  }
+  progressBar.value.setProgress(
+    props.downloadState.total,
+    props.downloadState.completed,
+    props.downloadState.errors
+  )
+}
+
+watch([() => props.downloadState, progressBar], syncProgressBar)
 
 const getResourceLabel = (resource: Resource): string => {
   if (isFile(resource)) return "File"
@@ -216,20 +238,29 @@ function onDownloadCourse() {
   sendEvent("dashboard-download-course-full", true, {
     numberOfFiles: props.course.resources.length,
   })
-  sendToActiveTab({
+  emit("start-download", {
     command: COMMANDS.DASHBOARD_DOWNLOAD_COURSE,
-    link: props.course.link,
-  } satisfies DashboardDownloadCourseMessage)
+    courseLink: props.course.link,
+  })
 }
 
 const onDownloadNewClick = (e: Event) => {
   sendEvent("download-dashboard-page", true, { numberOfFiles: downloadCount.value })
   const target = e.target as HTMLButtonElement
   target.disabled = true
-  sendToActiveTab({
+  emit("start-download", {
     command: COMMANDS.DASHBOARD_DOWNLOAD_NEW,
-    link: props.course.link,
-  } satisfies DashboardDownloadCourseMessage)
+    courseLink: props.course.link,
+  })
+}
+
+function onCancelDownload() {
+  chrome.runtime.sendMessage({
+    command: COMMANDS.CANCEL_DOWNLOAD,
+    courseLink: props.course.link,
+  } satisfies CancelDownloadMessage)
+  sendEvent(COMMANDS.CANCEL_DOWNLOAD, true)
+  emit("cancel-download", props.course.link)
 }
 
 const onMarkAsSeenClick = () => {

@@ -208,12 +208,14 @@ function sendDownload(
   command: DashboardDownloadCourseMessage["command"],
   course: CoursePage,
   selectedResources: Resource[],
-  options: ExtensionOptions
+  options: ExtensionOptions,
+  requestId?: string
 ) {
   chrome.runtime.sendMessage({
     command: COMMANDS.DOWNLOAD,
     diagnostics: getMoodleDiagnostics(course.HTMLDocument),
     id: getCourseDownloadId(command, course),
+    requestId,
     courseLink: course.link,
     courseName: course.name,
     courseShortcut: course.shortcut,
@@ -224,7 +226,7 @@ function sendDownload(
 }
 
 async function downloadCourse(
-  { command, link }: DashboardDownloadCourseMessage,
+  { command, link, requestId }: DashboardDownloadCourseMessage,
   getSelectedResources: ResourceSelection
 ) {
   const course = getCourseByLink(link)
@@ -239,7 +241,7 @@ async function downloadCourse(
       logger.error(error)
     }
   }
-  sendDownload(command, course, selectedResources, options)
+  sendDownload(command, course, selectedResources, options, requestId)
 }
 
 chrome.runtime.onMessage.addListener(async (message: Message) => {

@@ -56,6 +56,7 @@ export interface ExecuteScriptMessage extends Message {
 export interface DashboardDownloadCourseMessage extends Message {
   command: typeof COMMANDS.DASHBOARD_DOWNLOAD_NEW | typeof COMMANDS.DASHBOARD_DOWNLOAD_COURSE
   link: string
+  requestId?: string
 }
 
 type CrawlOptions = Pick<
@@ -134,6 +135,7 @@ export interface DownloadMessage extends Message {
   command: typeof COMMANDS.DOWNLOAD
   diagnostics?: MoodleDiagnostics
   id: string
+  requestId?: string
   courseLink: string
   courseName: string
   courseShortcut: string
@@ -156,9 +158,11 @@ export interface CancelDownloadMessage extends Message {
 export interface DownloadProgressMessage extends Message {
   command: typeof COMMANDS.DOWNLOAD_PROGRESS
   id: string
+  requestId?: string
   courseName: string
   courseLink: string
   isDone: boolean
+  isCancelled?: boolean
   completed: number
   total: number
   errors: number
