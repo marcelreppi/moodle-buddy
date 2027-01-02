@@ -10,11 +10,37 @@ import { BidiConnection } from "./bidi"
 
 const START_TIMEOUT_MS = 90_000
 const EXTENSION_UUID = "3d9d7a2e-5f64-4c1b-9f2c-7f6f0a1b2c3d"
-const EXTENSION_ORIGIN = `moz-extension://${EXTENSION_UUID}`
+export const EXTENSION_ORIGIN = `moz-extension://${EXTENSION_UUID}`
 const LISTENING_REGEX = /WebDriver BiDi listening on (ws:\/\/\S+)/
 
 const DOWNLOAD_TO_CUSTOM_FOLDER = 2
 const MANUAL_PROXY = 1
+const PRIMARY_MOUSE_BUTTON = 0
+const TOP_LEVEL_CONTEXT_DEPTH = 0
+const BUTTON_SELECTOR = "button"
+const RESOURCE_LABEL_SELECTOR = "label.resource"
+const RESOURCE_NAME_SELECTOR = "span.resource"
+const RESOURCE_CHECKBOX_SELECTOR = "input[type=checkbox]"
+const COURSE_CARD_SELECTOR = "div.border.rounded-md"
+const COURSE_CARD_NAME_SELECTOR = "div > div"
+const FAILURE_GROUP_SELECTOR = "details[open] > div > div"
+const FAILURE_EXPLANATION_SELECTOR = "p"
+const FAILURE_ITEM_SELECTOR = "li"
+
+export interface CourseCardSummary {
+  name: string
+  text: string
+}
+
+interface PointerPosition {
+  x: number
+  y: number
+}
+
+interface BidiBrowsingContext {
+  context: string
+  url: string
+}
 
 function getExtensionId(extensionDir: string): string {
   const manifest = JSON.parse(fs.readFileSync(path.join(extensionDir, "manifest.json"), "utf8"))
@@ -102,14 +128,105 @@ export class FirefoxTab {
 
   /** Clicks with the mouse: Firefox lets an extension ask for permissions only after a real click. */
   async clickButton(label: string): Promise<void> {
-    const position = await this.evaluate((buttonLabel) => {
-      const buttons = [...document.querySelectorAll("button")]
-      const button = buttons.find((candidate) => candidate.innerText.trim() === buttonLabel)
-      if (button === undefined) throw new Error(`No button "${buttonLabel}"`)
-      button.scrollIntoView({ block: "center" })
-      const { x, y, width, height } = button.getBoundingClientRect()
-      return { x: Math.round(x + width / 2), y: Math.round(y + height / 2) }
-    }, label)
+    await this.clickText(BUTTON_SELECTOR, label)
+  }
+
+  async clickText(selector: string, label: string): Promise<void> {
+    await this.clickElement(selector, label)
+  }
+
+  async clickSelector(selector: string): Promise<void> {
+    await this.clickElement(selector)
+  }
+
+  async courseCards(): Promise<CourseCardSummary[]> {
+    return this.evaluate(
+      ({ cardSelector, nameSelector }) =>
+        [...document.querySelectorAll<HTMLElement>(cardSelector)].map((card) => ({
+          name: card.querySelector(nameSelector)?.firstChild?.textContent?.trim() ?? "",
+          text: card.innerText,
+        })),
+      { cardSelector: COURSE_CARD_SELECTOR, nameSelector: COURSE_CARD_NAME_SELECTOR }
+    )
+  }
+
+  async downloadFailureGroups(): Promise<Record<string, string[]>> {
+    return this.evaluate(
+      ({ groupSelector, explanationSelector, itemSelector }) => {
+        const groups = [...document.querySelectorAll<HTMLElement>(groupSelector)]
+        return Object.fromEntries(
+          groups.map((group) => {
+            const explanation = group.querySelector(explanationSelector)?.textContent?.trim() ?? ""
+            const files = [...group.querySelectorAll(itemSelector)].map(
+              (item) => item.textContent?.trim() ?? ""
+            )
+            return [explanation, files]
+          })
+        )
+      },
+      {
+        groupSelector: FAILURE_GROUP_SELECTOR,
+        explanationSelector: FAILURE_EXPLANATION_SELECTOR,
+        itemSelector: FAILURE_ITEM_SELECTOR,
+      }
+    )
+  }
+
+  async selectResourceCheckbox(resourceName: string): Promise<void> {
+    await this.evaluate(
+      ({ name, labelSelector, nameSelector, checkboxSelector }) => {
+        const labels = [...document.querySelectorAll<HTMLElement>(labelSelector)]
+        const label = labels.find(
+          (candidate) => candidate.querySelector(nameSelector)?.textContent?.trim() === name
+        )
+        if (label === undefined) {
+          throw new Error(`No resource named "${name}"`)
+        }
+        const checkbox = label.querySelector<HTMLInputElement>(checkboxSelector)
+        if (checkbox === null) {
+          throw new Error(`No checkbox for resource "${name}"`)
+        }
+        if (!checkbox.checked) {
+          checkbox.click()
+        }
+      },
+      {
+        name: resourceName,
+        labelSelector: RESOURCE_LABEL_SELECTOR,
+        nameSelector: RESOURCE_NAME_SELECTOR,
+        checkboxSelector: RESOURCE_CHECKBOX_SELECTOR,
+      }
+    )
+  }
+
+  private async clickElement(selector: string, label?: string): Promise<void> {
+    const position = await this.getElementCenter(selector, label)
+    await this.clickAt(position)
+  }
+
+  private async getElementCenter(selector: string, label?: string): Promise<PointerPosition> {
+    return this.evaluate(
+      ({ elementSelector, elementLabel }) => {
+        const elements = [...document.querySelectorAll<HTMLElement>(elementSelector)]
+        const hasLabel = elementLabel !== undefined
+        const element = hasLabel
+          ? elements.find((candidate) => candidate.innerText.trim() === elementLabel)
+          : elements[0]
+        if (element === undefined) {
+          if (hasLabel) {
+            throw new Error(`No "${elementSelector}" matching "${elementLabel}"`)
+          }
+          throw new Error(`No element matching "${elementSelector}"`)
+        }
+        element.scrollIntoView({ block: "center" })
+        const { x, y, width, height } = element.getBoundingClientRect()
+        return { x: Math.round(x + width / 2), y: Math.round(y + height / 2) }
+      },
+      { elementSelector: selector, elementLabel: label }
+    )
+  }
+
+  private async clickAt(position: PointerPosition): Promise<void> {
     await this.bidi.send("input.performActions", {
       context: this.context,
       actions: [
@@ -118,8 +235,8 @@ export class FirefoxTab {
           id: "mouse",
           actions: [
             { type: "pointerMove", ...position },
-            { type: "pointerDown", button: 0 },
-            { type: "pointerUp", button: 0 },
+            { type: "pointerDown", button: PRIMARY_MOUSE_BUTTON },
+            { type: "pointerUp", button: PRIMARY_MOUSE_BUTTON },
           ],
         },
       ],
@@ -164,14 +281,30 @@ export class Firefox {
       const address = await waitForBidiAddress(browser)
       const bidi = await BidiConnection.connect(`${address}/session`)
       await bidi.send("session.new", { capabilities: {} })
-      await bidi.send("webExtension.install", {
-        extensionData: { type: "path", path: extensionDir },
-      })
-      return new Firefox(browser, profileDir, bidi)
+      const instance = new Firefox(browser, profileDir, bidi)
+      await instance.installExtension(extensionDir)
+      return instance
     } catch (error) {
       await Firefox.stop(browser, profileDir)
       throw error
     }
+  }
+
+  async installExtension(extensionDir: string): Promise<void> {
+    await this.bidi.send("webExtension.install", {
+      extensionData: { type: "path", path: extensionDir },
+    })
+  }
+
+  async findTab(matchesUrl: (url: string) => boolean): Promise<FirefoxTab | undefined> {
+    const { contexts } = (await this.bidi.send("browsingContext.getTree", {
+      maxDepth: TOP_LEVEL_CONTEXT_DEPTH,
+    })) as { contexts: BidiBrowsingContext[] }
+    const matchingContext = contexts.find((candidate) => matchesUrl(candidate.url))
+    if (matchingContext === undefined) {
+      return undefined
+    }
+    return new FirefoxTab(this.bidi, matchingContext.context)
   }
 
   async openTab(url: string): Promise<FirefoxTab> {
