@@ -116,6 +116,10 @@ abstract class MoodlePage {
 
   protected async afterDetection(storage: PageStorage): Promise<void> {}
 
+  protected isIgnoredElement(_node: HTMLElement): boolean {
+    return false
+  }
+
   /**
    * Asks Moodle when a file was last changed. Only done when the user wants updated files to
    * be detected.
@@ -438,9 +442,11 @@ abstract class MoodlePage {
   }
 
   protected async addItemsOfPage(mainHTML: HTMLElement): Promise<void> {
-    const modules = mainHTML.querySelectorAll<HTMLElement>(MODULE_SELECTOR)
+    const modules = Array.from(mainHTML.querySelectorAll<HTMLElement>(MODULE_SELECTOR)).filter(
+      (node) => !this.isIgnoredElement(node)
+    )
     if (modules.length > 0) {
-      for (const node of Array.from(modules)) {
+      for (const node of modules) {
         const isFile = node.classList.contains("resource")
         const isFolder = node.classList.contains("folder")
         const isURL = node.classList.contains("url")
@@ -470,10 +476,10 @@ abstract class MoodlePage {
       // Check for pluginfiles that could be anywhere on the page
       const pluginFileNodes = Array.from(
         mainHTML.querySelectorAll<HTMLElement>(parser.getQuerySelector("pluginfile", this.options))
-      )
+      ).filter((node) => !this.isIgnoredElement(node))
       const mediaFileNodes = Array.from(
         mainHTML.querySelectorAll<HTMLElement>(parser.getQuerySelector("media", this.options))
-      )
+      ).filter((node) => !this.isIgnoredElement(node))
       for (const node of pluginFileNodes) {
         this.addPluginFile(node)
       }
@@ -484,22 +490,22 @@ abstract class MoodlePage {
       // Backup solution that is a little more brute force
       const fileNodes = Array.from(
         mainHTML.querySelectorAll<HTMLElement>(parser.getQuerySelector("file", this.options))
-      )
+      ).filter((node) => !this.isIgnoredElement(node))
       const pluginFileNodes = Array.from(
         mainHTML.querySelectorAll<HTMLElement>(parser.getQuerySelector("pluginfile", this.options))
-      )
+      ).filter((node) => !this.isIgnoredElement(node))
       const urlFileNodes = Array.from(
         mainHTML.querySelectorAll<HTMLElement>(parser.getQuerySelector("url", this.options))
-      ).filter((n) => this.isLinkToFile(n))
+      ).filter((node) => !this.isIgnoredElement(node) && this.isLinkToFile(node))
       const mediaFileNodes = Array.from(
         mainHTML.querySelectorAll<HTMLElement>(parser.getQuerySelector("media", this.options))
-      )
+      ).filter((node) => !this.isIgnoredElement(node))
       const folderNodes = Array.from(
         mainHTML.querySelectorAll<HTMLElement>(parser.getQuerySelector("folder", this.options))
-      )
+      ).filter((node) => !this.isIgnoredElement(node))
       const activities = Array.from(
         mainHTML.querySelectorAll<HTMLElement>(parser.getQuerySelector("activity", this.options))
-      )
+      ).filter((node) => !this.isIgnoredElement(node))
 
       for (const node of fileNodes) {
         this.addFile(node, "file")

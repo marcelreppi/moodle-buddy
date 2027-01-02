@@ -568,4 +568,71 @@ describe("CoursePage in the tiles format", () => {
     const course = await scan(document)
     expect(course.resources.map((resource) => resource.name)).toEqual(["Nested Slides"])
   })
+
+  it("does not mutate cached tile wrappers when a module is temporarily rendered live", async () => {
+    const document = createTilesDocument(
+      tile({
+        section: 1,
+        sectionId: 501,
+        title: "Week 1",
+        href: `${origin}/course/section.php?id=501`,
+      })
+    )
+    const storage = createMemoryPageStorage(createStorage())
+
+    // 1. Initial scan caches section 501 in the hidden tiles container
+    mockTileRequests([])
+    const firstScan = new CoursePage(courseLink, document, { ...defaultExtensionOptions })
+    await firstScan.scan(storage)
+    expect(firstScan.resources.map((resource) => resource.name)).toEqual(["Slides 501"])
+
+    // 2. User opens tile 501 so module-5011 is also rendered live, while tile fetch fails
+    const liveSection = document.createElement("div")
+    liveSection.id = "live-open-tile"
+    liveSection.innerHTML = sectionContent(501)
+    document.getElementById("region-main")?.appendChild(liveSection)
+
+    mockTileRequests([501])
+    const openTileScan = new CoursePage(courseLink, document, { ...defaultExtensionOptions })
+    await openTileScan.scan(storage)
+    expect(openTileScan.resources.map((resource) => resource.name)).toEqual(["Slides 501"])
+
+    // 3. User closes tile 501 and tile fetch still fails: cached wrapper must still have Slides 501
+    liveSection.remove()
+    const closedTileScan = new CoursePage(courseLink, document, { ...defaultExtensionOptions })
+    await closedTileScan.scan(storage)
+    expect(closedTileScan.resources.map((resource) => resource.name)).toEqual(["Slides 501"])
+  })
+
+  it("drops cached tile wrappers for tiles that are no longer accessible", async () => {
+    const document = createTilesDocument(
+      tile({
+        section: 1,
+        sectionId: 501,
+        title: "Week 1",
+        href: `${origin}/course/section.php?id=501`,
+      }) +
+        tile({
+          section: 2,
+          sectionId: 502,
+          title: "Week 2",
+          href: `${origin}/course/section.php?id=502`,
+        })
+    )
+    const storage = createMemoryPageStorage(createStorage())
+
+    mockTileRequests([])
+    const firstScan = new CoursePage(courseLink, document, { ...defaultExtensionOptions })
+    await firstScan.scan(storage)
+    expect(firstScan.resources.map((resource) => resource.name)).toEqual([
+      "Slides 501",
+      "Slides 502",
+    ])
+
+    // Tile 502 becomes restricted (loses its link)
+    document.querySelector("#tile-2 a.tile-link")?.removeAttribute("href")
+    const rescan = new CoursePage(courseLink, document, { ...defaultExtensionOptions })
+    await rescan.scan(storage)
+    expect(rescan.resources.map((resource) => resource.name)).toEqual(["Slides 501"])
+  })
 })

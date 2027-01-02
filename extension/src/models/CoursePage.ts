@@ -19,6 +19,7 @@ function parseHTMLNodes(html: string): ChildNode[] {
 class CoursePage extends MoodlePage {
   readonly pageType = "course"
   isTilesFormat: boolean
+  private readonly ignoredTileElements = new Set<HTMLElement>()
 
   constructor(link: string, HTMLDocument: Document, options: ExtensionOptions) {
     super(link, HTMLDocument, options)
@@ -53,14 +54,30 @@ class CoursePage extends MoodlePage {
     return this.sections.getCourseContext()
   }
 
+  protected override isIgnoredElement(node: HTMLElement): boolean {
+    if (this.ignoredTileElements.size === 0) {
+      return false
+    }
+
+    let current: HTMLElement | null = node
+    while (current !== null) {
+      if (this.ignoredTileElements.has(current)) {
+        return true
+      }
+      current = current.parentElement
+    }
+    return false
+  }
+
   private async processTiles(): Promise<void> {
+    this.ignoredTileElements.clear()
     if (!this.mainHTML) {
       return
     }
 
     const tiles = Array.from(this.mainHTML.querySelectorAll<HTMLElement>("a.tile-link"))
     if (tiles.length === 0) {
-      this.deduplicateInjectedTileSections()
+      this.collectIgnoredTileElements()
       return
     }
 
@@ -75,7 +92,7 @@ class CoursePage extends MoodlePage {
         tile.click()
         await this.sleep(500)
       }
-      this.deduplicateInjectedTileSections()
+      this.collectIgnoredTileElements()
       return
     }
 
@@ -114,10 +131,10 @@ class CoursePage extends MoodlePage {
       })
     )
 
-    if (fetchedBySectionId.size > 0) {
-      const existingContainers = Array.from(
-        this.mainHTML.querySelectorAll<HTMLElement>(TILES_CONTAINER_SELECTOR)
-      )
+    const existingContainers = Array.from(
+      this.mainHTML.querySelectorAll<HTMLElement>(TILES_CONTAINER_SELECTOR)
+    )
+    if (fetchedBySectionId.size > 0 || existingContainers.length > 0) {
       const existingWrappersBySectionId = new Map<string, HTMLElement>()
       for (const container of existingContainers) {
         for (const sectionWrapper of this.getDirectTileSectionWrappers(container)) {
@@ -128,18 +145,11 @@ class CoursePage extends MoodlePage {
       }
 
       const nextWrappers: HTMLElement[] = []
-      const includedSectionIds = new Set<string>()
       for (const { sectionId } of uniqueTiles) {
         const wrapperId = `${TILE_SECTION_ID_PREFIX}${sectionId}`
         const wrapper =
           fetchedBySectionId.get(wrapperId) ?? existingWrappersBySectionId.get(wrapperId)
         if (wrapper) {
-          nextWrappers.push(wrapper)
-          includedSectionIds.add(wrapperId)
-        }
-      }
-      for (const [wrapperId, wrapper] of existingWrappersBySectionId) {
-        if (!includedSectionIds.has(wrapperId)) {
           nextWrappers.push(wrapper)
         }
       }
@@ -148,17 +158,19 @@ class CoursePage extends MoodlePage {
         existingContainer.remove()
       }
 
-      // Create a hidden container for the fetched content so scanner can find modules
-      const hiddenContainer = this.HTMLDocument.createElement("div")
-      hiddenContainer.id = TILES_CONTAINER_ID
-      hiddenContainer.style.display = "none"
-      for (const wrapper of nextWrappers) {
-        hiddenContainer.appendChild(wrapper)
+      if (nextWrappers.length > 0) {
+        // Create a hidden container for the fetched content so scanner can find modules
+        const hiddenContainer = this.HTMLDocument.createElement("div")
+        hiddenContainer.id = TILES_CONTAINER_ID
+        hiddenContainer.style.display = "none"
+        for (const wrapper of nextWrappers) {
+          hiddenContainer.appendChild(wrapper)
+        }
+        this.mainHTML.appendChild(hiddenContainer)
       }
-      this.mainHTML.appendChild(hiddenContainer)
     }
 
-    this.deduplicateInjectedTileSections()
+    this.collectIgnoredTileElements()
     logger.debug("All tiles fetched and injected into hidden container")
   }
 
@@ -169,7 +181,7 @@ class CoursePage extends MoodlePage {
     )
   }
 
-  private deduplicateInjectedTileSections(): void {
+  private collectIgnoredTileElements(): void {
     if (!this.mainHTML) {
       return
     }
@@ -196,7 +208,7 @@ class CoursePage extends MoodlePage {
       for (const sectionWrapper of this.getDirectTileSectionWrappers(container)) {
         const sectionId = sectionWrapper.id
         if (seenSectionIds.has(sectionId)) {
-          sectionWrapper.remove()
+          this.ignoredTileElements.add(sectionWrapper)
           continue
         }
         seenSectionIds.add(sectionId)
@@ -209,7 +221,7 @@ class CoursePage extends MoodlePage {
             continue
           }
           if (seenModuleIds.has(moduleId)) {
-            moduleNode.remove()
+            this.ignoredTileElements.add(moduleNode)
           } else {
             seenModuleIds.add(moduleId)
           }
