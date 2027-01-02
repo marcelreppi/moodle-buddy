@@ -18,7 +18,7 @@ async function openOptionsPage({ isAllowed = true, isAccepted = true } = {}) {
     (choice) => `<input type="radio" name="${FIREFOX_CHOICE_INPUT_NAME}" value="${choice}">`
   )
   const { document, Event } = parseHTML(
-    `<html><body><div id="usageData"></div><div id="firefoxUsageData">${radios.join("")}</div></body></html>`
+    `<html><body><div id="save-status" role="status" aria-live="polite"></div><div id="usageData"></div><div id="firefoxUsageData">${radios.join("")}</div></body></html>`
   )
   const dataPermissions = isAllowed ? ["technicalAndInteraction"] : []
   const permissions = {
@@ -80,6 +80,7 @@ describe("usage data in the options of Firefox", () => {
     await vi.waitFor(() => expect(chrome.storage.local.set).toHaveBeenCalledOnce())
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(sendEvent).not.toHaveBeenCalled()
+    expect(document.querySelector("#save-status")?.textContent).toBe("")
   })
 
   it("reports nothing when the user only leaves out the browser ID", async () => {
@@ -88,6 +89,9 @@ describe("usage data in the options of Firefox", () => {
     choose(USAGE_DATA_CHOICE.WITHOUT_BROWSER_ID)
 
     await vi.waitFor(() => expect(permissions.request).toHaveBeenCalledOnce())
+    await vi.waitFor(() =>
+      expect(document.querySelector("#save-status")?.textContent).toBe("Saved")
+    )
     expect(sendEvent).not.toHaveBeenCalled()
   })
 })

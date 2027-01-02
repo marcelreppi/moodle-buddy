@@ -1,14 +1,20 @@
-import { ExtensionOptions, EventMessage, Message, ExtensionStorage } from "types"
+import { ExtensionOptions, EventMessage, ExtensionStorage } from "types"
 import { validURLRegex } from "@shared/regexHelpers"
 import { COMMANDS } from "@shared/constants"
+import { addDevLogEntry } from "@shared/devLog"
 import { isFirefoxExtension } from "@shared/firefoxDataConsent"
+import { clearCourseContexts } from "../../tracking/pageStorage"
 import { FIREFOX_CHOICE_INPUT_NAME, showFirefoxUsageData } from "./firefoxUsageData"
+import { showSaveStatus } from "./saveStatus"
 import defaultExtensionOptions from "@shared/defaultExtensionOptions"
 
 const OPTION_INPUTS_SELECTOR = `input:not([name="${FIREFOX_CHOICE_INPUT_NAME}"])`
 const REPORT_DELAY_MILLIS = 500
+const CLEARED_BUTTON_TEXT = "Cleared"
+const CLEARED_STATUS_TEXT = "Course data cleared"
 
 let lastReportedOptions: ExtensionOptions
+let lastSavedOptions: ExtensionOptions | undefined
 
 const lastUsableNumbers = new Map<string, number>()
 
@@ -40,6 +46,7 @@ async function restore() {
   chrome.storage.local.get("options").then((storage) => {
     const options = storage.options as ExtensionOptions & Record<string, unknown>
     lastReportedOptions = options
+    lastSavedOptions = { ...options }
     const inputs = document.querySelectorAll<HTMLInputElement>(OPTION_INPUTS_SELECTOR)
     inputs.forEach((input) => {
       switch (input.type) {
@@ -128,9 +135,18 @@ async function save(e: Event) {
     } satisfies EventMessage)
   }
 
+  const hasPersistedChanges =
+    lastSavedOptions === undefined ||
+    Object.keys(getChangedOptions(lastSavedOptions, updatedOptions)).length > 0
+
   await chrome.storage.local.set({
     options: updatedOptions,
   } satisfies Partial<ExtensionStorage>)
+
+  lastSavedOptions = { ...updatedOptions }
+  if (hasPersistedChanges) {
+    showSaveStatus()
+  }
 }
 
 function checkURL(e: Event) {
@@ -147,12 +163,16 @@ function checkURL(e: Event) {
 }
 
 async function clearCourseData(e: Event) {
-  await chrome.runtime.sendMessage({
-    command: COMMANDS.CLEAR_COURSE_DATA,
-  } satisfies Message)
+  await clearCourseContexts()
+  await chrome.storage.local.set({
+    courseData: {},
+  } satisfies Partial<ExtensionStorage>)
+  void addDevLogEntry("Cleared the stored data of all courses")
 
   const target = e.target as HTMLButtonElement
   target.disabled = true
+  target.textContent = CLEARED_BUTTON_TEXT
+  showSaveStatus(CLEARED_STATUS_TEXT)
 }
 
 document.addEventListener("DOMContentLoaded", restore)

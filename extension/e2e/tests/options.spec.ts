@@ -21,6 +21,7 @@ test("shows the default settings after installation", async ({ extension }) => {
   await expect(options.locator("#disableInteractionTracking")).not.toBeChecked()
   await expect(options.locator("#defaultMoodleURL")).toHaveValue("")
   await expect(options.locator("#invalid-url")).toBeHidden()
+  await expect(options.locator("#save-status")).toHaveText("")
 })
 
 test("keeps changed settings and uses them for the next download", async ({ extension }) => {
@@ -28,6 +29,7 @@ test("keeps changed settings and uses them for the next download", async ({ exte
   const options = await extension.openOptionsPage()
 
   await options.locator("#saveToMoodleFolder").check()
+  await expect(options.locator("#save-status")).toHaveText("Saved")
   await options.getByLabel("Course name / Section name / File").check()
   await options.locator("#maxConcurrentDownloads").fill("3")
   await expect
@@ -62,7 +64,12 @@ test("still downloads after the field for the maximum of downloads was emptied",
 }) => {
   const options = await extension.openOptionsPage()
   await options.locator("#maxConcurrentDownloads").fill("3")
+  await expect(options.locator("#save-status")).toHaveText("Saved")
+  await expect(options.locator("#save-status")).toHaveText("", { timeout: 5000 })
+  await options.locator("#maxConcurrentDownloads").fill("0")
+  await expect(options.locator("#save-status")).toHaveText("")
   await options.locator("#maxConcurrentDownloads").fill("")
+  await expect(options.locator("#save-status")).toHaveText("")
   await options.locator("#saveToMoodleFolder").check()
   await expect
     .poll(async () => (await extension.storage()).options)
@@ -138,7 +145,9 @@ test("clears the remembered courses on request", async ({ extension, moodle }) =
 
   const options = await extension.openOptionsPage()
   await options.getByRole("button", { name: "Clear stored course data" }).click()
-  await expect(options.getByRole("button", { name: "Clear stored course data" })).toBeDisabled()
+  await expect(options.locator("#clear-button")).toBeDisabled()
+  await expect(options.locator("#clear-button")).toHaveText("Cleared")
+  await expect(options.locator("#save-status")).toHaveText("Course data cleared")
   await expect.poll(async () => (await extension.storage()).courseData).toEqual({})
   await options.close()
 
