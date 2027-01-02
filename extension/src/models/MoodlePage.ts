@@ -213,16 +213,18 @@ abstract class MoodlePage {
   protected async addFolderFiles(
     container: HTMLElement,
     folderName: string,
-    type: "pluginfile" | "media" = "pluginfile"
+    types: ReadonlyArray<"pluginfile" | "media"> = ["pluginfile", "media"]
   ): Promise<void> {
-    const selector = parser.getQuerySelector(type, this.options)
+    const selectors = types.map((type) => parser.getQuerySelector(type, this.options))
 
     // The script can redraw the folder during the scan, so nothing may happen between these two
-    const nodes = Array.from(container.querySelectorAll<HTMLElement>(selector))
+    const liveNodes = selectors.flatMap((selector) =>
+      Array.from(container.querySelectorAll<HTMLElement>(selector))
+    )
     const isMissingFiles = hasClosedSubfolder(container)
 
     const liveCountsByHref = new Map<string, number>()
-    for (const node of nodes) {
+    for (const node of liveNodes) {
       const href = this.addPluginFile(node, folderName, container)
       if (href !== undefined) {
         liveCountsByHref.set(href, (liveCountsByHref.get(href) ?? 0) + 1)
@@ -234,12 +236,27 @@ abstract class MoodlePage {
 
     this.pageBeforeScripts ??= this.loadPageBeforeScripts()
     const completeContainer = (await this.pageBeforeScripts)?.getElementById(container.id)
-    const completeNodes = completeContainer?.querySelectorAll<HTMLElement>(selector) ?? []
-    for (const node of Array.from(completeNodes)) {
+    if (!completeContainer) {
+      return
+    }
+
+    const completeNodes = selectors.flatMap((selector) =>
+      Array.from(completeContainer.querySelectorAll<HTMLElement>(selector))
+    )
+    for (const node of completeNodes) {
       const href = parser.parseURLFromNode(node, "pluginfile", this.options)
-      const remainingLiveCount = href ? (liveCountsByHref.get(href) ?? 0) : 0
+      if (!href) {
+        continue
+      }
+
+      const seenHrefsInMediaContainer = this.getSeenHrefsInMediaContainer(node)
+      if (seenHrefsInMediaContainer?.has(href)) {
+        continue
+      }
+
+      const remainingLiveCount = liveCountsByHref.get(href) ?? 0
       if (remainingLiveCount > 0) {
-        this.getSeenHrefsInMediaContainer(node)?.add(href)
+        seenHrefsInMediaContainer?.add(href)
         liveCountsByHref.set(href, remainingLiveCount - 1)
         continue
       }

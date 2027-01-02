@@ -1090,5 +1090,55 @@ describe("MoodlePage", () => {
         [closedFileUrl, 2],
       ])
     })
+
+    it("does not duplicate a closed-folder video when the live player has only source and the original HTML adds a fallback link", async () => {
+      const videoUrl = `${origin}/pluginfile.php/10/mod_folder/content/0/lecture.mp4`
+      const closedFileUrl = `${origin}/pluginfile.php/10/mod_folder/content/0/Extra/notes.pdf`
+      const liveDocument = parseDocument(`
+        <html><body><main id="region-main">
+          <li id="module-51" class="activity folder modtype_folder">
+            <div class="instancename">Media folder</div>
+            <div class="filemanager">
+              <table class="ygtvtable ygtvdepth1 ygtv-collapsed"><tbody><tr>
+                <td class="ygtvcell ygtvtp"><a href="#" class="ygtvspacer">&nbsp;</a></td>
+                <td class="ygtvcell ygtvcontent"><span class="fp-filename">Extra</span></td>
+              </tr></tbody></table>
+              <div class="ygtvchildren" style="display:none;"></div>
+              <video>
+                <source src="${videoUrl}" type="video/mp4" />
+              </video>
+            </div>
+          </li>
+        </main></body></html>
+      `)
+      const beforeScriptsDocument = parseDocument(`
+        <html><body><main id="region-main">
+          <li id="module-51" class="activity folder modtype_folder">
+            <div class="instancename">Media folder</div>
+            <div class="filemanager">
+              <video>
+                <source src="${videoUrl}" type="video/mp4" />
+                <a href="${videoUrl}">lecture.mp4</a>
+              </video>
+              <a href="${closedFileUrl}">notes.pdf</a>
+            </div>
+          </li>
+        </main></body></html>
+      `)
+
+      const fetchDocument = vi.fn(async () => beforeScriptsDocument)
+      const options = { ...defaultExtensionOptions, includeVideo: true }
+      const page = new TestPage(courseLink, liveDocument, options)
+      await page.scan({
+        ...createMemoryPageStorage({ options }),
+        fetchDocument,
+      })
+
+      expect(fetchDocument).toHaveBeenCalledOnce()
+      expect(page.resources.map((resource) => [resource.href, resource.resourceIndex])).toEqual([
+        [videoUrl, 1],
+        [closedFileUrl, 2],
+      ])
+    })
   })
 })

@@ -497,4 +497,75 @@ describe("CoursePage in the tiles format", () => {
       [uniqueFile, "Week 2", 3],
     ])
   })
+
+  it("preserves previously injected tile content when a later rescan fails for one tile", async () => {
+    const document = createTilesDocument(
+      tile({
+        section: 1,
+        sectionId: 501,
+        title: "Week 1",
+        href: `${origin}/course/section.php?id=501`,
+      }) +
+        tile({
+          section: 2,
+          sectionId: 502,
+          title: "Week 2",
+          href: `${origin}/course/section.php?id=502`,
+        })
+    )
+    const storage = createMemoryPageStorage(createStorage())
+
+    mockTileRequests([])
+    const firstScan = new CoursePage(courseLink, document, { ...defaultExtensionOptions })
+    await firstScan.scan(storage)
+    expect(firstScan.resources.map((resource) => resource.name)).toEqual([
+      "Slides 501",
+      "Slides 502",
+    ])
+
+    // Tile 502 fails on rescan; its previously injected wrapper must stay intact
+    mockTileRequests([502])
+    const rescan = new CoursePage(courseLink, document, { ...defaultExtensionOptions })
+    await rescan.scan(storage)
+    expect(rescan.resources.map((resource) => [resource.name, resource.isReappeared])).toEqual([
+      ["Slides 501", false],
+      ["Slides 502", false],
+    ])
+  })
+
+  it("keeps legitimate modules inside nested section-* elements within a tile fragment", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: true,
+        json: async () => [
+          {
+            data: {
+              html: `
+                <div id="section-nested-box">
+                  <li id="module-901" class="activity resource modtype_resource">
+                    <a href="${origin}/mod/resource/view.php?id=901">
+                      <span class="instancename">Nested Slides</span>
+                    </a>
+                  </li>
+                </div>
+              `,
+            },
+          },
+        ],
+      }))
+    )
+
+    const document = createTilesDocument(
+      tile({
+        section: 1,
+        sectionId: 501,
+        title: "Week 1",
+        href: `${origin}/course/section.php?id=501`,
+      })
+    )
+
+    const course = await scan(document)
+    expect(course.resources.map((resource) => resource.name)).toEqual(["Nested Slides"])
+  })
 })

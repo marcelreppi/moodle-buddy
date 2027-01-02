@@ -7,7 +7,7 @@ import MoodlePage from "./MoodlePage"
 
 const TILES_CONTAINER_ID = "moodle-buddy-tiles-content"
 const TILES_CONTAINER_SELECTOR = `[id="${TILES_CONTAINER_ID}"]`
-const TILE_SECTION_SELECTOR = 'div[id^="section-"]'
+const TILE_SECTION_ID_PREFIX = "section-"
 const MODULE_WITH_ID_SELECTOR = "li.activity[id]"
 
 function parseHTMLNodes(html: string): ChildNode[] {
@@ -90,37 +90,61 @@ class CoursePage extends MoodlePage {
     }
 
     // A tile that cannot be read must never fail the scan of the whole course
-    const wrappers = await Promise.all(
+    const fetchedBySectionId = new Map<string, HTMLDivElement>()
+    await Promise.all(
       uniqueTiles.map(async ({ tile, sectionId }) => {
         try {
           const content = await this.fetchTileContent(sectionId, sesskey, contextId)
           if (!content) {
-            return undefined
+            return
           }
 
           const wrapper = this.HTMLDocument.createElement("div")
-          wrapper.id = `section-${sectionId}`
+          wrapper.id = `${TILE_SECTION_ID_PREFIX}${sectionId}`
           const tileContainer = tile.closest(".tile") || tile
           const titleElement = tileContainer.querySelector("h3")
           const title =
             titleElement?.textContent?.trim() || tile.textContent?.trim() || `Section ${sectionId}`
           wrapper.setAttribute("aria-label", title)
           wrapper.append(...parseHTMLNodes(content))
-          return wrapper
+          fetchedBySectionId.set(wrapper.id, wrapper)
         } catch (error) {
           logger.error(error, "Failed to fetch tile content")
-          return undefined
         }
       })
     )
 
-    const fetchedWrappers = wrappers.filter(
-      (wrapper): wrapper is HTMLDivElement => wrapper !== undefined
-    )
-    if (fetchedWrappers.length > 0) {
-      for (const existingContainer of Array.from(
+    if (fetchedBySectionId.size > 0) {
+      const existingContainers = Array.from(
         this.mainHTML.querySelectorAll<HTMLElement>(TILES_CONTAINER_SELECTOR)
-      )) {
+      )
+      const existingWrappersBySectionId = new Map<string, HTMLElement>()
+      for (const container of existingContainers) {
+        for (const sectionWrapper of this.getDirectTileSectionWrappers(container)) {
+          if (!existingWrappersBySectionId.has(sectionWrapper.id)) {
+            existingWrappersBySectionId.set(sectionWrapper.id, sectionWrapper)
+          }
+        }
+      }
+
+      const nextWrappers: HTMLElement[] = []
+      const includedSectionIds = new Set<string>()
+      for (const { sectionId } of uniqueTiles) {
+        const wrapperId = `${TILE_SECTION_ID_PREFIX}${sectionId}`
+        const wrapper =
+          fetchedBySectionId.get(wrapperId) ?? existingWrappersBySectionId.get(wrapperId)
+        if (wrapper) {
+          nextWrappers.push(wrapper)
+          includedSectionIds.add(wrapperId)
+        }
+      }
+      for (const [wrapperId, wrapper] of existingWrappersBySectionId) {
+        if (!includedSectionIds.has(wrapperId)) {
+          nextWrappers.push(wrapper)
+        }
+      }
+
+      for (const existingContainer of existingContainers) {
         existingContainer.remove()
       }
 
@@ -128,7 +152,7 @@ class CoursePage extends MoodlePage {
       const hiddenContainer = this.HTMLDocument.createElement("div")
       hiddenContainer.id = TILES_CONTAINER_ID
       hiddenContainer.style.display = "none"
-      for (const wrapper of fetchedWrappers) {
+      for (const wrapper of nextWrappers) {
         hiddenContainer.appendChild(wrapper)
       }
       this.mainHTML.appendChild(hiddenContainer)
@@ -136,6 +160,13 @@ class CoursePage extends MoodlePage {
 
     this.deduplicateInjectedTileSections()
     logger.debug("All tiles fetched and injected into hidden container")
+  }
+
+  private getDirectTileSectionWrappers(container: HTMLElement): HTMLElement[] {
+    return Array.from(container.children).filter(
+      (child): child is HTMLElement =>
+        child.tagName.toUpperCase() === "DIV" && child.id.startsWith(TILE_SECTION_ID_PREFIX)
+    )
   }
 
   private deduplicateInjectedTileSections(): void {
@@ -162,17 +193,13 @@ class CoursePage extends MoodlePage {
 
     const seenSectionIds = new Set<string>()
     for (const container of containers) {
-      for (const sectionWrapper of Array.from(
-        container.querySelectorAll<HTMLElement>(TILE_SECTION_SELECTOR)
-      )) {
+      for (const sectionWrapper of this.getDirectTileSectionWrappers(container)) {
         const sectionId = sectionWrapper.id
-        if (sectionId) {
-          if (seenSectionIds.has(sectionId)) {
-            sectionWrapper.remove()
-            continue
-          }
-          seenSectionIds.add(sectionId)
+        if (seenSectionIds.has(sectionId)) {
+          sectionWrapper.remove()
+          continue
         }
+        seenSectionIds.add(sectionId)
 
         for (const moduleNode of Array.from(
           sectionWrapper.querySelectorAll<HTMLElement>(MODULE_WITH_ID_SELECTOR)

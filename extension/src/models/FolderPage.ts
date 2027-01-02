@@ -18,7 +18,6 @@ export default class FolderPage extends ActivityPage {
     const folderName = parseActivityNameFromPage(this.HTMLDocument)
     this.folderArchiveURL = this.getFolderArchiveURL(mainHTML)
 
-    await this.addFolderFiles(mainHTML, folderName)
-    await this.addFolderFiles(mainHTML, folderName, "media")
+    await this.addFolderFiles(mainHTML, folderName, ["pluginfile", "media"])
   }
 }
