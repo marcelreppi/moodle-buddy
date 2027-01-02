@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import type { FileType } from "@shared/fileTypes"
-import { getResourceMatcher } from "@shared/resourceSearch"
+import { getResourceMatcher, hasUnknownFileTypeTerm } from "@shared/resourceSearch"
 
 function matchesSearch(name: string, searchText: string, fileType?: FileType) {
   return getResourceMatcher(searchText)({ name, fileType })
@@ -119,5 +119,27 @@ describe("matchesSearch", () => {
     expect(matchesSearch("Slides part 1.pdf", "(")).toBe(false)
     expect(matchesSearch("Notes [draft].pdf", "[draft")).toBe(true)
     expect(matchesSearch("C++ basics.pdf", "c++")).toBe(true)
+  })
+})
+
+describe("hasUnknownFileTypeTerm", () => {
+  it("is false when the search has no type filter or only known types", () => {
+    expect(hasUnknownFileTypeTerm("")).toBe(false)
+    expect(hasUnknownFileTypeTerm("lecture")).toBe(false)
+    expect(hasUnknownFileTypeTerm("prototype: draft")).toBe(false)
+    expect(hasUnknownFileTypeTerm("type:")).toBe(false)
+    expect(hasUnknownFileTypeTerm("type:pdf")).toBe(false)
+    expect(hasUnknownFileTypeTerm("TYPE:.PDF")).toBe(false)
+    expect(hasUnknownFileTypeTerm("type:*.xlsx")).toBe(false)
+    expect(hasUnknownFileTypeTerm("type:pdf, pptx lecture")).toBe(false)
+    expect(hasUnknownFileTypeTerm("type:pdf, type:image")).toBe(false)
+  })
+
+  it("is true when any typed term is not a known file type", () => {
+    expect(hasUnknownFileTypeTerm("type:foobar")).toBe(true)
+    expect(hasUnknownFileTypeTerm("TYPE:XYZ")).toBe(true)
+    expect(hasUnknownFileTypeTerm("type:pdf,foobar")).toBe(true)
+    expect(hasUnknownFileTypeTerm("type:foobar lecture")).toBe(true)
+    expect(hasUnknownFileTypeTerm("type:pdfs")).toBe(true)
   })
 })
